@@ -54,6 +54,13 @@ TbSymbolOutcome_e tb_symbol_search_step(TbSymbolSearch_t *search, unsigned max_s
 bool tb_symbol_search_ready(const TbSymbolSearch_t *search);
 size_t tb_symbol_search_count(const TbSymbolSearch_t *search);
 bool tb_symbol_search_hit(const TbSymbolSearch_t *search, size_t ordinal, TbSymbolSearchHit_t *hit);
+/* Complete plan only. Resolve through this query's own index, never an index
+ * supplied by a different request. Returned text borrows that unchanged index;
+ * these getters do not extend its lifetime or validate enclosing scope evidence. */
+bool tb_symbol_search_record(const TbSymbolSearch_t *search, size_t ordinal,
+    TbSymbolIndexRecord_t *record, unsigned *matched_fields);
+bool tb_symbol_search_scope(const TbSymbolSearch_t *search, TbSymbolArtifactCapture_t *capture,
+    TbSymbolCompanionOrigin_e *origin, TbSymbolMatchText_t *origin_path);
 /* Irreversible cancellation, with no published prefix. Allocation ownership
  * remains until destroy; cancelling a completed plan is rejected. */
 bool tb_symbol_search_cancel(TbSymbolSearch_t *search);

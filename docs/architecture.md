@@ -1669,10 +1669,19 @@ establishes validation evidence or action permission. The
 [authoritative core contract](native-symbol-engine.md#reusable-index-and-query-core-se09-partial)
 defines ordering, account ownership, provider obligations and bounded work.
 
-This core has no filesystem, IPC or GDB dependency. Native provider composition,
-captured multi-artifact evidence, shared helper jobs, bounded result windows and
-atomic frontend publication remain separate SE09 integration work. Existing
-Symbols UI behavior remains unchanged.
+`window` consumes complete plans into independently owned, bounded display
+windows and a private versioned binary payload. Exact captured identities and
+ordinal intervals accompany binary-safe summaries with explicit original
+lengths/truncation. Completed windows outlive query/index or received-frame
+storage. Cooperative construction and decoding expose no prefix and never shrink
+a canonical interval under pressure. The [window contract](native-symbol-engine.md#bounded-display-windows-and-payloads-se09-partial)
+defines schema bounds, accounting and the enclosing publication obligations.
+
+These components perform no filesystem or GDB operation and submit no helper
+request. Native provider composition, captured multi-artifact evidence, shared
+helper jobs, protocol dispatch, atomic frontend publication and supervised
+reconstruction remain separate SE09 integration work. Existing Symbols UI
+behavior remains unchanged.
 
 ### Event loop and text rendering
 

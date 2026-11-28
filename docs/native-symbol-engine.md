@@ -1287,9 +1287,74 @@ Partial and cancelled plans expose no hits. There is no presentation ceiling on
 total matches; the fixed window ceilings apply to the later window builder.
 All reserved match capacity, including unused slots, stays charged until destroy.
 Invalidation, captured multi-artifact scope, shared helper construction, native
-multi-unit providers, bounded result transport, frontend publication and exact
-window reconstruction remain SE09 integration work. These components activate no
-UI discovery, helper submission, expression evaluation or target access.
+multi-unit providers, helper result dispatch, frontend publication and supervised
+reconstruction remain SE09 integration work. The bounded window/codec foundation
+below consumes these complete plans. These components activate no UI discovery,
+helper submission, expression evaluation or target access.
+
+
+### Bounded display windows and payloads (SE09, partial)
+
+`window` constructs independently owned display windows from a complete
+single-inventory query. Query record/scope getters resolve through the query's
+own index, preventing a caller from substituting an unrelated index. Construction
+borrows that query and its unchanged dependencies until completion or discard;
+a completed window retains no source-query, index, pattern or input-frame lease.
+It owns the exact serialized bytes and bounded ordinal-offset bookkeeping under
+a required allocation account. Getters expose nothing before complete success.
+
+Each window retains the caller-assigned, nonreused committed-query identity,
+consumer revision/generation, exact captured artifact coordinates, metadata
+origin and total match count. This query generation is independent of helper
+process generation. Rows preserve physical identity, kind, role, coordinate
+availability and matched-name-field bits. Ordinary, qualified and linkage names,
+recorded source path and artifact-origin spelling retain raw summaries, original
+lengths, availability and explicit truncation. Available empty text is distinct
+from missing text; embedded NUL and non-ASCII bytes remain ordinary binary data.
+The renderer must escape them. These summaries cannot supply action arguments.
+
+For this schema, every supported index record has a mandatory representation
+within the fixed [representation constraints](#fixed-representation-constraints).
+The maximum payload is 295,328 bytes: a 160-byte header, an origin summary of at
+most 256 bytes, and at most 256 rows with 128-byte fixed prefixes and four
+summaries of at most 256 bytes each. Compile-time checks also include the complete
+owned window object in the 1 MiB frontend ceiling. Full text lengths and numeric
+coordinates use 64-bit fields. This establishes representability for the complete
+query without constructing every window or skipping a long record.
+
+Canonical intervals begin at multiples of 256 and contain 256 matches except
+for the final interval. An empty query has exactly the interval [0, 0).
+Previous/Next preserves the query identity, captured scope and total, and returns
+the exact adjacent interval. This fixed schema fits the maximum row count; later
+schemas with different established boundaries must preserve those boundaries.
+Allocation failure cannot reduce an interval or silently change the sequence.
+The caller retains its independently owned old window while constructing a
+candidate; both charges remain live. Cancellation or failure exposes no prefix.
+
+The private version-1 payload uses explicit big-endian integers and the `TBSW`
+magic, independently of host C layout. Its header carries length, query identity,
+artifact capture, origin, row count, total and interval, then an origin-text
+descriptor. Each row carries physical coordinates, kind/role, matching bits,
+line/column and availability flags, followed by four text descriptors and their
+raw summary bytes. Text descriptors carry original length, summary length and
+availability/truncation flags. Reserved row bits must be zero. Exact framing,
+canonical intervals, known enums, field consistency, physical-ID shape and
+within-window ID uniqueness are checked before a decoded window becomes visible.
+Unknown versions return Unsupported. No addresses, descriptors or permission are
+transferred.
+
+One service call handles a bounded header, row or allocation action; copying is
+at most 1,280 text bytes and duplicate checks compare at most 128 prior identities
+before yielding. The decoder borrows one complete immutable frame during service
+and then owns an independent copy. No ABI-dependent structures are transmitted.
+The codec is not yet connected to a helper operation or frontend publication.
+Its checks cannot establish native metadata truth, full-text order, cross-window
+uniqueness, coverage or current scope. The enclosing owner must still validate
+expected identity, captured revisions, consumer interest and all dependency
+evidence before atomic publication. Closing, stale evidence, historical display
+and withdrawal remain separate lifecycle decisions. Unit reconstruction proves
+this schema's deterministic intervals after rebuilding an index; worker restart,
+cache eviction and combined-scope reconstruction remain integration obligations.
 
 ## Helper, scheduling and IPC
 

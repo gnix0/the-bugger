@@ -28,6 +28,7 @@ SOURCES += src/symbol/crc32.c src/symbol/companion_metadata.c
 SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/companion_receipt.c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
+SOURCES += src/symbol/window.c
 OBJECTS := $(SOURCES:%.c=$(BUILD_DIR)/%.o)
 BINARY := $(BUILD_DIR)/the-bugger
 
@@ -1858,3 +1859,13 @@ test-symbol-search-native: $(BUILD_DIR)/test-symbol-search-native $(BUILD_DIR)/s
 
 test: test-symbol-search-native
 -include $(BUILD_DIR)/tests/integration/test_symbol_search_native.d
+
+$(BUILD_DIR)/test-symbol-window: $(BUILD_DIR)/tests/unit/test_symbol_window.o $(BUILD_DIR)/src/symbol/window.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o
+	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-window
+test-symbol-window: $(BUILD_DIR)/test-symbol-window
+	$(BUILD_DIR)/test-symbol-window
+
+test: test-symbol-window
+-include $(BUILD_DIR)/tests/unit/test_symbol_window.d

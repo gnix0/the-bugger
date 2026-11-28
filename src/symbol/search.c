@@ -250,6 +250,28 @@ bool tb_symbol_search_hit(const TbSymbolSearch_t *search, size_t ordinal, TbSymb
 }
 
 
+bool tb_symbol_search_record(const TbSymbolSearch_t *search, size_t ordinal,
+    TbSymbolIndexRecord_t *record, unsigned *matched_fields)
+{
+    TbSymbolSearchHit_t hit;
+    if (!record || !matched_fields || !tb_symbol_search_hit(search, ordinal, &hit) ||
+        !tb_symbol_index_record(search->index, hit.ordinal, record)) {
+        return false;
+    }
+
+    *matched_fields = hit.matched_fields;
+
+    return true;
+}
+
+
+bool tb_symbol_search_scope(const TbSymbolSearch_t *search, TbSymbolArtifactCapture_t *capture,
+    TbSymbolCompanionOrigin_e *origin, TbSymbolMatchText_t *origin_path)
+{
+    return tb_symbol_search_ready(search) && tb_symbol_index_scope(search->index, capture, origin, origin_path);
+}
+
+
 bool tb_symbol_search_cancel(TbSymbolSearch_t *search)
 {
     if (!search || search->outcome != TB_SYMBOL_PENDING)

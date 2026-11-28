@@ -4276,3 +4276,31 @@ Clang `-fsanitize=address,undefined -fno-omit-frame-pointer`, then run with
 Use the [core contract](native-symbol-engine.md#reusable-index-and-query-core-se09-partial)
 when interpreting results: window publication, scoped evidence, reconstruction,
 production sizing and UI acceptance remain separate gates.
+
+
+### Bounded discovery windows
+
+```sh
+make BUILD_DIR=build/symbol-window CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-window test-symbol-search
+```
+
+The window harness checks all 600 matches across three canonical intervals,
+identical truncated summaries, exact physical IDs, all name-field match bits,
+source/origin provenance, binary bytes, missing/empty fields and zero coordinate
+availability. It compares payload bytes after discarding and rebuilding the
+index with reversed provider order. Completed windows survive source-query/index
+and decoder-input destruction. Separate checks cover empty and 1/255/256/257-row
+boundaries, Previous/Next, malformed headers/rows, unknown versions, duplicate IDs,
+reserved flags, length/truncation contradictions, large integer boundaries,
+truncated/trailing data and 400 deterministic frame mutations.
+
+Allocation-failure injection, exact/one-under account limits, concurrent
+old/candidate pressure and cancellation during construction/decoding check that
+failure publishes no prefix, preserves the old window and releases all ownership
+on discard. For focused memory-lifetime checking, build `test-symbol-window` with
+Clang `-fsanitize=address,undefined -fno-omit-frame-pointer` and run with
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+These are core/codec checks, not helper-protocol, native-provider, evidence-owner,
+UI, runtime or worker-restart acceptance. See the
+[authoritative window contract](native-symbol-engine.md#bounded-display-windows-and-payloads-se09-partial).

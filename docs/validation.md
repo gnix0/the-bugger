@@ -9340,3 +9340,57 @@ Continuation into the next SE09 batch was authorized. This closes local
 verification of the query core; native providers, captured multi-artifact
 evidence, helper integration, windows and publication remain separate work.
 Hosted CI, physical qualification and F07 acceptance are not established.
+
+
+### SE09 bounded windows and codec — 2026-11-28
+
+The second grouped SE09 batch adds cooperative single-inventory window
+construction, canonical navigation and a private versioned payload codec.
+Completed windows own exact physical identity, captured coordinates and binary-safe
+display metadata independently of source queries/indexes or incoming frame
+storage. They expose no pending prefix and provide no action authority. Native
+providers, scoped evidence ownership, shared helper work, protocol dispatch,
+frontend publication and supervised reconstruction remain incomplete.
+
+Focused verification used Linux x86-64, GCC 16.2.1 and Clang 23.1.5:
+
+```sh
+make BUILD_DIR=build/se09-window-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-window test-symbol-search
+```
+
+Both checks passed. The window harness traversed all 600 records across three
+windows, including 295,328-byte maximum-schema windows with identical summaries,
+then rebuilt the source index in reversed provider order and reproduced each
+payload byte for byte. Empty/1/255/256/257-result boundaries, adjacent cursors,
+physical provenance, all matching-field bits, coordinate availability, binary
+text, missing/empty fields, decoded-buffer independence, malformed framing/IDs,
+unknown versions, 400 deterministic mutations, integer boundaries, allocation
+failure, exact/one-under budgets and cancellation passed. Concurrent candidate
+exhaustion preserved the old window. Every discarded allocation released its
+charge. An initial compilation rejected comparison between two distinct enum
+types in a static assertion; explicit unsigned conversions corrected the check.
+
+The focused Clang ASan/UBSan window harness also passed:
+
+```sh
+make BUILD_DIR=build/se09-window-sanitize-20261128 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  build/se09-window-sanitize-20261128/test-symbol-window
+env ASAN_OPTIONS=detect_stack_use_after_return=1 UBSAN_OPTIONS=halt_on_error=1 \
+  build/se09-window-sanitize-20261128/test-symbol-window
+```
+
+Logs and exit statuses are retained in `build/se09-window-evidence-20261128/`,
+including `focused-delivery.log`, `sanitize-build-delivery.log` and
+`sanitize-delivery.log`. The normal application build and 318 internal-link
+checks passed. Environment, commands, source snapshot and input hashes are
+retained beside the logs. These
+checks target bounded wire offsets, copied text and allocation rollback. They
+are not a sanitized application matrix or production-sizing evidence. Full
+fortified baseline, complete analysis, fortified compilation of all test/support
+sources and maintainer acceptance of this batch remain pending. Earlier query
+baseline evidence does not verify this new window implementation. Hosted CI,
+physical hardware and F07 acceptance remain separate.
