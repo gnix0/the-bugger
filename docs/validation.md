@@ -9394,3 +9394,30 @@ fortified baseline, complete analysis, fortified compilation of all test/support
 sources and maintainer acceptance of this batch remain pending. Earlier query
 baseline evidence does not verify this new window implementation. Hosted CI,
 physical hardware and F07 acceptance remain separate.
+
+
+### SE09 window baseline and analyzer closeout — 2026-11-28
+
+The full fortified run in `build/se09-window-owner-20261128/` passed all 184
+test commands and compilation of all 171 C test/support sources. No inputs
+changed during the run. Complete analysis examined 108 production sources and
+failed on four codec diagnostics: implicit comparison of `memcmp`, copying a
+nonterminated string literal as binary magic, and two narrow offset products.
+
+The correction explicitly compares the result with zero, represents `TBSW` as
+four unsigned bytes, and performs the descriptor-offset multiplications in
+`size_t`. Wire bytes and all offset values are unchanged. Input-hash comparison
+found only `src/symbol/window.c` changed; comparison with its retained snapshot
+confirmed precisely these substitutions. The passing baseline remains applicable.
+The focused fortified `test-symbol-window` check passed, followed by complete
+`make -k analyze` over all 108 production sources with exit status zero.
+
+Logs and exit statuses are retained in
+`build/se09-window-analysis-fix-focused-20261128.log` and
+`build/se09-window-analysis-fixed-20261128.log`; the input/snapshot comparison is
+in `build/se09-window-analysis-fix-20261128.json`. The original failed analysis
+remains available in the baseline directory. Continuation was authorized after
+correction. This closes local verification of the bounded-window foundation;
+native providers, scoped evidence, shared helper work, dispatch, publication and
+supervised reconstruction remain unfinished SE09 work. Hosted CI, physical
+qualification and F07 acceptance remain separate.

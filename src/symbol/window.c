@@ -45,6 +45,8 @@ _Static_assert((unsigned)WINDOW_MAX_PAYLOAD <= (unsigned)TB_SYMBOL_WINDOW_BYTES,
 _Static_assert(sizeof(TbSymbolWindow_t) + WINDOW_MAX_PAYLOAD <= TB_SYMBOL_WINDOW_BYTES,
                "Window ownership ceiling, including construction bookkeeping");
 
+static const unsigned char magic[] = {'T', 'B', 'S', 'W'};
+
 static size_t summary_bytes(uint64_t bytes)
 {
     return bytes < TB_SYMBOL_WINDOW_SUMMARY_BYTES ? (size_t)bytes : TB_SYMBOL_WINDOW_SUMMARY_BYTES;
@@ -203,7 +205,7 @@ static bool read_text(const unsigned char *descriptor, const unsigned char *text
 static void read_header(TbSymbolWindow_t *window)
 {
     const unsigned char *input = window->input;
-    if (memcmp(input, "TBSW", 4) || tb_symbol_protocol_get(input + 8, 8) != window->bytes) {
+    if (memcmp(input, magic, sizeof(magic)) != 0 || tb_symbol_protocol_get(input + 8, 8) != window->bytes) {
         window->outcome = TB_SYMBOL_MALFORMED;
         return;
     }
@@ -301,7 +303,7 @@ static void copy_header(TbSymbolWindow_t *window)
             cursor->capture.slot, cursor->capture.backing.key.device,
             cursor->capture.backing.key.inode, cursor->capture.backing.bytes
         };
-        memcpy(output, "TBSW", 4);
+        memcpy(output, magic, sizeof(magic));
         tb_symbol_protocol_put(output + 4, WINDOW_VERSION, 4);
         for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i)
             tb_symbol_protocol_put(output + 8 + i * 8, fields[i], 8);
@@ -373,7 +375,7 @@ static bool read_row(const TbSymbolWindow_t *window, const unsigned char *input,
 
     size_t offset = TB_SYMBOL_WINDOW_ROW_BYTES;
     for (unsigned i = 0; i < TB_SYMBOL_INDEX_FIELDS; ++i) {
-        if (!read_text(input + 64 + i * 16, input + offset, bytes - offset, &candidate.fields[i]))
+        if (!read_text(input + 64 + (size_t)i * 16, input + offset, bytes - offset, &candidate.fields[i]))
             return false;
         if (i < TB_SYMBOL_INDEX_SOURCE_PATH && (candidate.matched_fields & (1U << i)) &&
             !candidate.fields[i].available) {
@@ -414,7 +416,7 @@ static void write_row(TbSymbolWindow_t *window)
 
     size_t offset = TB_SYMBOL_WINDOW_ROW_BYTES;
     for (unsigned i = 0; i < TB_SYMBOL_INDEX_FIELDS; ++i) {
-        put_text(output + 64 + i * 16, record.fields[i]);
+        put_text(output + 64 + (size_t)i * 16, record.fields[i]);
         size_t bytes = summary_bytes(record.fields[i].text.bytes);
         if (bytes)
             memcpy(output + offset, record.fields[i].text.data, bytes);
