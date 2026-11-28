@@ -9311,3 +9311,32 @@ the logs in ignored local storage. Full fortified baseline, complete static
 analysis, fortified compilation of all C test/support sources and maintainer
 acceptance remain pending. Hosted CI, runtime profiles, physical hardware and F07
 acceptance are not established by this round.
+
+
+### SE09 query baseline and analyzer closeout — 2026-11-28
+
+The subsequent full fortified run in `build/se09-query-owner-20261128/` passed
+all 183 test commands and compilation of all 170 C test/support sources. The
+input manifest recorded no changes during the run. Complete analysis examined
+107 production sources and failed on two signed-bitwise diagnostics in the
+default kind and metadata-origin masks in `src/symbol/search.c`.
+
+The correction explicitly converts each positive enum operand to unsigned before
+combining the masks. Both mask values remain 3; filtering and query behavior are
+unchanged. Comparison with the original input manifest found only this source
+changed, and comparison with its retained snapshot confirmed these two
+substitutions. The passing baseline remains applicable to this correction.
+
+The focused fortified `test-symbol-search` check and normal application build
+passed. A subsequent complete `make -k analyze` examined all 107 production
+sources and passed. Logs and exit statuses are retained in
+`build/se09-query-mask-fix-focused-20261128.log`,
+`build/se09-query-mask-fix-build-20261128.log` and
+`build/se09-query-analysis-fixed-20261128.log`; the manifest comparison is in
+`build/se09-query-mask-fix-20261128.json`. The original failed analysis remains
+in the baseline directory.
+
+Continuation into the next SE09 batch was authorized. This closes local
+verification of the query core; native providers, captured multi-artifact
+evidence, helper integration, windows and publication remain separate work.
+Hosted CI, physical qualification and F07 acceptance are not established.

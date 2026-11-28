@@ -36,10 +36,10 @@ void tb_symbol_search_defaults(TbSymbolSearchRequest_t *request)
         return;
 
     *request = (TbSymbolSearchRequest_t) {
-        .kinds      = TB_SYMBOL_SEARCH_FUNCTION | TB_SYMBOL_SEARCH_DATA,
+        .kinds      = (unsigned)TB_SYMBOL_SEARCH_FUNCTION | (unsigned)TB_SYMBOL_SEARCH_DATA,
         .roles      = TB_SYMBOL_SEARCH_DEFINITION,
         .provenance = TB_SYMBOL_SEARCH_DWARF,
-        .origins    = TB_SYMBOL_SEARCH_PRIMARY | TB_SYMBOL_SEARCH_COMPANION
+        .origins    = (unsigned)TB_SYMBOL_SEARCH_PRIMARY | (unsigned)TB_SYMBOL_SEARCH_COMPANION
     };
 }
 
