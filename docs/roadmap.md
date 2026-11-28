@@ -220,8 +220,9 @@ independently below; symbol discovery and live native actions remain unavailable
 | SE05 | DWARF structure | In progress: bounded DWARF 4–5 headers, selected header inventories, abbreviation tables, attribute forms, selected DIE trees, reference targeting, unique attribute selection and composed string dependencies; semantic consumers and shared evidence ownership follow |
 | SE06 | DWARF definitions and names | Complete within the documented metadata profile; [local verification and maintainer acceptance recorded](validation.md#se06-delivery-closeout--2026-11-22) |
 | SE07 | Native line tables and ranges | Complete within the documented metadata profile; [local verification and maintainer acceptance recorded](validation.md#se07-delivery-closeout--2026-11-23). Native UI/live actions remain SE11/15 |
-| SE08 | Explicit debug companions | Implemented within the [documented attachment/lifetime profile](native-symbol-engine.md#companion-attachment-and-lifetime-foundation-se08); [full local verification recorded](validation.md#se08-attachment-baseline-and-analyzer-closeout--2026-11-28), maintainer acceptance pending. UI/search integration remains SE09/11 |
-| SE09–SE10 | Complete bounded discovery/publication and actual production sizing | Planned |
+| SE08 | Explicit debug companions | Complete within the [documented attachment/lifetime profile](native-symbol-engine.md#companion-attachment-and-lifetime-foundation-se08); [local verification and maintainer acceptance recorded](validation.md#se08-attachment-baseline-and-analyzer-closeout--2026-11-28). UI/search integration remains SE09/11 |
+| SE09 | Complete bounded discovery/publication | In progress: [reusable single-inventory index and query core](native-symbol-engine.md#reusable-index-and-query-core-se09-partial), [focused checks recorded](validation.md#se09-index-and-query-core--2026-11-28). Native provider composition, captured scopes, transport, publication and reconstruction remain |
+| SE10 | Actual production sizing | Planned |
 | SE11 | Offline artifact/Symbols/Source UI; may be accepted before runtime resolution | Planned |
 | SE12–SE15 | Runtime preparation, native Watches, Memory drafts, exact Source actions and guarded Console/DSO integration | Planned |
 | SE16 | Inert native-intent setup compatibility | Planned |

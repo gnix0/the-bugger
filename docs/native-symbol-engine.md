@@ -1217,6 +1217,80 @@ of recoverable full details. Reopen never reactivates old queries. Malformed
 supporting metadata withdraws affected facts; it cannot be kept as trustworthy
 historical information.
 
+
+### Reusable index and query core (SE09, partial)
+
+`index` builds an immutable, reconstructible inventory from complete provider
+records. Each record keeps its exact content/section/unit/record identity, kind,
+role, complete available name fields and recorded source-path/coordinate metadata.
+The index also retains the captured artifact coordinates, metadata-origin role
+and full origin spelling. Missing text is distinct from available empty text;
+coordinate availability is explicit, so a recorded zero column is not mistaken
+for missing information. These fields are discovery metadata, not Source,
+location, storage, runtime-mapping or access authority.
+
+The provider must establish the native scope, eligible roles/locality and all
+metadata dependencies before supplying the inventory. Copying coordinates or
+classifying DATA cannot establish nonlocality or a validated definition. This
+core neither parses DWARF nor turns a complete supplied catalog into a claim of
+artifact-wide coverage. Required unsupported/unexamined coverage and independent
+validation evidence remain duties of the enclosing provider/publication owner.
+
+Construction borrows complete unchanged provider arrays and byte spans. It first
+checks record shape, captured content agreement, supported catalog kinds/roles,
+field framing and aggregate size arithmetic. It then reserves and copies all
+records, ordinal storage and full text, including the origin. Retained allocations
+and bookkeeping use the required index account. Allocation follows actual
+inventory size, not the configured record ceiling. No production index/count
+allowance is selected before SE10. Allocation failure or cancellation/discard
+makes no partial inventory available and cannot change another completed index.
+
+Sorting uses cooperative in-place heaps over ordinals. A physical-identity pass
+rejects duplicate input records even when their names disagree. Display sorting
+then compares full unsigned bytes, choosing qualified name when available,
+otherwise ordinary name, otherwise linkage name. Within this single inventory,
+the remaining keys are full source path, available line and column, kind, then
+exact physical identity. Missing fields sort last; available empty text and zero
+coordinates retain their values. Input order, locale and identical summaries
+cannot choose the result sequence. Distinct `.symtab` and `.dynsym` entries remain
+distinct even when names or apparent addresses agree.
+
+One index step performs a bounded descriptor, copy, heap or comparison action.
+Copies inspect at most the supplied byte allowance; comparison bounds that
+allowance across both operands. There is no `qsort`, recursive traversal, I/O,
+pathname reopen or constructor-time catalog traversal. Source evidence remains
+borrowed through construction; completed indexes own their text independently
+of provider scratch. They are disposable metadata, not frontend evidence owners.
+
+`match` compiles exact, prefix or substring patterns, retaining all query bytes
+under a required caller account. Deterministic ASCII folding affects only bytes
+A–Z; NUL and non-ASCII bytes retain their binary meaning. Substring matching uses
+a cooperatively built prefix table, preserving fallback state across arbitrary
+input chunking. Compile/feed calls perform at most 256 byte/fallback actions;
+failed API requests preserve state. A field result requires its complete declared
+extent, including after an early match/mismatch. No summary is used as a search
+operand, and no locale-dependent or general Unicode matching is introduced.
+
+`search` borrows a completed index and compiled patterns and owns an independently
+accounted complete match plan. Kind, role, provenance, metadata-origin and optional
+recorded-source-path filters precede collecting hits. The path filter has its own
+explicit match mode/folding; an absent path cannot satisfy an active filter.
+Defaults select function/data definitions from DWARF and either metadata origin.
+ELF tables and declarations require explicit selection; a zero filter mask selects
+nothing. A required explicit empty name pattern browses the selected inventory,
+including unnamed records. Each physical record appears once, with matching
+ordinary/qualified/linkage-field bits, in the established index order.
+
+A query step performs at most 256 metadata, byte or fallback actions. Separate
+queries borrow an index without changing its order or one another's state.
+Partial and cancelled plans expose no hits. There is no presentation ceiling on
+total matches; the fixed window ceilings apply to the later window builder.
+All reserved match capacity, including unused slots, stays charged until destroy.
+Invalidation, captured multi-artifact scope, shared helper construction, native
+multi-unit providers, bounded result transport, frontend publication and exact
+window reconstruction remain SE09 integration work. These components activate no
+UI discovery, helper submission, expression evaluation or target access.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

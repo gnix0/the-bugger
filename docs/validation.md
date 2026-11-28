@@ -9243,3 +9243,71 @@ and test-source compilation evidence.
 This completes local verification of the implemented SE08 profile. Maintainer
 acceptance, hosted CI and physical qualification remain separate. SE09 discovery
 publication, SE10 production sizing and SE11 UI integration remain future gates.
+
+
+Maintainer acceptance of the documented SE08 profile and continuation into SE09
+were subsequently given on 2026-11-28. Hosted CI and physical qualification are
+not established by that continuation.
+
+
+### SE09 index and query core — 2026-11-28
+
+The first grouped SE09 implementation adds immutable single-inventory indexes,
+cooperatively compiled binary-safe patterns and complete filtered query plans.
+This is a metadata/query foundation. Native multi-unit provider composition,
+captured multi-artifact evidence, shared helper jobs, bounded result transport,
+frontend publication, cursors and reconstruction remain unimplemented SE09 work.
+No Symbols UI behavior or target access was added.
+
+Focused verification used Linux x86-64, GCC 16.2.1 and Clang 23.1.5. The final
+fortified checks passed:
+
+```sh
+make BUILD_DIR=build/se09-query-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-search test-symbol-search-native
+```
+
+The unit harness passed 1,200 independent brute-force matching comparisons over
+binary bytes, ASCII folding, empty patterns, all three match modes and fragmented
+feeds. It also passed 600-record ordering/filtering and full reachability beyond
+256 matches; long names with identical summaries; source/kind/role/origin filters;
+qualified and linkage matching; absent versus empty fields; valid zero versus
+missing coordinates; duplicate physical IDs with different names; cancellation;
+provider-scratch lifetime; allocation failures; size overflow; and exact/one-under
+account boundaries. Repeated partial-construction discard released all charges.
+
+The native fixture was built from `tests/fixtures/native/companion.c` with
+`-O0 -g -rdynamic`. The maintained harness validated both ELF tables using native
+decoders and compared complete selected names with libelf. Its local fixture
+produced 22 selected records. Explicit `.symtab` selection found one `main`;
+selecting both tables found two distinct physical entries. Default DWARF
+provenance found neither. Discarding provider scratch did not change the index.
+These are explicit fixture capacities and test-assigned scope identities, not
+production sizing, artifact-admission or completed DWARF-provider evidence.
+No fixture or inferior was executed and no GDB session was started.
+
+Focused Clang ASan/UBSan checks passed for both harnesses:
+
+```sh
+make BUILD_DIR=build/se09-query-sanitize-20261128 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  build/se09-query-sanitize-20261128/test-symbol-search \
+  build/se09-query-sanitize-20261128/test-symbol-search-native
+```
+
+The executables then ran with `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`; the native invocation selected
+`build/se09-query-focused-20261128/search-fixture`. These checks target the new
+buffers, borrowed spans, sort state and allocation rollback. They are not a full
+sanitized application matrix or production performance measurement.
+
+Logs and exit statuses are retained in `build/se09-query-evidence-20261128/`,
+including `focused-final.log`, `sanitize-query-final.log` and
+`sanitize-native-final.log`. The normal application build passed. Source/fixture
+hashes, environment, exact invocations and a source snapshot are retained beside
+the logs in ignored local storage. Full fortified baseline, complete static
+analysis, fortified compilation of all C test/support sources and maintainer
+acceptance remain pending. Hosted CI, runtime profiles, physical hardware and F07
+acceptance are not established by this round.

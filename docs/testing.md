@@ -4244,3 +4244,35 @@ both sides of acquisition, inspection and cleanup. Set
 This does not establish a sanitized application matrix or physical qualification.
 The [authoritative ownership profile](native-symbol-engine.md#companion-attachment-and-lifetime-foundation-se08)
 retains the production-sizing and consumer-integration boundaries.
+
+
+### Discovery index and query core
+
+```sh
+make BUILD_DIR=build/symbol-search CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-search test-symbol-search-native
+```
+
+The unit harness compares streaming exact/prefix/substring results with an
+independent brute-force oracle over 1,200 binary/case/chunk combinations. It also
+checks complete ordering and filters over 600 records, names with identical first
+256 bytes, explicit empty browsing, missing versus empty fields, valid zero versus
+missing coordinates, physical-ID duplicates, origin/provenance distinctions,
+cancellation, constructor allocation failures, size overflow and exact/one-under
+account boundaries. Provider scratch can be discarded after index construction;
+full copied text still controls search and ordering.
+
+The native harness copies an explicitly selected linked ELF fixture into protected
+read-only local storage, validates its directory and both symbol tables with the
+native decoders, and compares full names against libelf. The exported `main`
+definition appears separately in `.symtab` and `.dynsym`. Default DWARF provenance
+finds neither; explicit table filters find one or both physical entries. The
+fixture is never executed and no GDB session is created. This is a maintained
+provider test adapter, not completed production multi-unit provider integration.
+
+For focused memory checks, build these two harnesses in a separate directory with
+Clang `-fsanitize=address,undefined -fno-omit-frame-pointer`, then run with
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+Use the [core contract](native-symbol-engine.md#reusable-index-and-query-core-se09-partial)
+when interpreting results: window publication, scoped evidence, reconstruction,
+production sizing and UI acceptance remain separate gates.

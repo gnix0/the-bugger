@@ -1658,6 +1658,22 @@ components do not activate frontend loading or indexing. The frontend's
 GDB-driven behavior and Search remain unchanged; SE09/11 integrate discovery
 publication and the offline UI.
 
+### Discovery index and query core (SE09, partial)
+
+`index` owns immutable full-byte record inventories and cooperatively sorted
+ordinals. `match` compiles binary-safe exact/prefix/substring patterns with
+explicit ASCII folding. `search` builds complete filtered match plans over a
+borrowed index, independently for each request. Physical identities, optional
+fields and full names remain distinct; neither matched text nor index ownership
+establishes validation evidence or action permission. The
+[authoritative core contract](native-symbol-engine.md#reusable-index-and-query-core-se09-partial)
+defines ordering, account ownership, provider obligations and bounded work.
+
+This core has no filesystem, IPC or GDB dependency. Native provider composition,
+captured multi-artifact evidence, shared helper jobs, bounded result windows and
+atomic frontend publication remain separate SE09 integration work. Existing
+Symbols UI behavior remains unchanged.
+
 ### Event loop and text rendering
 
 The UI uses nonblocking ncurses input and polls terminal/backend/PTY/pidfd
