@@ -29,7 +29,7 @@ SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
 SOURCES += src/symbol/window.c
-SOURCES += src/symbol/elf_catalog.c
+SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c
 OBJECTS := $(SOURCES:%.c=$(BUILD_DIR)/%.o)
 BINARY := $(BUILD_DIR)/the-bugger
 
@@ -1880,3 +1880,25 @@ test-symbol-elf-catalog: $(BUILD_DIR)/test-symbol-elf-catalog
 
 test: test-symbol-elf-catalog
 -include $(BUILD_DIR)/tests/unit/test_symbol_elf_catalog.d
+
+SYMBOL_DWARF_SOURCE_OBJECTS := $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_sources.o references.o units.o dies.o abbrev.o form.o leb.o dwarf.o reader.o sections.o elf.o file.o budget.o)
+
+$(BUILD_DIR)/test-symbol-dwarf-sources: $(BUILD_DIR)/tests/unit/test_symbol_dwarf_sources.o $(SYMBOL_DWARF_SOURCE_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc,--wrap=pread -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-sources
+test-symbol-dwarf-sources: $(BUILD_DIR)/test-symbol-dwarf-sources
+	$(BUILD_DIR)/test-symbol-dwarf-sources
+
+test: test-symbol-dwarf-sources
+-include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_sources.d
+
+$(BUILD_DIR)/test-symbol-dwarf-sources-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_sources_native.o $(SYMBOL_DWARF_SOURCE_OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-sources-native
+test-symbol-dwarf-sources-native: $(BUILD_DIR)/test-symbol-dwarf-sources-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+	$(BUILD_DIR)/test-symbol-dwarf-sources-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+
+test: test-symbol-dwarf-sources-native
+-include $(BUILD_DIR)/tests/integration/test_symbol_dwarf_sources_native.d

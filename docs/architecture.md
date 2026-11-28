@@ -1687,6 +1687,15 @@ descriptor cannot expose a prefix or a successful catalog. The
 [provider contract](native-symbol-engine.md#explicit-elf-discovery-provider-se09-partial)
 defines coverage, ownership, count bounds and metadata-only semantics.
 
+`dwarf_sources` retains complete native header/DIE inventories and exact shared
+abbreviation objects for explicitly associated INFO/TYPES sections. Its bounded
+lookup cursors select physical cross-unit and unique type-signature targets while
+preserving unsupported coverage, missing dependencies and conflicts. All retained
+reader/decoder allocations remain charged; bounded cleanup retires borrowers
+before their owners. The [source inventory contract](native-symbol-engine.md#retained-dwarf-sources-and-exact-lookup-se09-partial)
+defines the lifetimes and failure boundaries. Semantic DWARF index population and
+independent frontend evidence remain subsequent integration work.
+
 The provider performs bounded frozen-file reads in the helper-local core. These
 components submit no helper request or GDB operation. DWARF providers, captured
 multi-artifact evidence, shared helper jobs, protocol dispatch, atomic frontend

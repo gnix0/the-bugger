@@ -1417,6 +1417,60 @@ scopes, shared construction, evidence retention/invalidation, atomic frontend
 publication and supervised reconstruction remain unfinished. Existing Symbols
 UI behavior is unchanged.
 
+### Retained DWARF sources and exact lookup (SE09, partial)
+
+`dwarf_sources` composes the native unit-header, abbreviation and DIE decoders into
+one retained helper-local inventory. The caller supplies a complete validated
+linked-ELF directory, exact artifact capture, pinned frozen descriptor and explicit
+INFO/TYPES section selections with their abbreviation-section associations.
+Selections stay unchanged through construction; the directory and backing lease
+outlive bounded discard. A missing abbreviation association is an explicit
+unit dependency. Duplicate selected section identities are rejected rather than
+counted twice. No pathname, companion or section-name discovery occurs.
+
+Construction adopts complete child inventories only. Unknown framed headers,
+unsupported selected sections, unsupported schemas/bodies and missing associations
+remain distinct coverage or dependency outcomes with physical scope/unit identity.
+Malformed supported metadata, reader/protection errors and resource failures fail
+the complete candidate; they do not expose an earlier prefix. Missing close-on-exec
+is a descriptor failure, never successful incomplete format coverage. Supported
+units retain exact header, DIE and attribute coordinates, including non-split
+partial/type units and mixed DWARF32/DWARF64 contributions. Structural availability
+does not establish definition, name, semantic type or location interpretation.
+
+Abbreviation objects share storage only within the captured backing when section,
+table offset and DWARF version agree. DIE borrowers retire before those objects
+and before header owners. One discard call releases at most one child decoder;
+remaining ownership and charges persist until subsequent calls complete cleanup.
+Borrowers must retire before discard begins. Reclaiming this helper cache does not
+invalidate independently owned frontend evidence or historical display metadata.
+
+Every retained decoder, reader window, array and simultaneous child construction
+uses the required cache account. Positive scope, unit, unique-abbreviation, DIE and
+attribute ceilings are supplied explicitly; production defaults remain an SE10
+measurement obligation under the [resource policy](#resource-policy).
+Native private prepasses remain allocation-bounded by that account; cumulative
+count ceilings are checked before adopting complete child inventories. Arrays use
+actual captured counts rather than reserving every configured allowance. Retained
+per-decoder reader capacity is part of sizing, not a production memory or latency
+claim. The outer job owns cancellation, deadlines and revision/interest checks.
+
+Caller-owned bounded lookup cursors resolve exact backing/section/unit/DIE
+coordinates and reconstruct entry indexes without making them identities. Signature
+lookup examines the whole captured header inventory before accepting a unique
+physical type-unit target. Conflicting signatures, incomplete coverage, missing
+units/DIEs and unavailable dependencies remain distinguishable. An explicit
+`ref_addr` INFO-scope selection still uses `reference_info`; the broker never guesses
+an information section or retargets to another artifact. Lookup allocates nothing,
+reads no files and exposes a target only after complete resolution. A physical DIE
+boundary does not prove semantic type agreement or authorize an action.
+
+This foundation supplies retained inputs for the forthcoming semantic DWARF
+provider. It does not yet populate the search index, dispatch helper operations,
+retain frontend validation evidence, publish windows or provide Symbols UI/live
+actions. Combined scopes, shared construction, publication and supervised
+reconstruction remain SE09 integration work.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

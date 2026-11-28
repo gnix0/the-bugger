@@ -9473,3 +9473,77 @@ sources and maintainer acceptance of this new batch remain pending. DWARF
 providers, captured scope/evidence ownership, shared helper work, protocol dispatch,
 atomic publication and supervised reconstruction remain unfinished. Hosted CI,
 physical qualification and F07 acceptance remain separate gates.
+
+
+### SE09 ELF catalog baseline closeout — 2026-11-28
+
+The completed owner-run baseline in `build/se09-elf-catalog-owner-20261128/`
+passed all 185 test commands, complete analysis of 109 production sources and
+fortified compilation of all 172 test/support C sources. Every stage returned
+zero; no test-command failures or changed inputs were recorded. The complete
+logs and input hashes were examined against the delivered snapshot before
+continuation. Maintainer acceptance and continuation were reported. The summary
+comparison is retained in `build/se09-dwarf-sources-evidence-20261128/prior-baseline.json`.
+This closes local verification of the explicit ELF catalog batch. It does not
+establish hosted CI, physical qualification, complete SE09 delivery or F07 acceptance.
+
+
+### SE09 retained DWARF sources and lookup — 2026-11-28
+
+The next SE09 batch retains complete native header, abbreviation and DIE owners
+for explicitly selected INFO/TYPES inventories over pinned backing. Exact
+physical-record lookup and whole-inventory type-signature lookup share these
+owners without semantic equivalence, implicit discovery or runtime authority.
+Semantic DWARF index population, combined scopes, frontend evidence/publication,
+shared helper work and protocol integration remain unfinished.
+
+Focused fortified checks passed on Linux x86-64 with GCC 16.2.1:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-sources-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-sources test-symbol-dwarf-sources-native
+```
+
+The synthetic matrix covers ELF32/64 in both byte orders, mixed DWARF 4/5 and
+DWARF32/64, partial/type units and shared abbreviation keys. Every supported DIE
+resolves to its exact original unit and entry; explicit INFO association,
+missing/interior targets and mismatched backing retain their distinct outcomes.
+Duplicate signatures remain conflicts even with unknown-header coverage. Unknown
+headers, compressed selected sections, unsupported schemas/roots and missing
+abbreviation associations remain coverage/dependency outcomes. Unsupported decoder
+diagnostics remain available. A malformed later unit, missing close-on-exec,
+reader error or exhausted budget exposes no usable inventory prefix.
+
+All count ceilings, allocation-failure positions through successful construction,
+exact/one-under allocation-account high water and every construction cancellation
+point passed with complete charge release. Cleanup retires DIE borrowers before
+shared schemas/header owners. The protected reader rejected an initially unlinked
+synthetic fixture; retaining the required one-link backing until cleanup corrected
+the fixture without changing the production protection check. The original
+failure and subsequent corrected runs remain in the evidence directory.
+
+The maintained DWARF4 and DWARF5 C++ fixtures each retained three units, 82 DIEs
+and 86 unit references. The DWARF4 type-unit fixture retained two units, 50 DIEs,
+52 unit references and one real signature reference. Every exact broker result
+agreed with its native tree/direct unit-reference target; the signature reference
+resolved to the unique physical type-unit target. libelf supplied explicit test
+section-role selections. No fixture was executed and no GDB session was started.
+Test-assigned captures do not establish artifact-admission or runtime evidence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses using
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. This is
+focused decoder-owner and borrowed-pointer verification, not a sanitized
+application matrix or SE10 production sizing. Retained native reader capacity
+still requires measurement with the production schema and index/cache budgets.
+
+Commands, exit statuses, source snapshots and full logs are retained under
+`build/se09-dwarf-sources-evidence-20261128/`, including `focused-delivery.log`,
+`sanitize-delivery.log`, `sanitize-unit-delivery.log`, `sanitize-native-delivery.log`
+and `build.log`. The normal application build and documentation link/consistency
+checks passed. Full fortified baseline, complete static analysis, fortified
+compilation of all test/support C sources and maintainer acceptance of this batch
+remain pending. Hosted CI, physical qualification and F07 acceptance remain
+separate gates.

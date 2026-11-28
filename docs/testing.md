@@ -4338,3 +4338,36 @@ run with `ASAN_OPTIONS=detect_stack_use_after_return=1` and
 native harness; the fixture is metadata input and is never executed. Consult the
 [provider contract](native-symbol-engine.md#explicit-elf-discovery-provider-se09-partial)
 for coverage and the remaining evidence, sizing and consumer boundaries.
+
+
+### Retained DWARF source inventories
+
+```sh
+make BUILD_DIR=build/symbol-dwarf-sources CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-sources test-symbol-dwarf-sources-native
+```
+
+The unit harness uses protected synthetic ELF32/64 in both byte orders. It covers
+mixed DWARF 4/5 and DWARF32/64, partial/type units, exact abbreviation sharing,
+physical DIE lookup, explicit INFO association and whole-inventory signature
+uniqueness. Unknown headers, unavailable schemas/sections, missing associations,
+conflicts and malformed later units retain distinct outcomes. Every count ceiling,
+allocation failure, exact/one-under allocation-account peak, construction
+cancellation point and descriptor/read failure is checked for complete cleanup
+and absence of partial publication.
+
+The native harness reads the maintained DWARF4, DWARF5 and DWARF4 type-unit C++
+fixtures without executing them. libelf supplies explicit section-role selections;
+native inventories retain every supported unit and DIE. Exact broker results are
+compared with the selected native tree and direct unit-reference lookup. Real
+signature-reference attributes must resolve to the unique selected type unit.
+Fixture-assigned captures are not artifact-admission or runtime evidence.
+
+For focused ownership checks, build the two harness executables with Clang
+`-fsanitize=address,undefined -fno-omit-frame-pointer` in a separate directory, then
+run with `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The native harness takes the three ordinary
+`symbol-fixture-dwarf4`, `symbol-fixture-dwarf5` and `symbol-fixture-type-units`
+paths in that order. These checks do not establish semantic DWARF search, helper
+integration, production sizing or frontend publication. See the
+[source contract](native-symbol-engine.md#retained-dwarf-sources-and-exact-lookup-se09-partial).
