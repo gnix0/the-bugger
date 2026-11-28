@@ -4267,8 +4267,9 @@ read-only local storage, validates its directory and both symbol tables with the
 native decoders, and compares full names against libelf. The exported `main`
 definition appears separately in `.symtab` and `.dynsym`. Default DWARF provenance
 finds neither; explicit table filters find one or both physical entries. The
-fixture is never executed and no GDB session is created. This is a maintained
-provider test adapter, not completed production multi-unit provider integration.
+fixture is never executed and no GDB session is created. The original adapter
+remains an independent comparison for the production ELF provider described below;
+DWARF multi-unit and helper/publication integration remain incomplete.
 
 For focused memory checks, build these two harnesses in a separate directory with
 Clang `-fsanitize=address,undefined -fno-omit-frame-pointer`, then run with
@@ -4304,3 +4305,36 @@ Clang `-fsanitize=address,undefined -fno-omit-frame-pointer` and run with
 These are core/codec checks, not helper-protocol, native-provider, evidence-owner,
 UI, runtime or worker-restart acceptance. See the
 [authoritative window contract](native-symbol-engine.md#bounded-display-windows-and-payloads-se09-partial).
+
+
+### Explicit ELF discovery catalogs
+
+```sh
+make BUILD_DIR=build/symbol-elf-catalog CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-elf-catalog test-symbol-search-native
+```
+
+The catalog unit harness decodes protected synthetic linked ELF32/ELF64 files in
+both byte orders, with raw names up to 70,000 bytes. It checks explicit table
+selection, local and unnamed definitions, TLS metadata, undefined/special/untyped/
+unsupported entries, absent tables, unavailable formats and a malformed second
+table after a valid first one. Exact prefilter entry limits, allocation injection,
+construction high-water exact/one-under bounds, exhausted index budgets, invalid
+captures, reader errors, missing close-on-exec and partial cancellation all retain
+ownership accounting and expose no usable prefix. Unknown reader/protection
+failures must not be classified as incomplete format coverage.
+
+The native harness compares the production provider's complete names and physical
+IDs against its existing decoder/libelf adapter, then runs explicit ELF and default
+DWARF query selections through window construction and codec decoding. Ordinary
+and qualified name fields remain absent; raw ELF linkage matches are reported as
+such. Provider scratch can be retired before queries, and source queries before
+window decoding. This does not establish helper dispatch or frontend publication.
+
+For focused buffer/lifetime checks, build both harness executables with Clang
+`-fsanitize=address,undefined -fno-omit-frame-pointer` in a separate directory and
+run with `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. Pass the ordinary `search-fixture` path to the
+native harness; the fixture is metadata input and is never executed. Consult the
+[provider contract](native-symbol-engine.md#explicit-elf-discovery-provider-se09-partial)
+for coverage and the remaining evidence, sizing and consumer boundaries.

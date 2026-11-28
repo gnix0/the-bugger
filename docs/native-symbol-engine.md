@@ -1356,6 +1356,67 @@ and withdrawal remain separate lifecycle decisions. Unit reconstruction proves
 this schema's deterministic intervals after rebuilding an index; worker restart,
 cache eviction and combined-scope reconstruction remain integration obligations.
 
+
+### Explicit ELF discovery provider (SE09, partial)
+
+`elf_catalog` composes complete native symbol-table validation, full linkage-name
+acquisition and immutable index construction over one captured artifact inventory.
+The caller supplies an independently validated linked-ELF directory, exact frozen
+backing/descriptor, artifact capture, metadata origin and an explicit `.symtab`,
+`.dynsym` or combined selection. Section types identify tables; section-name
+availability does not control discovery. No directory discovery, pathname reopen,
+companion admission or GDB query occurs. DWARF remains the default Search
+provenance; this explicit ELF provider does not substitute for it.
+
+Preflight bounds all framed selected raw entries before filtering. Its positive
+entry ceiling and construction/index accounts require explicit caller settings;
+production defaults remain subject to SE10. Record/offset arrays use actual
+preflight counts, including otherwise excluded raw entries. Unsupported table
+profiles retain coverage limitations rather than guessed record counts. Complete
+native validation then checks each supported selected table, all its names and
+required dependencies before any records from that table are collected. A later
+malformed table fails the whole private candidate, including earlier valid rows.
+
+The supported catalog contains ordinary section-defined `STT_FUNC`, `STT_OBJECT`
+and `STT_TLS` entries, including locals and unnamed entries. Distinct table
+entries retain exact content, table kind, section and record offset. ELF-defined
+entries use the definition role; undefined entries are not language declarations.
+Raw names populate only the linkage field. The provider does not synthesize
+ordinary or qualified language names, demangle symbols or infer source paths
+from `STT_FILE`. Binding/type and ordinary section reference do not establish
+language locality, executable/storage footprints, runtime mapping or access.
+TLS is discoverable metadata; its runtime actions remain unsupported.
+
+Coverage distinguishes selected, validated and unsupported tables. For validated
+tables, raw entries partition into supported definitions, undefined references,
+special storage/reference categories, ordinary untyped entries, known SECTION/FILE
+entries and unsupported typed entries. TLS counts are a subset of definitions.
+No selected tables is distinguishable from unsupported selected tables and from
+a validated table with no eligible definitions. Only known unavailable table,
+string-table or extended-index formats produce table coverage gaps. Reader,
+descriptor/protection, resource and malformed-data failures never become a
+successful incomplete catalog. Complete coverage metadata accompanies the
+completed producer; later query/publication owners must retain it independently
+of index/cache lifetime.
+
+Full name lengths are summed with checked arithmetic. Contiguous name storage,
+record descriptors, offsets, reader scratch and simultaneous candidate-index
+ownership remain charged. Names are reread only from exact frozen backing through
+the bounded reader and copied in service slices, including names longer than a
+reader window. Index matching and ordering use these complete bytes. One service
+call performs a directory, decoder, record, reader, copy or index action within
+the supplied byte bound; the outer job retains cancellation, deadline and
+supervision duties. Cancellation or failure exposes neither an index nor a
+coverage prefix. Complete success retires temporary readers/arrays; index
+ownership can then transfer once to its own account owner. No independent
+frontend validation evidence or action authority transfers with that cache.
+
+This provider is composed with queries and window encoding in maintained native
+tests. Production helper dispatch, DWARF multi-unit providers, combined captured
+scopes, shared construction, evidence retention/invalidation, atomic frontend
+publication and supervised reconstruction remain unfinished. Existing Symbols
+UI behavior is unchanged.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

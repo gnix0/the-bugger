@@ -29,6 +29,7 @@ SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
 SOURCES += src/symbol/window.c
+SOURCES += src/symbol/elf_catalog.c
 OBJECTS := $(SOURCES:%.c=$(BUILD_DIR)/%.o)
 BINARY := $(BUILD_DIR)/the-bugger
 
@@ -1850,7 +1851,7 @@ $(BUILD_DIR)/search-fixture: tests/fixtures/native/companion.c
 	mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(PROJECT_CPPFLAGS) -O0 -g $(PROJECT_CFLAGS) -rdynamic -o $@ $<
 
-$(BUILD_DIR)/test-symbol-search-native: $(BUILD_DIR)/tests/integration/test_symbol_search_native.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/file.o
+$(BUILD_DIR)/test-symbol-search-native: $(BUILD_DIR)/tests/integration/test_symbol_search_native.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/elf_catalog.o $(BUILD_DIR)/src/symbol/window.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 .PHONY: test-symbol-search-native
@@ -1869,3 +1870,13 @@ test-symbol-window: $(BUILD_DIR)/test-symbol-window
 
 test: test-symbol-window
 -include $(BUILD_DIR)/tests/unit/test_symbol_window.d
+
+$(BUILD_DIR)/test-symbol-elf-catalog: $(BUILD_DIR)/tests/unit/test_symbol_elf_catalog.o $(BUILD_DIR)/src/symbol/elf_catalog.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o
+	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc,--wrap=pread -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-elf-catalog
+test-symbol-elf-catalog: $(BUILD_DIR)/test-symbol-elf-catalog
+	$(BUILD_DIR)/test-symbol-elf-catalog
+
+test: test-symbol-elf-catalog
+-include $(BUILD_DIR)/tests/unit/test_symbol_elf_catalog.d

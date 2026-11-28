@@ -9421,3 +9421,55 @@ correction. This closes local verification of the bounded-window foundation;
 native providers, scoped evidence, shared helper work, dispatch, publication and
 supervised reconstruction remain unfinished SE09 work. Hosted CI, physical
 qualification and F07 acceptance remain separate.
+
+
+### SE09 explicit ELF catalog provider — 2026-11-28
+
+The next SE09 batch composes the native linked-ELF/table decoders with complete
+linkage-name acquisition and immutable index construction. Explicit `.symtab` and
+`.dynsym` inventories retain physical identity and report coverage separately
+from reader/protection, resource and malformed-input failure. TLS remains metadata
+with unsupported runtime actions. This introduces no Symbols UI workflow, helper
+operation, target access or frontend publication/evidence owner.
+
+Focused fortified checks passed on Linux x86-64 with GCC 16.2.1:
+
+```sh
+make BUILD_DIR=build/se09-elf-catalog-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-elf-catalog test-symbol-search-native
+```
+
+Synthetic ELF32/ELF64 in both byte orders passed explicit table filters and
+70,000-byte full names with changing service allowances. Local, unnamed and TLS
+definitions, raw-reference/type coverage partitions, missing tables, compressed
+and larger-entry unavailable profiles, malformed second-table rejection, exact
+raw-entry limits, allocation failure, exact/one-under construction peaks,
+exhausted index capacity, cancellation and input/descriptor failures passed.
+Missing close-on-exec and reader errors exposed no catalog and were not treated
+as incomplete format coverage. Construction/index child accounts reconciled with
+the aggregate; discard released every retained charge. A very large configured
+entry ceiling still allocated only actual captured inventory storage.
+
+The maintained native fixture produced 22 supported definitions. The production
+provider agreed with the independent native-decoder/libelf adapter on every full
+name and physical identity. Raw names appeared only as linkage fields. Default
+DWARF selection found no ELF `main`; explicit `.symtab` and combined selection
+found one and two distinct entries respectively. Each composed query produced a
+complete owned window and decoded payload after its source query retired.
+No fixture/inferior was executed and no GDB session was started. Fixture captures
+are test-assigned identities, not artifact-admission or runtime evidence.
+
+Focused Clang 23.1.5 ASan/UBSan checks passed for the unit and native harnesses,
+built with `-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer` and run
+with `ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The native invocation used `build/se09-elf-catalog-focused-20261128/search-fixture`.
+The normal application build and 319 internal documentation links passed.
+Logs, exit statuses, commands and source snapshots are retained under
+`build/se09-elf-catalog-evidence-20261128/`, including `focused-delivery.log`,
+`sanitize-catalog-delivery.log`, `sanitize-native-delivery.log` and `build.log`.
+This is focused ownership/buffer verification, not a sanitized application matrix or SE10 production sizing.
+Full fortified baseline, complete analysis, compilation of all test/support C
+sources and maintainer acceptance of this new batch remain pending. DWARF
+providers, captured scope/evidence ownership, shared helper work, protocol dispatch,
+atomic publication and supervised reconstruction remain unfinished. Hosted CI,
+physical qualification and F07 acceptance remain separate gates.

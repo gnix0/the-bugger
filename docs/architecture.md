@@ -1677,11 +1677,21 @@ storage. Cooperative construction and decoding expose no prefix and never shrink
 a canonical interval under pressure. The [window contract](native-symbol-engine.md#bounded-display-windows-and-payloads-se09-partial)
 defines schema bounds, accounting and the enclosing publication obligations.
 
-These components perform no filesystem or GDB operation and submit no helper
-request. Native provider composition, captured multi-artifact evidence, shared
-helper jobs, protocol dispatch, atomic frontend publication and supervised
-reconstruction remain separate SE09 integration work. Existing Symbols UI
-behavior remains unchanged.
+`elf_catalog` provides explicit ELF-table inventories over an already validated
+linked-ELF directory and pinned backing descriptor. It composes complete table
+validation, full raw linkage-name reads and index construction under separate
+construction/index accounts. Typed ordinary definitions, including locals, TLS
+and unnamed entries, preserve physical table identities. Excluded categories and
+unavailable table formats retain distinct coverage; malformed data or an unusable
+descriptor cannot expose a prefix or a successful catalog. The
+[provider contract](native-symbol-engine.md#explicit-elf-discovery-provider-se09-partial)
+defines coverage, ownership, count bounds and metadata-only semantics.
+
+The provider performs bounded frozen-file reads in the helper-local core. These
+components submit no helper request or GDB operation. DWARF providers, captured
+multi-artifact evidence, shared helper jobs, protocol dispatch, atomic frontend
+publication and supervised reconstruction remain separate SE09 integration work.
+Existing Symbols UI behavior remains unchanged.
 
 ### Event loop and text rendering
 

@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier) -- Frozen fixture reads. */
 #include "symbol/search.h"
 #include "symbol/symbols.h"
+#include "symbol/elf_catalog.h"
+#include "symbol/window.h"
 #include "../support/check.h"
 
 #include <fcntl.h>
@@ -55,6 +57,7 @@ int main(int argc, char **argv)
     size_t count = 0;
     unsigned tables = 0;
     unsigned main_counts[2] = {0};
+    size_t raw_entries = 0;
     for (uint64_t table = 0; table < directory.count; ++table) {
         uint32_t type = directory.entries[table].header.type;
         if (type != SHT_SYMTAB && type != SHT_DYNSYM)
@@ -69,6 +72,7 @@ int main(int argc, char **argv)
             outcome = tb_symbol_symbols_step(symbols, 257);
         TbSymbolSymbolsView_t inventory;
         CHECK(outcome == TB_SYMBOL_SUCCESS && tb_symbol_symbols_view(symbols, &inventory));
+        raw_entries += (size_t)inventory.count;
         Elf_Data *reference_data = elf_getdata(elf_getscn(reference, (size_t)table), NULL);
         CHECK(reference_data);
         for (uint64_t entry = 0; entry < inventory.count; ++entry) {
@@ -137,6 +141,61 @@ int main(int argc, char **argv)
     for (unsigned turn = 0; turn < 100000 && outcome == TB_SYMBOL_PENDING; ++turn)
         outcome = tb_symbol_index_step(index, 64);
     CHECK(outcome == TB_SYMBOL_SUCCESS && tb_symbol_index_count(index) == count);
+
+    size_t decoder_before = decoder.used;
+    TbSymbolElfCatalog_t *catalog = tb_symbol_elf_catalog_create((TbSymbolElfCatalogRequest_t) {
+        .capture = {
+            .context          = 1,
+            .revision         = 1,
+            .content          = 1,
+            .content_revision = 1,
+            .slot             = 1,
+            .backing          = backing
+        },
+        .directory   = directory,
+        .origin      = TB_SYMBOL_COMPANION_ORIGIN_PRIMARY,
+        .origin_path = {
+            .data  = (const unsigned char *)argv[1],
+            .bytes = strlen(argv[1])
+        },
+        .descriptor  = descriptor,
+        .provenance  = 6,
+        .entry_limit = raw_entries
+    }, (TbSymbolElfCatalogBudgets_t) {
+        .construction = &decoder,
+        .index        = &index_account
+    });
+    CHECK(catalog);
+    outcome = TB_SYMBOL_PENDING;
+    for (unsigned turn = 0; turn < 100000 && outcome == TB_SYMBOL_PENDING; ++turn)
+        outcome = tb_symbol_elf_catalog_step(catalog, 257);
+    TbSymbolElfCatalogCoverage_t coverage;
+    CHECK(outcome == TB_SYMBOL_SUCCESS && tb_symbol_elf_catalog_coverage(catalog, &coverage));
+    CHECK(coverage.selected_tables == 2 && coverage.validated_tables == 2 &&
+          coverage.unsupported_tables == 0 && coverage.raw_entries == raw_entries &&
+          coverage.definitions == count);
+    TbSymbolIndex_t *native_index = tb_symbol_elf_catalog_take_index(catalog);
+    CHECK(native_index && tb_symbol_index_count(native_index) == count);
+    CHECK(!tb_symbol_elf_catalog_take_index(catalog));
+    tb_symbol_elf_catalog_destroy(catalog);
+    CHECK(decoder.used == decoder_before);
+    for (size_t i = 0; i < count; ++i) {
+        TbSymbolIndexRecord_t expected;
+        TbSymbolIndexRecord_t actual;
+        CHECK(tb_symbol_index_record(index, i, &expected) &&
+              tb_symbol_index_record(native_index, i, &actual));
+        CHECK(tb_symbol_record_equal(&expected.identity, &actual.identity));
+        CHECK(actual.kind == expected.kind && actual.role == expected.role);
+        CHECK(!actual.fields[TB_SYMBOL_INDEX_NAME].available &&
+              !actual.fields[TB_SYMBOL_INDEX_QUALIFIED].available &&
+              !actual.fields[TB_SYMBOL_INDEX_SOURCE_PATH].available);
+        CHECK(actual.fields[TB_SYMBOL_INDEX_LINKAGE].available &&
+              actual.fields[TB_SYMBOL_INDEX_LINKAGE].text.bytes ==
+                  expected.fields[TB_SYMBOL_INDEX_NAME].text.bytes);
+        CHECK(memcmp(actual.fields[TB_SYMBOL_INDEX_LINKAGE].text.data,
+                     expected.fields[TB_SYMBOL_INDEX_NAME].text.data,
+                     expected.fields[TB_SYMBOL_INDEX_NAME].text.bytes) == 0);
+    }
     memset(names, 0, sizeof(names));
     memset(records, 0, sizeof(records));
     TbSymbolPattern_t *pattern = tb_symbol_pattern_create((TbSymbolPatternRequest_t) {
@@ -174,9 +233,48 @@ int main(int argc, char **argv)
             provenance = result.identity.kind;
         }
         tb_symbol_search_destroy(query);
+
+        query = tb_symbol_search_create(native_index, request, &query_account);
+        CHECK(query);
+        outcome = TB_SYMBOL_PENDING;
+        while (outcome == TB_SYMBOL_PENDING)
+            outcome = tb_symbol_search_step(query, 17);
+        CHECK(outcome == TB_SYMBOL_SUCCESS && tb_symbol_search_count(query) == mode);
+        TbSymbolWindow_t *window = tb_symbol_window_build(query, (TbSymbolWorkIdentity_t) {
+            .request    = 1,
+            .consumer   = 2,
+            .revision   = 3,
+            .generation = 4
+        }, 0, &query_account);
+        CHECK(window);
+        outcome = TB_SYMBOL_PENDING;
+        while (outcome == TB_SYMBOL_PENDING)
+            outcome = tb_symbol_window_step(window);
+        TbSymbolWindowView_t view;
+        CHECK(outcome == TB_SYMBOL_SUCCESS && tb_symbol_window_view(window, &view) &&
+              view.cursor.total == mode && view.cursor.capture.content == 1);
+        for (unsigned i = 0; i < mode; ++i) {
+            TbSymbolWindowRow_t row;
+            CHECK(tb_symbol_window_row(window, i, &row) && row.matched_fields == TB_SYMBOL_SEARCH_LINKAGE);
+            CHECK(row.fields[TB_SYMBOL_INDEX_LINKAGE].text.bytes == 4 &&
+                  memcmp(row.fields[TB_SYMBOL_INDEX_LINKAGE].text.data, "main", 4) == 0);
+        }
+        tb_symbol_search_destroy(query);
+        TbSymbolMatchText_t payload;
+        CHECK(tb_symbol_window_payload(window, &payload));
+        TbSymbolWindow_t *decoded = tb_symbol_window_decode(payload.data, payload.bytes, &query_account);
+        CHECK(decoded);
+        outcome = TB_SYMBOL_PENDING;
+        while (outcome == TB_SYMBOL_PENDING)
+            outcome = tb_symbol_window_step(decoded);
+        CHECK(outcome == TB_SYMBOL_SUCCESS && tb_symbol_window_view(decoded, &view) &&
+              view.cursor.total == mode);
+        tb_symbol_window_destroy(decoded);
+        tb_symbol_window_destroy(window);
     }
     tb_symbol_pattern_destroy(pattern);
     tb_symbol_index_destroy(index);
+    tb_symbol_index_destroy(native_index);
     CHECK(!index_account.used && !query_account.used);
     CHECK(elf_end(reference) == 0);
     tb_symbol_sections_destroy(sections);
