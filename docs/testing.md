@@ -4562,3 +4562,25 @@ The native harness preserves duplicate file statics and C++ methods, verifies
 source-specific filters, and queries an index after provider/source-cache cleanup.
 It reads the maintained fixtures without executing them or starting GDB.
 See the [provider contract](native-symbol-engine.md#eligible-dwarf-catalog-and-index-se09-partial).
+
+### Captured query scopes and independent evidence
+
+```sh
+make BUILD_DIR=build/symbol-query-scope CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-query-scope test-symbol-companion-owner test-symbol-artifact
+```
+
+The query-scope harness checks fixed selected/All Open membership, empty scopes,
+origin narrowing, deterministic context ordering, independent duplicate origins,
+request identity, registration/revision changes, exact evidence binding and
+withdrawal propagation. Evidence cases cover typed scope/coverage, wrong work,
+process and backing coordinates, copied claim ownership, allocation failure,
+exact/one-byte-under parent and subsidiary budgets, candidate/capture saturation,
+transitive dependency limits, cancellation and deferred nonrecursive reclamation.
+A 129-group chain exercises the exact 128-ancestor boundary and rejects one more.
+
+The companion-owner harness additionally captures an actual installed relationship
+through the query-scope interface. It checks attachment invalidation, both physical
+members, companion-only selection, detach invalidation and backing leases through
+retirement. These are local authored metadata/ownership tests; no target access or
+UI acceptance follows. See the [scope/evidence contract](native-symbol-engine.md#captured-query-scopes-and-owned-evidence-se09-partial).

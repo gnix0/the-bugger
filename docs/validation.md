@@ -10152,3 +10152,75 @@ analysis, fortified test/support-source compilation and maintainer acceptance of
 this batch remain pending. Captured scopes/evidence, shared helper jobs/dispatch,
 frontend publication and supervised reconstruction remain SE09 work. Hosted CI,
 physical qualification and F07 acceptance remain separate gates.
+
+
+## SE09 catalog baseline closeout — 2026-11-29
+
+The maintainer reported the catalog baseline passing. Retained records in
+`build/se09-catalog-owner-20261129/` confirm all 202 individual test commands
+returned zero, complete analysis of 119 production translation units passed,
+and fortified test/support-source compilation passed. All 535 recorded input
+hashes matched the worktree before subsequent implementation; the tested tree
+had no local changes. No project analyzer diagnostic was emitted; the reported
+generated/suppressed counts cover system headers and existing exclusions.
+This accepts the eligible DWARF catalog/source-index batch within its recorded
+scope. It does not complete SE09, F07, hosted CI or physical qualification.
+
+## SE09 captured scopes and independent evidence — 2026-11-29
+
+Implemented fixed selected/All Open query membership over registered primary
+contexts and existing direct companion inventories, plus independently owned
+scoped validation groups. Scope captures retain request identity, exact context
+and membership revisions, relationships and independently bound evidence.
+New registrations cannot enter completed queries; invalidating required membership
+or evidence makes them unavailable. Claim groups preserve complete/absent/partial/
+unsupported coverage, physical scopes, original work/process provenance and
+transitive dependencies without assigning runtime or access authority.
+
+Typed claims are imported from an already validated producer, not established
+by this ownership layer's shape checks. Actual helper receipt encoding/import,
+shared dispatch, frontend publication/reconstruction and combined integration
+fault verification remain separate SE09 work. No Symbols UI, decoder-cache
+integration or target request is introduced by this batch.
+
+Focused verification passed with:
+
+```sh
+make BUILD_DIR=build/se09-evidence-focused-20261129 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-query-scope test-symbol-companion-owner test-symbol-artifact
+```
+
+The new ownership harness covers empty/selected/All Open membership, duplicate
+origin spellings without identity merging, primary ordering, exact evidence
+binding, stale construction and closure, invalid scope/record coordinates,
+complete/absent/partial/unsupported claims, wrong work/process/backing completion,
+12 evidence cancellation checkpoints and four scope cancellation checkpoints.
+A 129-group chain retains exactly 128 ancestors and rejects a further dependency;
+withdrawal reaches dependent groups without invalidating unrelated evidence.
+Release and collection return all allocation accounts to zero without recursive
+reclamation. Allocation-failure positions through success preserve prior facts.
+Eight admitted builds/captures reject a ninth explicitly. A representative
+single-claim request passed exact/one-byte-under frontend/evidence/construction
+ownership peaks of 496/288/168 bytes respectively; this excludes pre-existing
+registry/context ownership and is not RSS or a production-sizing result.
+
+The companion-owner regression checks query capture around a real authored
+relationship commit/detach, both physical members, companion-only narrowing and
+leases delaying backing eviction. It also verifies a companion attached between
+query commitment and first inventory service cannot enter that pending query.
+Membership revisions are retained before inventory service.
+
+Clang ASan/UBSan checks passed for the new query-scope harness and the extended
+companion-owner harness, with `-O1 -g -fsanitize=address,undefined`,
+`-fno-omit-frame-pointer`, `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. Targeted clang-analyzer/bugprone checks passed
+for both new production translation units, without project diagnostics or new
+suppressions. The preflight also prompted typed request/completion structures
+instead of adjacent convertible identity/enum parameters.
+
+Exact commands, source snapshots, initial diagnostic logs and final focused,
+sanitizer and analysis logs are retained in `build/se09-evidence-work-20261129/`.
+The ordinary application build and documentation link checks are recorded there.
+Full fortified baseline, complete project analysis, fortified test/support-source
+compilation and maintainer acceptance remain pending for this batch. Hosted CI,
+physical qualification and F07 acceptance remain separate gates.

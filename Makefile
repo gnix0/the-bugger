@@ -28,7 +28,7 @@ SOURCES += src/symbol/crc32.c src/symbol/companion_metadata.c
 SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/companion_receipt.c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
-SOURCES += src/symbol/window.c
+SOURCES += src/symbol/window.c src/symbol/evidence.c src/symbol/query_scope.c
 SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c src/symbol/dwarf_names.c
 SOURCES += src/symbol/dwarf_parameters.c src/symbol/dwarf_references.c src/symbol/dwarf_types.c src/symbol/dwarf_callable.c src/symbol/dwarf_line.c src/symbol/dwarf_provenance.c src/symbol/dwarf_catalog.c
 OBJECTS := $(SOURCES:%.c=$(BUILD_DIR)/%.o)
@@ -1818,7 +1818,7 @@ test-symbol-companion-discovery: $(BUILD_DIR)/test-symbol-companion-discovery $(
 test: test-symbol-companion-discovery
 -include $(BUILD_DIR)/tests/integration/test_symbol_companion_discovery.d
 
-$(BUILD_DIR)/test-symbol-companion-owner: $(BUILD_DIR)/tests/unit/test_symbol_companion_owner.o $(BUILD_DIR)/src/symbol/companion.o $(BUILD_DIR)/src/symbol/companion_load.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/sha256.o
+$(BUILD_DIR)/test-symbol-companion-owner: $(BUILD_DIR)/tests/unit/test_symbol_companion_owner.o $(addprefix $(BUILD_DIR)/src/symbol/,query_scope.o evidence.o identity.o) $(BUILD_DIR)/src/symbol/companion.o $(BUILD_DIR)/src/symbol/companion_load.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/sha256.o
 	$(CC) $(LDFLAGS) -Wl,--wrap=calloc,--wrap=tb_symbol_artifact_revise -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-companion-owner
@@ -2067,3 +2067,15 @@ test-symbol-dwarf-catalog: $(BUILD_DIR)/test-symbol-dwarf-catalog
 
 test: test-symbol-dwarf-catalog
 -include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_catalog.d
+
+SYMBOL_QUERY_SCOPE_OBJECTS := $(addprefix $(BUILD_DIR)/src/symbol/,query_scope.o evidence.o companion.o companion_receipt.o artifact.o admission.o budget.o identity.o reader.o companion_metadata.o)
+
+$(BUILD_DIR)/test-symbol-query-scope: $(BUILD_DIR)/tests/unit/test_symbol_query_scope.o $(SYMBOL_QUERY_SCOPE_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=calloc -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-query-scope
+test-symbol-query-scope: $(BUILD_DIR)/test-symbol-query-scope
+	$(BUILD_DIR)/test-symbol-query-scope
+
+test: test-symbol-query-scope
+-include $(BUILD_DIR)/tests/unit/test_symbol_query_scope.d

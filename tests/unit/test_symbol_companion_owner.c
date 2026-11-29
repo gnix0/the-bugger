@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "symbol/companion_load.h"
+#include "symbol/query_scope.h"
 #include "symbol/companion_receipt.h"
 #include "symbol/protocol.h"
 #include "symbol/sha256.h"
@@ -658,8 +659,83 @@ static void limits_and_rejected_grant(void)
 }
 
 
+static TbSymbolQueryScope_t *query_capture(Fixture_t *fixture, TbSymbolQueryScopes_t *owner,
+    TbSymbolCompanionOrigin_e origin)
+{
+    TbSymbolQueryScope_t *scope = NULL;
+    CHECK(tb_symbol_query_scope_begin(owner, (TbSymbolQueryScopeRequest_t) {
+        .selected = 0,
+        .origin   = origin,
+        .identity = request(fixture)
+    }, &scope) == TB_SYMBOL_SUCCESS);
+    CHECK(tb_symbol_query_scope_step(scope) == TB_SYMBOL_PENDING);
+    CHECK(tb_symbol_query_scope_step(scope) == TB_SYMBOL_SUCCESS);
+
+    return scope;
+}
+
+
+static void query_inventory(void)
+{
+    Fixture_t fixture;
+    start(&fixture);
+    TbSymbolQueryScopes_t *owner = tb_symbol_query_scopes_create(fixture.artifacts, fixture.owner,
+        &fixture.frontend, (TbSymbolQueryScopeLimits_t) {
+            .primaries = 2,
+            .captures  = 4
+        });
+    CHECK(owner && tb_symbol_query_scope_register(owner, fixture.primary) == TB_SYMBOL_SUCCESS);
+    TbSymbolQueryScope_t *old = query_capture(&fixture, owner, TB_SYMBOL_COMPANION_ORIGIN_ALL);
+    size_t count;
+    CHECK(tb_symbol_query_scope_count(old, &count) && count == 1);
+    TbSymbolCompanionLoad_t *load = begin(&fixture);
+    Frozen_t file = ready(&fixture, load);
+    TbSymbolQueryScope_t *pending = NULL;
+    CHECK(tb_symbol_query_scope_begin(owner, (TbSymbolQueryScopeRequest_t) {
+        .origin   = TB_SYMBOL_COMPANION_ORIGIN_ALL,
+        .identity = request(&fixture)
+    }, &pending) == TB_SYMBOL_SUCCESS);
+    CHECK(tb_symbol_companion_load_commit(load) == TB_SYMBOL_SUCCESS);
+    CHECK(tb_symbol_query_scope_step(pending) == TB_SYMBOL_STALE);
+    while (!tb_symbol_query_scope_discard(pending)) {}
+    CHECK(tb_symbol_companion_load_destroy(load));
+    CHECK(!tb_symbol_query_scope_current(old));
+    while (!tb_symbol_query_scope_discard(old)) {}
+
+    TbSymbolQueryScope_t *combined = query_capture(&fixture, owner, TB_SYMBOL_COMPANION_ORIGIN_ALL);
+    TbSymbolQueryScope_t *narrowed = query_capture(&fixture, owner, TB_SYMBOL_COMPANION_ORIGIN_COMPANION);
+    CHECK(tb_symbol_query_scope_count(combined, &count) && count == 2);
+    CHECK(tb_symbol_query_scope_count(narrowed, &count) && count == 1);
+    TbSymbolCompanionScopeMember_t primary;
+    TbSymbolCompanionScopeMember_t companion;
+    TbSymbolCompanionScopeMember_t selected;
+    CHECK(tb_symbol_query_scope_member(combined, 0, &primary));
+    CHECK(tb_symbol_query_scope_member(combined, 1, &companion));
+    CHECK(tb_symbol_query_scope_member(narrowed, 0, &selected));
+    CHECK(primary.capture.context == fixture.primary && !primary.relationship);
+    CHECK(companion.capture.context != primary.capture.context && companion.relationship);
+    CHECK(companion.capture.content != primary.capture.content);
+    CHECK(selected.capture.context == companion.capture.context &&
+          selected.relationship == companion.relationship);
+
+    TbSymbolCompanionRetired_t retired;
+    CHECK(tb_symbol_companion_detach(fixture.owner, fixture.primary, &retired) == TB_SYMBOL_SUCCESS);
+    CHECK(!tb_symbol_query_scope_current(combined) && !tb_symbol_query_scope_current(narrowed));
+    TbSymbolArtifactCleanup_t cleanup;
+    CHECK(!tb_symbol_artifact_evict(fixture.artifacts, retired.content, &cleanup));
+    while (!tb_symbol_query_scope_discard(combined)) {}
+    while (!tb_symbol_query_scope_discard(narrowed)) {}
+    CHECK(tb_symbol_artifact_evict(fixture.artifacts, retired.content, &cleanup));
+    CHECK(unlink(file.path) == 0 && tb_symbol_artifact_backing_cleaned(fixture.artifacts, cleanup));
+    CHECK(tb_symbol_query_scope_unregister(owner, fixture.primary));
+    CHECK(tb_symbol_query_scopes_destroy(owner));
+    finish(&fixture);
+}
+
+
 int main(void)
 {
+    query_inventory();
     publication();
     cancelled_and_stale();
     withdrawal();

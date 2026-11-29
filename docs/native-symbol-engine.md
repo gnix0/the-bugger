@@ -1883,6 +1883,98 @@ jobs/dispatch, atomic frontend publication and supervised reconstruction remain
 SE09 integration work. The existing Symbols tab and live consumers do not use
 this provider yet.
 
+### Captured query scopes and owned evidence (SE09, partial)
+
+`query_scope` owns a frontend inventory of explicitly opened primary contexts.
+The Open coordinator registers independently opened artifacts; relationship-owned
+private companions are excluded from that inventory. Registration performs no
+acquisition, section discovery or indexing. The selected-artifact request captures
+one registered context; All Open captures the complete registered set in increasing
+context-ID order. Both retain the exact committed request/consumer identity and
+use the existing direct primary/companion inventory captures, including explicit
+origin narrowing. Empty All Open and companion-only without an attachment are
+valid empty scopes, not discovery failures.
+
+Capture construction reserves actual membership storage, pins registration
+identities and captures every primary revision before acquiring at most one primary inventory
+per service call. A companion change before an inventory has been serviced still
+makes the original request stale. No prefix
+member list is accessible. Registry changes during construction make the candidate
+stale; any required inventory failure fails the whole candidate. After completion,
+new registrations cannot enter or invalidate the fixed captured set. Unregistering
+a captured primary, closing required contexts, changing inventory revisions or
+withdrawing a supporting relationship immediately prevents further member use.
+Re-registering the same context or reopening an origin never reactivates the old
+registration identity. A new capture is required.
+
+`evidence` owns immutable groups of typed validation claims independently of
+helper processes, catalogs, indexes and decoded caches. Each claim retains its
+specific interpretation kind, section-relative examined extent, optional exact
+physical record, attribute/profile selector and complete, absent, partial or
+unsupported coverage. A complete claim applies only to that specified scope;
+valid absence requires an examined scope. Unexamined attributes, malformed data
+and unresolved required dependencies cannot become successful absence or
+unsupported coverage. ELF directories/tables, DWARF structure, semantics, names,
+source provenance and discovery inventories remain distinct claim kinds.
+
+The producer or its validated result importer establishes these claims. This
+ownership layer checks their typed shape, arithmetic, content and physical
+coordinates; it does not parse metadata or prove an untrusted assertion. Claims
+and dependency inputs remain pinned through candidate construction. Claims are
+copied, and exact transitive fact dependencies are flattened and retained in
+bounded comparison/copy steps. Shared ancestors are retained once per group;
+new groups reference only already published facts, preventing dependency cycles.
+A missing required dependency, exhausted closure capacity or allocation failure
+publishes no group and preserves older valid facts.
+
+The candidate captures a nonreused evidence identity, complete artifact/backing
+coordinates, original work identity and helper process generation. Completion
+must match all captured coordinates and follows the caller's confirmed worker
+release/reap or nonadmission proof. Wrong completion identities consume nothing.
+A matching completion consumes the candidate, publishes only after complete
+construction and current dependency/inventory checks, and otherwise returns an
+explicit failure. Cancellation exposes no fact prefix. Process generation records
+provenance; replacing a helper does not invalidate an independently owned group.
+Actual helper result schemas and release integration remain the next dispatch
+step, rather than an implicit operation of these components.
+
+Content validity and query eligibility are separate. Unchanged content facts
+survive an inventory-only revision change, while old query captures become stale.
+Backing withdrawal, context closure or explicit claim-group withdrawal revokes
+the affected group and every group whose flattened dependencies include it.
+Unrelated groups remain valid. Evicting a decoded cache has no effect on these
+owned receipts, and retaining storage alone cannot restore withdrawn claims.
+
+A captured member can bind one exact current discovery-inventory evidence group.
+Binding checks its open-context/content/backing identity and retains the group;
+there is no implicit replacement or name-based reassociation. The bound group's
+specific extents, selectors and coverage remain available to the coordinator.
+Having a group for every member means only that independent evidence is retained:
+the query coordinator must still check every claim required by its selected
+provenance/profile. It cannot infer whole-artifact completeness or permission to
+prepare or dispatch actions. Withdrawing bound evidence makes the capture
+unavailable. Historical display ownership remains the later publication layer.
+
+All allocations, retained dependency capacity and concurrent candidates are
+charged. Evidence/construction accounts belong within the frontend aggregate.
+Fact, candidate, claim, flattened-dependency, primary-registration and capture
+capacities are explicit positive inputs without production defaults before SE10;
+exhaustion is reported rather than shrinking membership or dropping dependencies.
+Identity exhaustion also fails closed. Metadata-current checks scan only these
+owned inventories/flattened dependencies, without recursive traversal or I/O;
+SE10 must measure their costs with the selected production capacities. Evidence
+construction services use at most 256 metadata actions. Scope discard releases at most one
+member or inventory group per call. Evidence release queues retirement: each
+collection call releases one dependency reference or final allocation, avoiding
+recursive cleanup even for long dependency chains. Charges and backing leases
+remain until confirmed local ownership release; these operations perform no
+filesystem cleanup or worker cancellation.
+
+Shared helper jobs and protocol dispatch, atomic frontend publication, supervised
+reconstruction and their combined fault verification remain the following SE09
+integration work. Neither component introduces a functional Symbols pane or any
+GDB/target operation.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

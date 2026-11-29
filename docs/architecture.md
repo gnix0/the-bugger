@@ -1759,10 +1759,28 @@ The ELF catalog, source-inventory and name producers perform bounded frozen-file
 reads in the helper-local core. Semantic-context, reference and parameter-source composition use retained metadata.
 Type and callable composition drive name producers for frozen-file reads;
 declaration provenance reads native line tables and complete recorded path text.
-These components submit no helper request or GDB operation. Captured
-multi-artifact evidence, shared helper jobs, protocol dispatch, atomic frontend
-publication and supervised reconstruction remain separate SE09 integration work.
+These components submit no helper request or GDB operation. The following owners
+retain captured multi-artifact scopes and evidence independently. Shared helper
+jobs, protocol dispatch, atomic frontend publication and supervised reconstruction
+remain separate SE09 integration work.
 Existing Symbols UI behavior remains unchanged.
+
+### Captured discovery scopes and evidence (SE09, partial)
+
+`query_scope` captures selected or All Open primary contexts and their exact
+primary/companion inventories. Registration is explicit; private companions
+join only through a selected relationship. Completed captures never acquire new
+members. Closure, revision changes, unregistering or required relationship
+withdrawal prevents further use without retargeting old results.
+
+`evidence` retains immutable scoped claims and transitive dependencies under
+frontend accounting. Helper/cache replacement does not revoke them; content or
+claim withdrawal does. Content facts can survive an inventory revision while
+query membership cannot. Binding a discovery group to a member preserves its
+specific scope and coverage, without validating unrelated attributes or granting
+runtime/action authority. The [detailed contract](native-symbol-engine.md#captured-query-scopes-and-owned-evidence-se09-partial)
+defines correlation, failure, ownership and bounded retirement. Helper receipt
+import/dispatch and immutable frontend result publication remain separate work.
 
 ### Event loop and text rendering
 
