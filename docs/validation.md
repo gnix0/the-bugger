@@ -9804,3 +9804,101 @@ remain pending. Type/callable/signature composition, source provenance, eligible
 catalogs, combined evidence/scopes, shared helper work, publication and supervised
 reconstruction remain unfinished SE09 work. Hosted CI, physical qualification and
 F07 acceptance remain separate gates.
+
+### SE09 parameter-source baseline closeout — 2026-11-29
+
+The maintainer reported a pass for
+`build/se09-dwarf-parameters-owner-20261129/`. Inspection confirmed zero exits for
+all three stages: 193 recorded test commands, complete analysis of 113 production
+translation units without project diagnostics, and fortified compilation checks
+covering all 180 unit/integration/support C sources. All expected object files
+were present and individual command records had no nonzero exits. The recorded
+commit was `41106c9`; all 514 input hashes matched the clean working tree before
+subsequent changes. The directory retains full commands, environment and logs.
+
+This closes the pending host baseline and records maintainer acceptance of
+parameter-source composition. Hosted CI, complete SE09/F07 acceptance, production
+sizing and physical-target qualification remain separate evidence boundaries.
+
+### SE09 composed DWARF type recipes and references — 2026-11-29
+
+`dwarf_references` now composes inherited-owner selection and native physical
+reference validation over retained sources. `dwarf_types` composes those results
+with semantic contexts, complete named-leaf bytes and the existing type-recipe
+validator. The authoritative [contract](native-symbol-engine.md#composed-dwarf-type-recipes-and-references-se09-partial)
+defines the grammar, resource ownership and failure boundaries. This adds no
+rendered callable signature, member-layout proof, runtime correspondence or access
+authority.
+
+Focused fortified checks passed:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-types-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-types test-symbol-dwarf-types-native
+```
+
+The synthetic harness covered 240 encoded combinations: 14 scenarios across both
+ELF classes, both byte orders, DWARF4/5 and DWARF32/64, plus two DWARF5-only
+scenarios across class/order/format. The scenarios included complete cross-unit
+constructor chains, absent types, cyclic chains, unsupported constructors,
+non-type targets, wrong reference forms, interior targets, anonymous names,
+unknown languages, duplicate fields, unique/duplicate/missing type signatures,
+physical alternatives with identical names, supplementary references and
+unsupported type-unit coverage. Mixed DWARF5 INFO/DWARF4 TYPES selections were
+included. Signature conflicts were detected before selecting a target; unsupported
+type-unit bodies did not become available through a matching header signature.
+
+A representative three-node pointer/const/base chain passed 149 cancellation
+points, every allocation-failure position through success, exact/one-byte-under
+construction limits, parent-account exhaustion and node/text ceilings. Its
+measured peak was 129,888 owned bytes with this test's capped arenas; it is neither
+RSS nor an SE10 production limit. The reference broker separately passed ten
+cancellation points and all allocation-failure positions, retaining explicit
+absence and rejecting unsupported field requests. Wrapped reads confirmed zero
+file I/O for reference-only service and the configured byte ceiling during type
+service. Persistent EINTR did not inflate type progress; service resumed after
+interruption ended. EIO produced an operational failure without a result. All
+construction accounts returned to zero after cleanup.
+
+The maintained C++ fixture observations were:
+
+| Fixture | Complete type recipes | Type/object-pointer fields found | Fields absent |
+|---|---:|---:|---:|
+| Optimized DWARF4 | 12 | 67 | 71 |
+| Optimized DWARF5 | 12 | 68 | 72 |
+| DWARF4 type units | 13 | 34 | 38 |
+
+Complete leaf ordinary-name bytes agreed with independent libelf section bytes;
+selected qualified `int` spellings were checked. These fixture selections had no
+`ref_sig8` type/object-pointer fields, so signature-resolution evidence comes from
+the encoded tests. No fixture was executed and no GDB session or target access
+occurred. These are metadata observations with test-assigned captures, not
+artifact-admission or runtime correspondence evidence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses using
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. Targeted
+clang-tidy analysis of both new production files used the repository's complete
+clang-analyzer/bugprone selection and passed without project diagnostics.
+
+An early encoded cycle exposed incorrect wrapper handling of intermediate and
+terminal recipe states; the coordinator now distinguishes pending work, child
+requests and terminal results. The cycle and unsupported-constructor checks pass
+with the original validators and assertions intact. Earlier logs also retain an
+incorrect native-harness assumption that every base type was `int`, and a mixed
+version fixture's unsupported abbreviation coverage. The final harness checks
+actual leaf bytes and explicitly exercises the unsupported coverage boundary.
+
+The normal application build and internal documentation checks passed. Full
+commands, exit statuses, source snapshots and logs remain in
+`build/se09-dwarf-types-evidence-20261129/`, including `focused-complete.log`,
+`targeted-analysis-final.log`, `sanitize-build.log`,
+`sanitize-unit-build-complete.log`, `sanitize-unit-complete.log`,
+`sanitize-native.log` and `build.log`. Complete fortified baseline, full analysis,
+all test/support-source compilation and maintainer acceptance of this batch remain
+pending. Callable composition, rendered signatures, source provenance, eligible
+catalogs, combined evidence/scopes, shared helper work, frontend publication and
+supervised reconstruction remain unfinished SE09 integration work. Hosted CI,
+physical qualification and F07 acceptance remain separate gates.

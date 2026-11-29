@@ -1720,8 +1720,17 @@ signature completeness is inferred. The [parameter-source contract](native-symbo
 defines counts, ownership, bounded cleanup and failure outcomes. Parameter types,
 callable/signature composition and eligible DWARF catalogs remain unfinished.
 
+`dwarf_references` resolves inherited type/object-pointer fields through exact
+retained units and explicit per-owner INFO bindings. `dwarf_types` combines those
+proofs with semantic contexts, full leaf names and the existing type-recipe
+validator. Charged child owners preserve partial recipes and physical alternatives
+without inferring type equivalence. The [type/reference contract](native-symbol-engine.md#composed-dwarf-type-recipes-and-references-se09-partial)
+defines the supported grammar, lifetime, service and failure boundaries. Callable
+qualifiers, signature composition and eligible catalogs remain unfinished.
+
 The ELF catalog, source-inventory and name producers perform bounded frozen-file
-reads in the helper-local core. Semantic-context and parameter-source composition use retained metadata.
+reads in the helper-local core. Semantic-context, reference and parameter-source composition use retained metadata.
+Type composition also drives the name producer for frozen-file reads.
 These components submit no helper request or GDB operation. DWARF providers, captured
 multi-artifact evidence, shared helper jobs, protocol dispatch, atomic frontend
 publication and supervised reconstruction remain separate SE09 integration work.

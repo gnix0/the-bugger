@@ -4459,3 +4459,32 @@ invalid service arguments, aggregate count limits, exact/one-byte-under byte
 budgets and parent-account exhaustion. Results are metadata evidence, not a
 complete signature or production-sizing measurement. See the
 [parameter-source contract](native-symbol-engine.md#composed-dwarf-parameter-sources-se09-partial).
+
+### Composed DWARF type recipes and references
+
+```sh
+make test-symbol-dwarf-types
+make test-symbol-dwarf-types-native
+```
+
+The synthetic harness covers ELF32/64 in both byte orders, DWARF4/5 and
+DWARF32/64. Encoded cases exercise cross-unit references, unique/duplicate/missing
+type signatures, unsupported type-unit coverage, supplementary references,
+constructor chains, opaque named leaves, missing types, unknown constructors,
+cycles, non-type/interior targets, duplicate fields, unnamed/unsupported
+qualification and physical alternatives with identical leaf names. Reference-only
+service performs zero file reads. Failures expose no view; explicit partial
+recipes retain their limitations.
+
+The representative supported chain exercises every allocation-failure position
+and cancellation point, exact/one-byte-under construction budgets, parent-account
+exhaustion, node/text ceilings, missing INFO bindings, invalid service arguments,
+persistent interrupted reads without progress inflation and operational read
+failure. All ownership is reclaimed through bounded cleanup.
+
+The native harness reads the maintained optimized DWARF4/5 and DWARF4 type-unit
+C++ fixtures without executing them or starting GDB. It checks type/object-pointer
+fields, exact target lookup, retained leaf bytes against independent libelf section
+bytes, and selected qualified spellings. Those compiler fixtures do not exercise
+`ref_sig8` in the selected fields; encoded fixtures provide that coverage. See the
+[type/reference contract](native-symbol-engine.md#composed-dwarf-type-recipes-and-references-se09-partial).

@@ -1615,6 +1615,60 @@ signature, a valid GDB expression, runtime correspondence or access authority.
 Type/callable composition, signature rendering, eligible DWARF catalogs and the
 remaining captured-scope/helper/frontend work remain SE09 integration tasks.
 
+### Composed DWARF type recipes and references (SE09, partial)
+
+`dwarf_references` composes the native inherited-owner selector and physical
+reference validators over ready retained sources and a completed semantic graph.
+It resolves `DW_AT_type` and `DW_AT_object_pointer`, retaining every physical
+owner, attribute, raw reference and exact target. Absence is a completed result
+with its owner-selection proof; distinct owners remain distinct even when their
+targets agree. Physical target validation establishes neither semantic type
+agreement nor a valid object parameter.
+
+Each owner uses its own CU for unit-relative references. `ref_addr` requires that
+owner's explicit source-scope/INFO-scope association; missing or conflicting
+bindings fail without substitution. Signature references scan the complete
+captured header inventories before selecting an exact type DIE. Duplicate
+signatures, unsupported coverage, unavailable target bodies and interior offsets
+retain their respective conflict, unsupported, dependency or malformed outcomes.
+Supplementary references remain unsupported. No discovery or file I/O occurs.
+State and graph-sized owner/fact arenas use the required construction account.
+
+`dwarf_types` composes those references, semantic contexts, complete leaf names
+and the existing type-recipe validator. The initial grammar retains outermost-first
+pointer/reference and cv/restrict constructors, ending at named base, alias,
+record or enum leaves. Named records and aliases are opaque leaves, not layout or
+underlying-type equivalence claims. Unsupported constructors, absent constructor
+targets and alternative physical targets preserve explicit partial reasons.
+Identical names do not make different physical target types equivalent. Cycles,
+non-type targets, malformed data, required dependency and resource failures expose
+no successful prefix. Anonymous or unsupported leaf qualification does not produce
+a fabricated complete type spelling.
+
+The root semantic owner, sources, directory, frozen descriptor and explicit
+section/INFO bindings remain pinned. The shared section-role profile is the
+[name producer's profile](#composed-dwarf-names-and-complete-bytes-se09-partial).
+A positive caller-supplied type-node ceiling is capped by the captured DIE count;
+the construction account charges that full arena capacity, state and all lazy
+child proofs/names/reference storage. The leaf's aggregate full-text ceiling and
+child semantic limits remain separately explicit. No production defaults are
+selected before SE10. Construction exhaustion fails without publishing a prefix.
+
+Service advances one bounded child or allocation transition. Type service accepts
+64–65,536 bytes; metadata children advance at most 256 steps. Interrupted reads
+without advancement do not reset meaningful-progress supervision. Only completed
+READY/PARTIAL views are exposed, while their source/root captures remain valid.
+Outer jobs retain revision, interest, cancellation and deadline enforcement.
+Cleanup revokes views and retires recipe borrowers before releasing at most one
+child owner per call. Reclaiming these helper caches does not invalidate
+independently retained frontend evidence.
+
+The completed result is a descriptive metadata recipe with complete named-leaf
+bytes. It is not a rendered function signature, an ABI/layout proof, a valid GDB
+expression or runtime/access authority. Callable flags/qualifiers, signature
+composition, eligible catalogs and captured-scope/helper/frontend integration
+remain subsequent SE09 work.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

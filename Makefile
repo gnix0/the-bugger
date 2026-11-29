@@ -30,7 +30,7 @@ SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
 SOURCES += src/symbol/window.c
 SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c src/symbol/dwarf_names.c
-SOURCES += src/symbol/dwarf_parameters.c
+SOURCES += src/symbol/dwarf_parameters.c src/symbol/dwarf_references.c src/symbol/dwarf_types.c
 OBJECTS := $(SOURCES:%.c=$(BUILD_DIR)/%.o)
 BINARY := $(BUILD_DIR)/the-bugger
 
@@ -1969,3 +1969,25 @@ test-symbol-dwarf-parameters: $(BUILD_DIR)/test-symbol-dwarf-parameters
 
 test: test-symbol-dwarf-parameters
 -include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_parameters.d
+
+SYMBOL_DWARF_TYPE_OBJECTS := $(SYMBOL_DWARF_NAME_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_references.o dwarf_types.o type_recipe.o)
+
+$(BUILD_DIR)/test-symbol-dwarf-types-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_types_native.o $(SYMBOL_DWARF_TYPE_OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-types-native
+test-symbol-dwarf-types-native: $(BUILD_DIR)/test-symbol-dwarf-types-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+	$(BUILD_DIR)/test-symbol-dwarf-types-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+
+test: test-symbol-dwarf-types-native
+-include $(BUILD_DIR)/tests/integration/test_symbol_dwarf_types_native.d
+
+$(BUILD_DIR)/test-symbol-dwarf-types: $(BUILD_DIR)/tests/unit/test_symbol_dwarf_types.o $(SYMBOL_DWARF_TYPE_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=pread -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-types
+test-symbol-dwarf-types: $(BUILD_DIR)/test-symbol-dwarf-types
+	$(BUILD_DIR)/test-symbol-dwarf-types
+
+test: test-symbol-dwarf-types
+-include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_types.d
