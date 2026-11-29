@@ -1728,9 +1728,17 @@ without inferring type equivalence. The [type/reference contract](native-symbol-
 defines the supported grammar, lifetime, service and failure boundaries. Callable
 qualifiers, signature composition and eligible catalogs remain unfinished.
 
+`dwarf_callable` composes parameter sources, native language/flag/reference facts,
+type recipes and complete qualified names. It retains object/artificial roles,
+method qualifiers and partial reasons, then preflights and materializes complete
+descriptive signature bytes. The [callable-signature contract](native-symbol-engine.md#composed-callable-signatures-se09-partial)
+defines ownership, representation, budgets and failure outcomes. These results
+provide no GDB expression or runtime authority. Source provenance and eligible
+catalog construction remain unfinished.
+
 The ELF catalog, source-inventory and name producers perform bounded frozen-file
 reads in the helper-local core. Semantic-context, reference and parameter-source composition use retained metadata.
-Type composition also drives the name producer for frozen-file reads.
+Type and callable composition also drive name producers for frozen-file reads.
 These components submit no helper request or GDB operation. DWARF providers, captured
 multi-artifact evidence, shared helper jobs, protocol dispatch, atomic frontend
 publication and supervised reconstruction remain separate SE09 integration work.

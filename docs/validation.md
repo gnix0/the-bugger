@@ -9902,3 +9902,97 @@ pending. Callable composition, rendered signatures, source provenance, eligible
 catalogs, combined evidence/scopes, shared helper work, frontend publication and
 supervised reconstruction remain unfinished SE09 integration work. Hosted CI,
 physical qualification and F07 acceptance remain separate gates.
+
+### SE09 type-recipe baseline closeout — 2026-11-29
+
+The maintainer reported a pass for `build/se09-dwarf-types-owner-20261129/`.
+Inspection confirmed zero exits for all three stages: 195 individual test
+commands, complete analysis of 115 production translation units without project
+diagnostics, and fortified compilation checks covering all 182
+unit/integration/support C sources. All expected objects were present and
+individual command records had no nonzero exits. The recorded commit was
+`5268814`; all 520 input hashes matched the clean working tree before subsequent
+changes. Full commands, environment and logs remain in that directory.
+
+This closes the pending host baseline and records maintainer acceptance of the
+type/reference batch. It establishes neither hosted CI nor complete SE09/F07
+acceptance, production sizing or physical-target qualification.
+
+### SE09 composed callable signatures — 2026-11-29
+
+`dwarf_callable` now composes parameter-source reconciliation, qualified names,
+physical language/flag/reference evidence and type recipes, then preflights and
+materializes complete descriptive signature bytes. The authoritative
+[contract](native-symbol-engine.md#composed-callable-signatures-se09-partial)
+defines the supported grammar, resource ownership and failure boundaries.
+
+Focused fortified checks passed:
+
+```sh
+make BUILD_DIR=build/se09-callable-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-callable test-symbol-dwarf-callable-native
+```
+
+The encoded harness covered 312 combinations: 19 callable scenarios across both
+ELF classes, byte orders, DWARF4/5 and DWARF32/64, plus eight DWARF5 implicit-language
+constant cases. Ordinary/empty/variadic functions, return absence, missing and
+unsupported parameter types, C prototype limitations, artificial arguments,
+implicit objects, method qualifiers and physical class correspondence were
+observed. Pointer-object const did not become method const; pointee const did.
+Conflicting ref qualifiers, duplicate fields and malformed flag classes failed
+without a result. Unknown-language and unnamed callable qualification retained
+distinct unsupported diagnostics. Complete signature bytes agreed with explicit
+expected strings, including missing/partial types and absent return descriptions.
+A 70,000-byte name survived complete materialization; non-ASCII bytes were retained.
+
+The representative ordinary callable passed 498 cancellation points through child
+construction and both signature passes, every allocation-failure position through
+success, exact/one-byte-under construction and signature limits, parent-account
+exhaustion and invalid service allowances. Its signature was 40 bytes; the
+construction peak was 453,465 owned bytes in this test configuration. That peak
+is neither RSS nor an SE10 production limit. Persistent EINTR did not inflate
+progress and service resumed after interruption ended; EIO failed operationally
+without exposing a candidate. Every construction account returned to zero after
+bounded cleanup.
+
+The maintained C++ fixtures produced:
+
+| Fixture | Complete callables | Partial callables | Instance records | Static-member records |
+|---|---:|---:|---:|---:|
+| Optimized DWARF4 | 12 | 13 | 1 | 0 |
+| Optimized DWARF5 | 13 | 12 | 1 | 0 |
+| DWARF4 type units | 3 | 8 | 4 | 2 |
+
+These are physical-record counts, including separate declarations/definitions;
+identical signatures do not merge records. None of these callable selections was
+unavailable. Independent libelf section bytes confirmed retained raw names. The
+`main` signatures preserved partial source-list coverage where present. Those
+optimized fixtures have no static methods; static-member observations come from
+the type-unit fixture. No fixture execution, GDB session or target access occurred.
+Metadata evidence does not establish artifact admission, runtime correspondence
+or a GDB expression.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses with
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read ordinary focused-build fixtures. Targeted
+clang-tidy analysis of `src/symbol/dwarf_callable.c` used the repository's complete
+clang-analyzer/bugprone selection and passed without project diagnostics.
+
+Earlier harness logs retain an incorrect assumption of complete `main` coverage
+and a static method in the optimized fixture. Final expectations preserve the
+actual source limitations and fixture inventories. A malformed-flag test uses a
+numeric attribute form: DW_FORM_flag encodes every nonzero byte as true, so a
+noncanonical-looking nonzero flag is not itself malformed.
+
+The normal application build and internal documentation checks passed. Full logs,
+commands, exit statuses and source snapshots remain in
+`build/se09-callable-evidence-20261129/`, including `focused-complete.log`,
+`targeted-analysis-final.log`, `sanitize-build-final.log`, `sanitize-unit.log`,
+`sanitize-native.log` and `build.log`. Full fortified baseline, complete analysis,
+all test/support-source compilation and maintainer acceptance of this batch remain
+pending. Source provenance, eligible catalogs, captured scopes/evidence, shared
+helper jobs, dispatch/publication and supervised reconstruction remain unfinished
+SE09 work. Hosted CI, physical qualification and F07 acceptance remain separate
+gates.

@@ -4488,3 +4488,29 @@ fields, exact target lookup, retained leaf bytes against independent libelf sect
 bytes, and selected qualified spellings. Those compiler fixtures do not exercise
 `ref_sig8` in the selected fields; encoded fixtures provide that coverage. See the
 [type/reference contract](native-symbol-engine.md#composed-dwarf-type-recipes-and-references-se09-partial).
+
+### Composed callable signatures
+
+```sh
+make test-symbol-dwarf-callable
+make test-symbol-dwarf-callable-native
+```
+
+The encoded harness combines ELF32/64, both byte orders, DWARF4/5 and DWARF32/64
+with ordinary/empty/variadic functions, recorded return absence, missing and
+unsupported formal types, C prototype presence/absence, artificial arguments,
+implicit objects, pointee-versus-pointer cv, lvalue method qualification, conflicting
+ref qualifiers, duplicate type attributes, malformed flag classes and unsupported
+or unnamed qualification. It checks complete signature bytes, a 70,000-byte name,
+non-ASCII names and implicit language constants. Partial recipes retain both their
+structured reasons and descriptive markers.
+
+A representative request exercises every allocation-failure position and service
+boundary for cancellation, exact/one-byte-under aggregate and signature budgets,
+parent-account exhaustion, invalid service allowances, interrupted reads without
+progress inflation, operational read failure and bounded complete cleanup. The
+native harness reads the maintained optimized C++ DWARF4/5 and DWARF4 type-unit
+fixtures. It checks physical callable identity, retained raw names, object roles,
+static/instance classification, partial coverage and complete signature bytes.
+It executes no fixture and starts no GDB session. See the
+[callable-signature contract](native-symbol-engine.md#composed-callable-signatures-se09-partial).

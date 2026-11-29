@@ -1669,6 +1669,68 @@ expression or runtime/access authority. Callable flags/qualifiers, signature
 composition, eligible catalogs and captured-scope/helper/frontend integration
 remain subsequent SE09 work.
 
+### Composed callable signatures (SE09, partial)
+
+`dwarf_callable` composes parameter-source reconciliation, full qualified names,
+exact source-unit language, inherited flags/references and complete type recipes.
+The root semantic owner and every source/section/binding dependency stay pinned.
+Language comes from the selected parameter source's physical CU root, including
+retained abbreviation evidence for an implicit constant. Flags use their exact
+captured relationship graphs; type/object-pointer references use each physical
+owner's unit and explicit INFO association. No spelling or parameter position
+substitutes for object identity or class correspondence.
+
+The [callable grammar](#descriptive-callable-recipes-se06) remains authoritative.
+All parameters remain in source order, with explicit, object, artificial and
+unspecified roles. Validated object-pointee qualifiers establish method cv;
+qualifiers on the pointer object do not. Known DWARF4 ref-qualifier limitations,
+C prototype limitations and missing/alternative/unsupported type evidence remain
+partial. Unnamed or unsupported callable qualification makes this descriptive
+profile unavailable while leaving independently valid base metadata intact.
+Conflicts, malformed required metadata, missing dependencies and resource/read
+failures expose no callable/signature prefix.
+
+The producer also materializes a complete byte-length-delimited descriptive
+signature. This text intentionally names metadata roles and constructor kinds:
+
+```text
+f(explicit(int)) -> int; member=ordinary
+Device::f(object(pointer(const(Device))), explicit(int)) -> int; member=instance; cv=const; ref=none
+f(explicit(missing_type)) -> int; member=ordinary [partial]
+```
+
+Named leaves are opaque complete qualified-name bytes. Pointer/reference and
+cv/restrict constructors use the [type grammar](#composed-dwarf-type-recipes-and-references-se09-partial).
+Unavailable or alternative types use `partial_type`; absent parameter types use
+`missing_type`; a proved absent return uses `no_recorded_return_type`. No void,
+constructor or destructor syntax is invented. Unavailable parameter inventories
+are labelled `unavailable_parameters`. An unavailable member/cv/ref profile is
+labelled accordingly; partial recipes always carry `[partial]` and retain their
+structured reason mask. The typed result, rather than parsing this descriptive
+text, determines availability and completeness. Names can contain punctuation or
+non-ASCII bytes; renderer escaping remains necessary. The string is never a GDB
+expression or overload-selection proof.
+
+A bounded preflight computes the complete representation before reserving its
+actual byte storage. A second bounded traversal materializes the same immutable
+inputs. Each service call performs one child, lookup, allocation, token or bounded
+copy action; metadata children advance at most 256 steps and byte copies use the
+64–65,536-byte service allowance. Full names and type leaves are never replaced by
+display summaries. Interrupted child reads without advancement do not inflate
+meaningful progress. Outer jobs retain deadlines, interests and revision checks.
+
+The required construction account charges state, actual selected parameter slots,
+all retained child proofs/flag arenas and simultaneous signature storage. A
+nonnull empty parameter arena receives one charged sentinel slot. Positive
+parameter/relationship/type/text ceilings retain their existing definitions; the
+separate positive signature-byte ceiling bounds complete signature text. There
+are no production defaults before SE10. Getters require a completed READY/PARTIAL
+candidate and valid pinned captures. Cleanup revokes getters and retires callable
+borrowers before at most one child owner per call. Reclaiming this helper cache
+creates no independent frontend evidence and grants no runtime/access authority.
+Source provenance, eligible catalogs, combined evidence/scopes, shared helper
+work, publication and supervised reconstruction remain SE09 integration work.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

@@ -30,7 +30,7 @@ SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
 SOURCES += src/symbol/window.c
 SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c src/symbol/dwarf_names.c
-SOURCES += src/symbol/dwarf_parameters.c src/symbol/dwarf_references.c src/symbol/dwarf_types.c
+SOURCES += src/symbol/dwarf_parameters.c src/symbol/dwarf_references.c src/symbol/dwarf_types.c src/symbol/dwarf_callable.c
 OBJECTS := $(SOURCES:%.c=$(BUILD_DIR)/%.o)
 BINARY := $(BUILD_DIR)/the-bugger
 
@@ -1991,3 +1991,25 @@ test-symbol-dwarf-types: $(BUILD_DIR)/test-symbol-dwarf-types
 
 test: test-symbol-dwarf-types
 -include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_types.d
+
+SYMBOL_DWARF_CALLABLE_OBJECTS := $(SYMBOL_DWARF_TYPE_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_callable.o dwarf_parameters.o parameters.o parameter_links.o parameter_source.o callable.o inherited_flag.o)
+
+$(BUILD_DIR)/test-symbol-dwarf-callable-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_callable_native.o $(SYMBOL_DWARF_CALLABLE_OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-callable-native
+test-symbol-dwarf-callable-native: $(BUILD_DIR)/test-symbol-dwarf-callable-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+	$(BUILD_DIR)/test-symbol-dwarf-callable-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+
+test: test-symbol-dwarf-callable-native
+-include $(BUILD_DIR)/tests/integration/test_symbol_dwarf_callable_native.d
+
+$(BUILD_DIR)/test-symbol-dwarf-callable: $(BUILD_DIR)/tests/unit/test_symbol_dwarf_callable.o $(SYMBOL_DWARF_CALLABLE_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=pread -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-callable
+test-symbol-dwarf-callable: $(BUILD_DIR)/test-symbol-dwarf-callable
+	$(BUILD_DIR)/test-symbol-dwarf-callable
+
+test: test-symbol-dwarf-callable
+-include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_callable.d
