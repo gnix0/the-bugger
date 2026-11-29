@@ -4403,3 +4403,36 @@ directory and use `ASAN_OPTIONS=detect_stack_use_after_return=1` and
 fixture paths in DWARF4, DWARF5, type-unit order. Full production sizing, semantic
 catalog integration, helper/publication and UI acceptance remain separate; see the
 [semantic contract](native-symbol-engine.md#composed-dwarf-semantic-context-se09-partial).
+
+
+### Composed DWARF names
+
+```sh
+make BUILD_DIR=build/symbol-dwarf-names CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-names test-symbol-dwarf-names-native
+```
+
+The unit harness composes actual protected ELF32/64 and DWARF4/5 in both byte
+orders through source ownership, semantic contexts, inherited text, qualification
+and complete byte materialization. It checks cross-unit names, raw non-ASCII
+bytes, empty/absent fields, anonymous contexts, unsupported languages, duplicate
+fields/languages, conflicting inherited owners and unterminated bounded strings.
+A 70,000-byte name must retain its entire ordinary and qualified spelling.
+
+The representative short-name case checks every construction cancellation point,
+allocation failure through success, exact/one-under full-text and allocation
+ceilings, aggregate exhaustion and complete cleanup. Reader errors expose no
+prefix. Persistent EINTR must not advance progress; releasing the interruption
+allows the same operation to complete. Wrapped reads enforce the service allowance.
+
+The native harness reads maintained C++ DWARF4/5/type-unit fixtures without
+execution. It compares complete ordinary/linkage bytes with independent libelf
+section bytes, checks expected namespace/class qualification, and keeps duplicate
+static definitions physically distinct. Local/unnamed contexts retain explicit
+qualification limitations. Fixture captures are not artifact/runtime evidence.
+Use a separate Clang ASan/UBSan build for the two harnesses, with
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+Pass the three ordinary fixture paths in DWARF4, DWARF5, type-unit order to the
+native executable. These checks do not establish signature rendering, complete
+catalog coverage, helper/frontend publication or F07 acceptance; see the
+[name contract](native-symbol-engine.md#composed-dwarf-names-and-complete-bytes-se09-partial).

@@ -1704,8 +1704,17 @@ complete semantic views are exposed. The [semantic-context contract](native-symb
 defines supported claims and diagnostic boundaries. Name/signature providers and
 eligible DWARF index population remain unfinished.
 
-The ELF catalog and source-inventory producers perform bounded frozen-file reads
-in the helper-local core. Semantic composition uses their retained metadata.
+`dwarf_names` composes inherited names and qualified contexts, adopts completed
+text facts and materializes complete raw ordinary/qualified/linkage byte spans.
+It retains explicit unnamed/unsupported qualification outcomes and original
+source dependencies. Shared section-role bindings and byte/account limits are
+supplied by the caller; no path discovery or GDB expression is inferred. The
+[name-composition contract](native-symbol-engine.md#composed-dwarf-names-and-complete-bytes-se09-partial)
+defines availability, bounded reads, provenance and cleanup. Signatures and
+eligible DWARF catalog/index composition remain unfinished.
+
+The ELF catalog, source-inventory and name producers perform bounded frozen-file
+reads in the helper-local core. Semantic-context composition uses retained metadata.
 These components submit no helper request or GDB operation. DWARF providers, captured
 multi-artifact evidence, shared helper jobs, protocol dispatch, atomic frontend
 publication and supervised reconstruction remain separate SE09 integration work.

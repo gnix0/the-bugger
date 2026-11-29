@@ -29,7 +29,7 @@ SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
 SOURCES += src/symbol/window.c
-SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c
+SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c src/symbol/dwarf_names.c
 OBJECTS := $(SOURCES:%.c=$(BUILD_DIR)/%.o)
 BINARY := $(BUILD_DIR)/the-bugger
 
@@ -1924,3 +1924,25 @@ test-symbol-dwarf-semantics-native: $(BUILD_DIR)/test-symbol-dwarf-semantics-nat
 
 test: test-symbol-dwarf-semantics-native
 -include $(BUILD_DIR)/tests/integration/test_symbol_dwarf_semantics_native.d
+
+SYMBOL_DWARF_NAME_OBJECTS := $(SYMBOL_DWARF_SEMANTIC_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_names.o qualified.o inherited_text.o inherit.o string_order.o name_order.o text.o strings.o string_offsets.o)
+
+$(BUILD_DIR)/test-symbol-dwarf-names: $(BUILD_DIR)/tests/unit/test_symbol_dwarf_names.o $(SYMBOL_DWARF_NAME_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc,--wrap=pread -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-names
+test-symbol-dwarf-names: $(BUILD_DIR)/test-symbol-dwarf-names
+	$(BUILD_DIR)/test-symbol-dwarf-names
+
+test: test-symbol-dwarf-names
+-include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_names.d
+
+$(BUILD_DIR)/test-symbol-dwarf-names-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_names_native.o $(SYMBOL_DWARF_NAME_OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-names-native
+test-symbol-dwarf-names-native: $(BUILD_DIR)/test-symbol-dwarf-names-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+	$(BUILD_DIR)/test-symbol-dwarf-names-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+
+test: test-symbol-dwarf-names-native
+-include $(BUILD_DIR)/tests/integration/test_symbol_dwarf_names_native.d

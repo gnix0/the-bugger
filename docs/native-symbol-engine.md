@@ -1520,6 +1520,57 @@ Qualified names, signatures, eligible catalog construction, independent evidence
 helper dispatch and frontend publication remain subsequent SE09 work. No Symbols
 UI or live action becomes available through this metadata foundation.
 
+### Composed DWARF names and complete bytes (SE09, partial)
+
+`dwarf_names` composes inherited ordinary/linkage text and validated qualification
+over a completed semantic context. The caller pins that context, the same captured
+source inventory, directory and frozen descriptor. Explicit shared string,
+line-string and string-offset section bindings must apply to every required unit;
+missing bindings are dependencies. This shared-binding profile does not establish
+coverage for units requiring different section-role associations. There is no
+section discovery, source reopening, demangling or debugger query.
+
+Completed pointer-free text facts are adopted before child scratch is retired.
+Their original source, unit-root, abbreviation and string-table dependencies stay
+pinned independently. Root ordinary-name facts are reused for qualification;
+other scope names are resolved only when requested. Each language fact comes
+from the exact terminal unit root, including its schema for implicit constants.
+Alternative inherited values and qualified-context derivations must agree under
+the existing validators. Value representatives do not merge physical records.
+
+The completed producer owns all bytes of each available ordinary, qualified and
+linkage name. Qualification joins validated components with literal `::` bytes;
+components remain opaque, including embedded separators and non-ASCII bytes.
+Materialization follows the validated recipe's prefix lengths without recursion,
+with bounded exact-backing reads and copies. Matching/ordering consumers can use
+these full byte spans; no display-summary ceiling is substituted for full text.
+Recorded names and linkage names do not establish a usable GDB expression.
+
+Field availability is independent. Available empty text differs from an absent
+attribute. Unnamed root qualification is explicit; an unsupported qualification
+profile yields a partial result with independently validated ordinary/linkage
+fields and the exact qualification diagnostic. No qualified spelling is guessed.
+Conflicts, malformed metadata, unresolved required text dependencies, allocation
+or reader failures expose no successful prefix. Unsupported qualification cannot
+be presented as complete artifact coverage.
+
+The required construction account charges state, actual scope slots, adopted
+facts, child scratch and simultaneous full-name storage. A separate positive
+caller-supplied aggregate text-byte ceiling bounds the sum of all three complete
+fields. Neither allowance has a production default before SE10; the
+[resource policy](#resource-policy) remains authoritative. Actual byte storage is
+reserved only after complete lengths and checked arithmetic; empty results cause
+no zero-byte allocation. Cancellation and exhausted child/aggregate accounts
+preserve ownership through bounded cleanup. Qualification borrowers retire before
+adopted facts, and each subsequent cleanup step releases at most one slot.
+
+Outer jobs retain identity/revision checks, interest, absolute deadlines and
+supervision. Interrupted reads without advancement do not manufacture progress.
+The producer creates no independent frontend evidence or runtime/access authority.
+Signatures, source provenance, eligible catalog/index construction, shared helper
+work and frontend publication remain subsequent SE09 integration work. Existing
+Symbols UI behavior and live GDB operations are unchanged.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

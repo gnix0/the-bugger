@@ -9661,3 +9661,73 @@ the composed semantic-context foundation. Names/signatures, eligible catalog
 construction, combined evidence/scopes, helper work, frontend publication and
 supervised reconstruction remain unfinished. Hosted CI, physical qualification
 and F07 acceptance remain separate gates.
+
+
+### SE09 composed DWARF names — 2026-11-29
+
+This SE09 batch composes inherited ordinary/linkage text, qualified contexts and
+complete byte materialization over the retained semantic/source owners. Explicit
+shared section-role bindings and exact captures remain required. Adopted text
+facts retain original provenance after child scratch retires. No signature,
+eligible inventory/index, helper dispatch, frontend evidence/publication, UI or
+runtime action is introduced.
+
+Focused fortified checks passed on Linux x86-64 with GCC 16.2.1:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-names-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-names test-symbol-dwarf-names-native
+```
+
+The synthetic matrix passed ELF32/64 in both byte orders with DWARF4/5. It
+validated cross-unit inherited names and namespace qualification, raw non-ASCII
+bytes, empty versus absent fields, anonymous contexts and unsupported languages.
+Duplicate names/languages, disagreeing inherited owners, missing required section
+bindings and unterminated bounded strings exposed no successful prefix. A
+70,000-byte name retained its complete ordinary and qualified byte sequences.
+Unnamed roots remained explicit; unsupported qualification produced partial
+results with independently validated ordinary/linkage fields and diagnostics.
+
+The representative ELF64 little-endian DWARF5 short-name case passed every
+construction cancellation point and allocation-failure position through success.
+Exact/one-under aggregate text-byte and construction high water, independent
+aggregate exhaustion and complete cleanup passed. Wrapped reads enforced each
+service allowance. Reader errors remained operational failures; repeated EINTR
+produced no progress, and the same operation completed after interruption ceased.
+The initial interruption test incorrectly expected retry after EAGAIN; inspection
+confirmed the existing regular-file reader retries EINTR and rejects other read
+errors. Correcting the new harness to inject EINTR preserved that reader contract.
+The first native harness compilation also caught a shadowed local section-name
+index; the new harness identifier was corrected. Original logs remain retained.
+
+The maintained C++ DWARF4 fixture produced 35 ordinary, 31 qualified and 25
+linkage names, with four explicit partial qualifications. DWARF5 produced 36, 32
+and 26 respectively, again with four partial qualifications. Each retained four
+physical records named `symbol_fixture::duplicate_counter`; no name-based merge
+occurred. The type-unit fixture produced 13 ordinary, 11 qualified and ten linkage
+names, with two partial qualifications. Complete ordinary/linkage bytes agreed
+with independent libelf section bytes. Method and main qualification matched
+expected namespace/class spellings. No fixture was executed and no GDB session
+was started. These are metadata observations with test-assigned captures, not
+artifact-admission, runtime correspondence or emitted storage/code evidence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses with
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. A focused
+clang-tidy pass over `src/symbol/dwarf_names.c`, using the repository's complete
+clang-analyzer/bugprone selection and compilation flags, passed with no project
+diagnostics. This does not substitute for complete final analysis.
+
+The normal application build and internal documentation link/consistency checks
+passed. Commands, exit statuses, source snapshots and full logs are retained in
+`build/se09-dwarf-names-evidence-20261129/`, including `focused-final.log`,
+`targeted-analysis-final.log`, `sanitize-build-final.log`, `sanitize-unit-final.log`,
+`sanitize-native-final.log` and `build.log`. This is focused ownership/buffer
+verification, not SE10 production sizing. Full fortified baseline, complete
+analysis, compilation of all test/support C sources and maintainer acceptance of
+this batch remain pending. Signatures, source provenance, eligible catalogs,
+combined evidence/scopes, helper work, publication and supervised reconstruction
+remain unfinished SE09 integration work. Hosted CI, physical qualification and
+F07 acceptance remain separate gates.
