@@ -1759,10 +1759,11 @@ The ELF catalog, source-inventory and name producers perform bounded frozen-file
 reads in the helper-local core. Semantic-context, reference and parameter-source composition use retained metadata.
 Type and callable composition drive name producers for frozen-file reads;
 declaration provenance reads native line tables and complete recorded path text.
-These components submit no helper request or GDB operation. The following owners
-retain captured multi-artifact scopes and evidence independently. Shared helper
-jobs, protocol dispatch, atomic frontend publication and supervised reconstruction
-remain separate SE09 integration work.
+These producers submit no helper request or GDB operation themselves. The following
+owners retain captured multi-artifact scopes and evidence independently; the
+native dispatcher now drives per-inventory catalog/query work in the supervised
+helper. Atomic frontend publication and supervised reconstruction remain separate
+SE09 integration work.
 Existing Symbols UI behavior remains unchanged.
 
 ### Captured discovery scopes and evidence (SE09, partial)
@@ -1779,8 +1780,27 @@ claim withdrawal does. Content facts can survive an inventory revision while
 query membership cannot. Binding a discovery group to a member preserves its
 specific scope and coverage, without validating unrelated attributes or granting
 runtime/action authority. The [detailed contract](native-symbol-engine.md#captured-query-scopes-and-owned-evidence-se09-partial)
-defines correlation, failure, ownership and bounded retirement. Helper receipt
-import/dispatch and immutable frontend result publication remain separate work.
+defines correlation, failure, ownership and bounded retirement. Importing actual
+helper receipts into these frontend owners and publishing immutable combined
+results remain subsequent integration work.
+
+### Supervised native discovery jobs (SE09, partial)
+
+`discovery` and `discovery_wire` add explicit catalog BUILD, complete QUERY/window
+reconstruction and cache DROP operations to the existing private helper. The
+worker owns reusable indexes independently of their build jobs. Queries pin their
+indexes; dropping future lookup eligibility cannot free a current borrow or
+withdraw independent evidence. Cache handles also capture the process generation,
+so restart cannot retarget old query/drop requests to a replacement entry.
+
+BUILD supports independently owned shared consumer interests through the existing
+scheduler. Other resource operations retain their ownership restrictions. Worker
+cleanup yields between child ownership groups and sends release proof only after
+arguments, decoders and outgoing frames retire. Explicit decoder/cache allowances
+remain disabled by default pending SE10 production sizing. The
+[dispatch contract](native-symbol-engine.md#supervised-discovery-dispatch-se09-partial)
+defines schemas, scope, timing and failure behavior. No native Symbols UI, combined
+frontend publication or target operation is introduced here.
 
 ### Event loop and text rendering
 

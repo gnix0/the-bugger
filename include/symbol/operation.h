@@ -2,13 +2,15 @@
 #define THE_BUGGER_SYMBOL_OPERATION_H
 
 #include "symbol/acquire.h"
+#include "symbol/discovery.h"
 #include "symbol/protocol.h"
 
 typedef struct tb_symbol_operation TbSymbolOperation_t;
 
 typedef struct {
-    TbSymbolBudget_t *control;
-    TbSymbolBudget_t *decoder;
+    TbSymbolBudget_t    *control;
+    TbSymbolBudget_t    *decoder;
+    TbSymbolDiscovery_t *discovery;
 } TbSymbolOperationBudgets_t;
 
 typedef struct {
@@ -62,6 +64,10 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *operation, si
 bool tb_symbol_operation_offer(const TbSymbolOperation_t *operation, TbSymbolAcquireOffer_t *offer);
 bool tb_symbol_operation_grant(TbSymbolOperation_t *operation, uint64_t bytes);
 TbSymbolOperationResult_t tb_symbol_operation_result(const TbSymbolOperation_t *operation);
+/* Helper retirement: one discovery child/ownership group per call. False
+ * retains state and arguments; release notifications must wait for true. */
+bool tb_symbol_operation_retire(TbSymbolOperation_t *operation);
+/* Eager cleanup for standalone callers; helper uses bounded retire instead. */
 void tb_symbol_operation_destroy(TbSymbolOperation_t *operation);
 
 #endif // THE_BUGGER_SYMBOL_OPERATION_H

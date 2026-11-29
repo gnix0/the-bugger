@@ -7,7 +7,7 @@
 /* Internal payload schema version is covered by the enclosing wire version.
  * Reads/writes require a checked fixed-width payload span and a width of 1–8. */
 enum {
-    TB_SYMBOL_HELLO_BYTES      = 40,
+    TB_SYMBOL_HELLO_BYTES      = 48,
     TB_SYMBOL_REQUEST_BYTES    = 24,
     TB_SYMBOL_PROGRESS_BYTES   = 32,
     TB_SYMBOL_RESULT_BYTES     = 16,
@@ -28,7 +28,10 @@ enum {
     TB_SYMBOL_OPERATION_REMOVE_STORAGE,
     TB_SYMBOL_OPERATION_DISCARD_EMPTY,
     TB_SYMBOL_OPERATION_ELF_VALIDATE,
-    TB_SYMBOL_OPERATION_COMPANION_INSPECT
+    TB_SYMBOL_OPERATION_COMPANION_INSPECT,
+    TB_SYMBOL_OPERATION_DISCOVERY_BUILD,
+    TB_SYMBOL_OPERATION_DISCOVERY_QUERY,
+    TB_SYMBOL_OPERATION_DISCOVERY_DROP
 };
 
 #define TB_SYMBOL_DETAIL_CREATED       UINT32_C(65536)
@@ -46,9 +49,11 @@ enum {
 #define TB_SYMBOL_DETAIL_COMPANION_SECTIONS UINT32_C(2560)
 #define TB_SYMBOL_DETAIL_COMPANION_READ     UINT32_C(2816)
 
+#define TB_SYMBOL_DETAIL_DISCOVERY UINT32_C(4096)
+
 static inline bool tb_symbol_protocol_owned(uint32_t operation)
 {
-    return operation >= TB_SYMBOL_OPERATION_ACQUIRE && operation <= TB_SYMBOL_OPERATION_COMPANION_INSPECT;
+    return operation >= TB_SYMBOL_OPERATION_ACQUIRE && operation <= TB_SYMBOL_OPERATION_DISCOVERY_DROP;
 }
 
 

@@ -3,6 +3,7 @@
 #include "symbol/process.h"
 #include "symbol/worker.h"
 #include "symbol/protocol.h"
+#include "symbol/discovery.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -164,6 +165,8 @@ bool tb_symbol_helper_environment(TbSymbolHelperConfig_t *config)
     uint64_t steps = candidate.checkpoint_steps;
     if (!environment_size("TB_SYMBOL_FRONTEND_MIB", UINT64_C(1048576), &candidate.frontend_bytes) ||
         !environment_size("TB_SYMBOL_IPC_MIB", UINT64_C(1048576), &candidate.ipc_bytes) ||
+        !environment_size("TB_SYMBOL_DECODER_MIB", UINT64_C(1048576), &candidate.decoder_bytes) ||
+        !environment_size("TB_SYMBOL_DISCOVERY_ENTRIES", 1, &candidate.discovery_entries) ||
         !environment_size("TB_SYMBOL_JOBS", 1, &candidate.max_jobs) ||
         !environment_size("TB_SYMBOL_INTERESTS", 1, &candidate.max_interests) ||
         !environment_size("TB_SYMBOL_CHECKPOINT_BYTES", 1, &candidate.checkpoint_bytes) ||
@@ -192,9 +195,17 @@ bool tb_symbol_helper_environment(TbSymbolHelperConfig_t *config)
 
 bool tb_symbol_helper_config_valid(const TbSymbolHelperConfig_t *config)
 {
-    return config && config->frontend_bytes >= sizeof(TbSymbolHelper_t) &&
+    if (!config)
+        return false;
+
+    bool discovery = !config->discovery_entries ||
+        (config->decoder_bytes && config->checkpoint_bytes >= TB_SYMBOL_DISCOVERY_MIN_BYTES &&
+         config->checkpoint_steps == TB_SYMBOL_WIRE_IO_STEPS);
+
+    return discovery && config->frontend_bytes >= sizeof(TbSymbolHelper_t) &&
            config->ipc_bytes >= tb_symbol_worker_minimum_ipc() &&
-           config->ipc_bytes <= config->frontend_bytes && config->max_jobs &&
+           config->ipc_bytes <= config->frontend_bytes &&
+           config->max_jobs &&
            config->max_jobs <= TB_SYMBOL_MAX_JOBS && config->max_interests &&
            config->max_interests <= TB_SYMBOL_MAX_INTERESTS &&
            config->checkpoint_bytes >= 64 && config->checkpoint_bytes <= TB_SYMBOL_WIRE_IO_BYTES &&
@@ -377,6 +388,7 @@ bool tb_symbol_helper_start(TbSymbolHelper_t *helper, const char *path)
     tb_symbol_protocol_put(bytes + 24, helper->config.checkpoint_bytes, 4);
     tb_symbol_protocol_put(bytes + 28, helper->config.checkpoint_steps, 4);
     tb_symbol_protocol_put(bytes + 32, helper->config.decoder_bytes, 8);
+    tb_symbol_protocol_put(bytes + 40, helper->config.discovery_entries, 8);
 
     TbSymbolMessage_t message = {
         .kind       = TB_SYMBOL_MESSAGE_HELLO,
@@ -465,6 +477,27 @@ TbSymbolAdmission_e tb_symbol_helper_submit(TbSymbolHelper_t *helper, const TbSy
         return TB_SYMBOL_INVALID;
     }
 
+    if ((operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
+         (priority != TB_SYMBOL_CONSTRUCTION || !heavy)) ||
+        (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY &&
+         (priority != TB_SYMBOL_INTERACTIVE || !heavy)) ||
+        (operation == TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
+         (priority != TB_SYMBOL_INTERACTIVE || heavy))) {
+        return TB_SYMBOL_INVALID;
+    }
+    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY) {
+        const unsigned char *payload = arguments;
+        if (!payload || length < TB_SYMBOL_DISCOVERY_WINDOW_BYTES)
+            return TB_SYMBOL_INVALID;
+
+        const unsigned char *query = payload + TB_SYMBOL_DISCOVERY_WINDOW_IDENTITY;
+        if (tb_symbol_protocol_get(query + 8, 8) != identity.consumer ||
+            tb_symbol_protocol_get(query + 16, 8) != identity.revision ||
+            tb_symbol_protocol_get(query + 24, 8) != identity.generation) {
+            return TB_SYMBOL_INVALID;
+        }
+    }
+
     if (helper->state != TB_SYMBOL_HELPER_READY && helper->state != TB_SYMBOL_HELPER_STARTING)
         return TB_SYMBOL_UNAVAILABLE;
 
@@ -548,7 +581,8 @@ bool tb_symbol_helper_attach(TbSymbolHelper_t *helper, uint64_t request, TbSymbo
 
     for (size_t i = 0; i < helper->config.max_jobs; ++i) {
         if (helper->jobs[i].used && helper->jobs[i].identity.request == request &&
-            helper->jobs[i].release_required) {
+            helper->jobs[i].release_required &&
+            helper->jobs[i].operation != TB_SYMBOL_OPERATION_DISCOVERY_BUILD) {
             return false;
         }
     }

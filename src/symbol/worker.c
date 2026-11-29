@@ -34,19 +34,20 @@ typedef struct {
 } WorkerJob_t;
 
 struct worker {
-    TbSymbolWire_t     *wire;
-    TbSymbolSchedule_t *schedule;
-    TbSymbolBudget_t    ipc;
-    TbSymbolBudget_t    decoder;
-    WorkerJob_t         jobs[TB_SYMBOL_MAX_JOBS];
-    uint64_t            generation;
-    uint64_t            last_request;
-    uint64_t            last_sequence;
-    uint64_t            slice_ns;
-    size_t              checkpoint_bytes;
-    unsigned            checkpoint_steps;
-    bool                configured;
-    bool                stopping;
+    TbSymbolWire_t      *wire;
+    TbSymbolSchedule_t  *schedule;
+    TbSymbolBudget_t     ipc;
+    TbSymbolBudget_t     decoder;
+    TbSymbolDiscovery_t *discovery;
+    WorkerJob_t          jobs[TB_SYMBOL_MAX_JOBS];
+    uint64_t             generation;
+    uint64_t             last_request;
+    uint64_t             last_sequence;
+    uint64_t             slice_ns;
+    size_t               checkpoint_bytes;
+    unsigned             checkpoint_steps;
+    bool                 configured;
+    bool                 stopping;
 };
 
 size_t tb_symbol_worker_minimum_ipc(void)
@@ -76,23 +77,10 @@ static void job_destroy(void *context)
     WorkerJob_t *job = context;
     if (job->state)
         job->diagnostic = tb_symbol_operation_result(job->state);
-    tb_symbol_operation_destroy(job->state);
-    job->state = NULL;
+
     job->diagnostic.payload = NULL;
     job->diagnostic.descriptor = -1;
-
-    if (job->arguments) {
-        free(job->arguments);
-        (void)tb_symbol_budget_release(&job->owner->ipc, job->length);
-    }
-    job->arguments = NULL;
-
-    if (job->emitted) {
-        if (tb_symbol_protocol_owned(job->operation))
-            job->cleanup_pending = true;
-        else
-            *job = (WorkerJob_t) {0};
-    }
+    job->cleanup_pending = true;
 }
 
 
@@ -149,8 +137,9 @@ static TbSymbolWorkResult_t job_step(void *context, uint64_t deadline_ns,
     if (!job->state) {
         job->state = tb_symbol_operation_create(job->operation, job->arguments, job->length,
                                                 (TbSymbolOperationBudgets_t) {
-            .control = &job->owner->ipc,
-            .decoder = job->owner->decoder.limit ? &job->owner->decoder : NULL
+            .control   = &job->owner->ipc,
+            .decoder   = job->owner->decoder.limit ? &job->owner->decoder : NULL,
+            .discovery = job->owner->discovery
         });
 
         if (!job->state) {
@@ -220,7 +209,8 @@ static bool emit(void *context, const TbSymbolWorkIdentity_t *identity, TbSymbol
     if (tb_symbol_wire_sending(worker->wire))
         return false;
 
-    TbSymbolOperationResult_t facts = job->state ? tb_symbol_operation_result(job->state) : job->diagnostic;
+    TbSymbolOperationResult_t facts = job->failure ? job->diagnostic :
+        job->state ? tb_symbol_operation_result(job->state) : job->diagnostic;
 
     if (job->failure)
         result.outcome = job->failure;
@@ -276,8 +266,6 @@ static bool emit(void *context, const TbSymbolWorkIdentity_t *identity, TbSymbol
                             (facts.detail & (TB_SYMBOL_DETAIL_CREATED | TB_SYMBOL_DETAIL_HAS_KEY)),
             .key          = facts.key
         };
-        tb_symbol_operation_destroy(job->state);
-        job->state = NULL;
         job->diagnosed = false;
 
         return false;
@@ -319,8 +307,6 @@ static bool emit(void *context, const TbSymbolWorkIdentity_t *identity, TbSymbol
         if (job->state) {
             job->diagnostic.key = facts.key;
             job->diagnostic.detail |= facts.detail & (TB_SYMBOL_DETAIL_CREATED | TB_SYMBOL_DETAIL_HAS_KEY);
-            tb_symbol_operation_destroy(job->state);
-            job->state = NULL;
         }
         job->diagnosed = false;
 
@@ -329,12 +315,8 @@ static bool emit(void *context, const TbSymbolWorkIdentity_t *identity, TbSymbol
 
     job->emitted = true;
 
-    if (!work_context) {
-        if (tb_symbol_protocol_owned(job->operation))
-            job->cleanup_pending = true;
-        else
-            *job = (WorkerJob_t) {0};
-    }
+    if (!work_context)
+        job->cleanup_pending = true;
 
     return true;
 }
@@ -349,6 +331,21 @@ static void release_operation(Worker_t *worker)
         WorkerJob_t *job = &worker->jobs[i];
         if (!job->used || !job->cleanup_pending)
             continue;
+
+        if (!tb_symbol_operation_retire(job->state))
+            return;
+        job->state = NULL;
+        if (job->arguments) {
+            free(job->arguments);
+            (void)tb_symbol_budget_release(&worker->ipc, job->length);
+            job->arguments = NULL;
+        }
+        if (!job->emitted)
+            return;
+        if (!tb_symbol_protocol_owned(job->operation)) {
+            *job = (WorkerJob_t) {0};
+            return;
+        }
 
         unsigned char bytes[TB_SYMBOL_SETTLED_BYTES];
 
@@ -379,7 +376,9 @@ static bool runnable(const Worker_t *worker)
 {
     for (size_t i = 0; i < TB_SYMBOL_MAX_JOBS; ++i) {
         const WorkerJob_t *job = &worker->jobs[i];
-        if (!job->used || job->cleanup_pending || job->emitted)
+        if (job->used && job->cleanup_pending)
+            return true;
+        if (!job->used || job->emitted)
             continue;
 
         TbSymbolAcquireOffer_t offer;
@@ -408,8 +407,12 @@ static bool configure(Worker_t *worker, const TbSymbolMessage_t *message)
     uint64_t checkpoint_bytes = tb_symbol_protocol_get(message->payload + 24, 4);
     uint64_t checkpoint_steps = tb_symbol_protocol_get(message->payload + 28, 4);
     uint64_t decoder = tb_symbol_protocol_get(message->payload + 32, 8);
+    uint64_t discovery = tb_symbol_protocol_get(message->payload + 40, 8);
     if (!jobs || jobs > TB_SYMBOL_MAX_JOBS || !interests || interests > TB_SYMBOL_MAX_INTERESTS ||
         !slice || ipc > SIZE_MAX || ipc < worker->ipc.used || decoder > SIZE_MAX ||
+        discovery > SIZE_MAX || (discovery && (!decoder ||
+            checkpoint_bytes < TB_SYMBOL_DISCOVERY_MIN_BYTES ||
+            checkpoint_steps != TB_SYMBOL_WIRE_IO_STEPS)) ||
         checkpoint_bytes < 64 || checkpoint_bytes > TB_SYMBOL_WIRE_IO_BYTES ||
         !checkpoint_steps || checkpoint_steps > TB_SYMBOL_WIRE_IO_STEPS) {
         return false;
@@ -422,6 +425,15 @@ static bool configure(Worker_t *worker, const TbSymbolMessage_t *message)
 
     if (decoder && !tb_symbol_budget_init(&worker->decoder, (size_t)decoder))
         return false;
+
+    if (discovery) {
+        worker->discovery = tb_symbol_discovery_create(&worker->decoder, (TbSymbolDiscoveryConfig_t) {
+            .entries            = (size_t)discovery,
+            .process_generation = message->generation
+        });
+        if (!worker->discovery)
+            return false;
+    }
 
     worker->generation = message->generation;
     worker->slice_ns = slice;
@@ -455,6 +467,28 @@ static bool request(Worker_t *worker, const TbSymbolMessage_t *message)
         .revision   = message->revision,
         .generation = tb_symbol_protocol_get(message->payload + 8, 8)
     };
+
+    uint32_t operation = (uint32_t)tb_symbol_protocol_get(message->payload, 4);
+    if ((operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
+         (message->payload[4] != TB_SYMBOL_CONSTRUCTION || message->payload[5] != 1)) ||
+        (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY &&
+         (message->payload[4] != TB_SYMBOL_INTERACTIVE || message->payload[5] != 1)) ||
+        (operation == TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
+         (message->payload[4] != TB_SYMBOL_INTERACTIVE || message->payload[5] != 0))) {
+        return false;
+    }
+    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY) {
+        if (message->length - TB_SYMBOL_REQUEST_BYTES < TB_SYMBOL_DISCOVERY_WINDOW_BYTES)
+            return false;
+
+        const unsigned char *query = message->payload + TB_SYMBOL_REQUEST_BYTES +
+                                     TB_SYMBOL_DISCOVERY_WINDOW_IDENTITY;
+        if (tb_symbol_protocol_get(query + 8, 8) != identity.consumer ||
+            tb_symbol_protocol_get(query + 16, 8) != identity.revision ||
+            tb_symbol_protocol_get(query + 24, 8) != identity.generation) {
+            return false;
+        }
+    }
 
     uint64_t sequence = tb_symbol_protocol_get(message->payload + 16, 8);
     if (!identity.generation || sequence <= worker->last_sequence)
@@ -656,6 +690,15 @@ int tb_symbol_worker_main(int socket_fd)
     }
 
     tb_symbol_schedule_destroy(worker.schedule);
+    for (size_t i = 0; i < TB_SYMBOL_MAX_JOBS; ++i) {
+        while (!tb_symbol_operation_retire(worker.jobs[i].state)) {}
+        worker.jobs[i].state = NULL;
+        if (worker.jobs[i].arguments) {
+            free(worker.jobs[i].arguments);
+            (void)tb_symbol_budget_release(&worker.ipc, worker.jobs[i].length);
+        }
+    }
+    while (!tb_symbol_discovery_discard(worker.discovery)) {}
     tb_symbol_wire_destroy(worker.wire);
     (void)tb_symbol_budget_release(&worker.ipc, sizeof(worker));
 

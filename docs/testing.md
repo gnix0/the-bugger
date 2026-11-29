@@ -4584,3 +4584,30 @@ through the query-scope interface. It checks attachment invalidation, both physi
 members, companion-only selection, detach invalidation and backing leases through
 retirement. These are local authored metadata/ownership tests; no target access or
 UI acceptance follows. See the [scope/evidence contract](native-symbol-engine.md#captured-query-scopes-and-owned-evidence-se09-partial).
+
+### Supervised native discovery dispatch
+
+```sh
+make BUILD_DIR=build/symbol-discovery CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-discovery test-symbol-discovery-native \
+  test-symbol-operation test-symbol-helper test-symbol-resource \
+  test-symbol-companion-attach test-symbol-helper-native
+```
+
+The schema/ownership harness rejects malformed, truncated and unsupported build/
+query frames, impossible capacities and stale handles without accessing an origin.
+It covers early allocation failure and cancellation with all ownership released.
+The native harness copies maintained DWARF4/5 and type-unit fixtures to protected
+private backing, supplies explicit section roles, and uses a real private helper.
+It checks shared construction after one consumer cancels, reusable indexes,
+source/case filters, scoped coverage receipts, fixed committed-query identity,
+cache exhaustion, drop while a query pins its index, process-generation fencing,
+restart and unsupported dispatch before filesystem access. A standalone composition
+also checks cancellation during construction and complete local account cleanup.
+
+The existing operation/helper/resource/companion suites remain required when
+changing retirement or framing. The helper-native check confirms a real GDB
+process survives helper failure and answers structured MI without a target. These
+checks establish host metadata/ownership behavior, not frontend publication,
+physical validation, production sizing or F07 acceptance. See the
+[dispatch contract](native-symbol-engine.md#supervised-discovery-dispatch-se09-partial).

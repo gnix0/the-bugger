@@ -10224,3 +10224,76 @@ The ordinary application build and documentation link checks are recorded there.
 Full fortified baseline, complete project analysis, fortified test/support-source
 compilation and maintainer acceptance remain pending for this batch. Hosted CI,
 physical qualification and F07 acceptance remain separate gates.
+
+
+## SE09 scopes and evidence baseline closeout — 2026-11-29
+
+The maintainer reported the captured-scope/evidence baseline passing. Retained
+records in `build/se09-evidence-owner-20261129/` confirm all 203 individual test
+commands returned zero, complete analysis of 121 production translation units
+passed, and fortified test/support-source compilation passed. All 540 recorded
+input hashes matched the worktree before subsequent implementation; the tested
+tree had no local changes. No project analyzer diagnostic was emitted.
+This accepts the captured-scope/evidence batch within its recorded scope. It does
+not complete SE09, F07, hosted CI or physical qualification.
+
+## SE09 supervised discovery dispatch — 2026-11-29
+
+Implemented private native BUILD, QUERY and DROP operations over one captured
+inventory, reusable worker-owned indexes, generation-bound handles, complete
+coverage receipts and independently cancellable shared construction interests.
+Worker retirement retains arguments and backing ownership until borrowers have
+retired; release acknowledgement follows cleanup and outgoing-frame completion.
+Cache removal prevents new lookups while an already pinned query can finish.
+Helper restart loses disposable indexes without implicitly rebuilding them or
+retargeting old generation-bound requests.
+
+The native harness supplies explicit section roles and authored capture identities
+for protected copies of the maintained DWARF4, DWARF5 and DWARF4 type-unit
+fixtures. Native discovery produced 26, 27 and 11 records respectively; explicitly
+selected ELF tables produced 27 records for the DWARF5 fixture. These counts
+characterize the recorded host/toolchain fixtures, not universal compiler output.
+No target was attached or accessed. The existing helper-isolation regression also
+confirmed a real GDB process survived helper failure and answered structured MI.
+
+Focused verification used:
+
+```sh
+make BUILD_DIR=build/se09-dispatch-focused-20261129 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-discovery test-symbol-discovery-native \
+  test-symbol-operation test-symbol-helper test-symbol-resource \
+  test-symbol-companion-attach test-symbol-helper-native
+```
+
+The new checks cover malformed/truncated/unsupported schemas, empty build input,
+binary patterns, reserved bytes, invalid capacities and early allocation failure.
+They exercise independent shared-consumer cancellation, scoped receipt decoding,
+source and ASCII-case filters, repeated asynchronous operations retaining one
+committed query identity, cache saturation, dropped-but-pinned indexes and
+process-generation fencing even when numeric handles are reused after restart.
+Construction cancellation at multiple service positions and bounded retirement
+return local allocation accounts to zero. Invalid composed-producer checkpoint
+profiles are rejected; unset discovery capacity reports Unsupported before
+filesystem access. Existing resource and companion ownership regressions pass.
+
+Clang 23.1.5 ASan/UBSan checks passed for both new schema/ownership and native
+helper harnesses, using `-O1 -g -fsanitize=address,undefined`,
+`-fno-omit-frame-pointer`, `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The native sanitizer check used ordinary focused
+fixture binaries, with the harness and helper instrumented. Focused
+clang-analyzer/bugprone checks passed for discovery, its codec, operation dispatch,
+worker retirement and parent supervision: five production translation units,
+without project diagnostics.
+
+Exact commands, retained diagnostic logs and source snapshots are in
+`build/se09-dispatch-work-20261129/`, including `focused-final.log`,
+`analysis-final.log`, `sanitize-unit.log` and `sanitize-native.log`.
+The ordinary application build, 420 internal documentation links and
+`git diff --check` passed. Full fortified baseline, complete project analysis,
+fortified test/support-source compilation and maintainer acceptance of this batch
+remain pending.
+
+Frontend receipt import, atomic combined-scope publication and supervised
+reconstruction remain the next integration work. Complete combined cancellation,
+resource and failure verification also remains open. No Symbols UI, runtime
+binding, new target operation or production sizing result is claimed here.

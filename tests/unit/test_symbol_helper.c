@@ -693,6 +693,7 @@ static void configuration(void)
 {
     const char *names[] = {
         "TB_SYMBOL_FRONTEND_MIB", "TB_SYMBOL_IPC_MIB", "TB_SYMBOL_JOBS", "TB_SYMBOL_INTERESTS",
+        "TB_SYMBOL_DECODER_MIB", "TB_SYMBOL_DISCOVERY_ENTRIES",
         "TB_SYMBOL_CHECKPOINT_BYTES", "TB_SYMBOL_CHECKPOINT_STEPS",
         "TB_SYMBOL_SLICE_MS", "TB_SYMBOL_STARTUP_MS", "TB_SYMBOL_QUEUE_MS", "TB_SYMBOL_READY_MS",
         "TB_SYMBOL_HEAVY_MS", "TB_SYMBOL_PROGRESS_MS", "TB_SYMBOL_CANCEL_MS", "TB_SYMBOL_TERM_MS"
@@ -739,6 +740,18 @@ static void configuration(void)
     CHECK(setenv("TB_SYMBOL_CHECKPOINT_STEPS", "1", 1) == 0);
     CHECK(tb_symbol_helper_environment(&config));
     CHECK(config.checkpoint_bytes == 64 && config.checkpoint_steps == 1);
+    CHECK(setenv("TB_SYMBOL_DECODER_MIB", "1", 1) == 0);
+    CHECK(setenv("TB_SYMBOL_DISCOVERY_ENTRIES", "2", 1) == 0);
+    CHECK(!tb_symbol_helper_environment(&config));
+    CHECK(setenv("TB_SYMBOL_CHECKPOINT_BYTES", "2048", 1) == 0);
+    CHECK(setenv("TB_SYMBOL_CHECKPOINT_STEPS", "256", 1) == 0);
+    CHECK(tb_symbol_helper_environment(&config));
+    CHECK(config.decoder_bytes == 1024 * 1024 && config.discovery_entries == 2);
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
+        CHECK(setenv("TB_SYMBOL_DISCOVERY_ENTRIES", invalid[i], 1) == 0);
+        CHECK(!tb_symbol_helper_environment(&config));
+        CHECK(config.discovery_entries == 2);
+    }
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
         CHECK(unsetenv(names[i]) == 0);
     config.startup_ns = UINT64_C(3000000000);

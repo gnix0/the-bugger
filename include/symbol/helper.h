@@ -8,11 +8,15 @@
 
 /* decoder_bytes is a separate shared helper construction ceiling. Zero disables
  * decoder requests before filesystem access; SE10 selects a production default.
- * A positive explicit allowance reserves nothing in advance. */
+ * A positive explicit allowance reserves nothing in advance. discovery_entries
+ * zero disables discovery dispatch. Positive values require decoder capacity,
+ * checkpoint_bytes >= 2048 and checkpoint_steps == 256 for the composed native
+ * producers/window schema; SE10 selects production cache capacities. */
 typedef struct {
     size_t   frontend_bytes;
     size_t   ipc_bytes;
     size_t   decoder_bytes;
+    size_t   discovery_entries;
     size_t   max_jobs;
     size_t   max_interests;
     size_t   checkpoint_bytes;
@@ -103,6 +107,10 @@ bool tb_symbol_helper_destroy(TbSymbolHelper_t *helper);
 bool tb_symbol_helper_start(TbSymbolHelper_t *helper, const char *path);
 void tb_symbol_helper_close(TbSymbolHelper_t *helper);
 TbSymbolAdmission_e tb_symbol_helper_submit(TbSymbolHelper_t *helper, const TbSymbolHelperRequest_t *request);
+/* Explicitly share an identical captured construction plan. Among resource
+ * operations only DISCOVERY_BUILD supports sharing. Each interest has its own
+ * completion/cancellation; release still names the root after all interests retire.
+ * No automatic equivalence by path, content digest, name or apparent address. */
 bool tb_symbol_helper_attach(TbSymbolHelper_t *helper, uint64_t request, TbSymbolWorkIdentity_t identity);
 bool tb_symbol_helper_cancel(TbSymbolHelper_t *helper, TbSymbolWorkIdentity_t identity);
 /* Ownership offers remain available until release acknowledgement, including

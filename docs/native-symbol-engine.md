@@ -1878,10 +1878,10 @@ invalidation. Cancellation/failure retires index borrowers before child and reco
 ownership. No independent frontend evidence or action authority transfers with
 this helper-local cache.
 
-Captured multi-artifact scopes and independently owned evidence, shared helper
-jobs/dispatch, atomic frontend publication and supervised reconstruction remain
-SE09 integration work. The existing Symbols tab and live consumers do not use
-this provider yet.
+The following sections define implemented captured scopes, independent evidence
+and shared helper dispatch. Atomic frontend publication and supervised
+reconstruction remain SE09 integration work. The existing Symbols tab and live
+consumers do not use this provider yet.
 
 ### Captured query scopes and owned evidence (SE09, partial)
 
@@ -1970,10 +1970,99 @@ recursive cleanup even for long dependency chains. Charges and backing leases
 remain until confirmed local ownership release; these operations perform no
 filesystem cleanup or worker cancellation.
 
-Shared helper jobs and protocol dispatch, atomic frontend publication, supervised
-reconstruction and their combined fault verification remain the following SE09
-integration work. Neither component introduces a functional Symbols pane or any
-GDB/target operation.
+The following dispatcher supplies shared helper jobs and the native protocol.
+Atomic frontend publication, supervised reconstruction and combined fault
+verification remain subsequent SE09 integration work. Neither ownership component
+introduces a functional Symbols pane or a GDB/target operation.
+
+### Supervised discovery dispatch (SE09, partial)
+
+`discovery` composes native catalog construction, reusable helper indexes and
+bounded query results. `discovery_wire` defines private version-1 payloads using
+explicit big-endian integers and counted byte spans. The existing framed stream,
+descriptor trailer, partial-transfer handling and supervised process boundary
+remain in place. The private startup payload is now 48 bytes; the frontend and
+helper use the same executable/schema. There is no external compatibility ABI.
+
+Three operations are available within this internal profile:
+
+| Operation | Work and result |
+|---|---|
+| `DISCOVERY_BUILD` | Construct one exact captured primary or companion inventory: DWARF, or explicitly selected SYMTAB/DYNSYM tables. Return a complete scoped coverage receipt and reusable index handle. |
+| `DISCOVERY_QUERY` | Compile the supplied name/path patterns, complete the match plan and return the requested canonical window using the existing version-2 display schema. |
+| `DISCOVERY_DROP` | Remove a generation-bound handle from future lookup; release cache ownership while current borrowers retain their own pins. No file deletion or evidence withdrawal. |
+
+BUILD uses a 304-byte fixed prefix, explicit section/abbreviation selections and
+INFO associations, then the protected root spelling and raw origin/image-directory
+bytes. Captured context, inventory/content revisions and actual backing slot,
+key and extent remain separate. The helper reopens only that protected private
+backing and validates its properties; it never reopens the origin or discovers,
+admits or attaches another file. Source decoding uses the explicit metadata roles
+and capacities from the request. No target or GDB request occurs.
+
+The 400-byte build receipt retains the exact capture, helper process generation,
+metadata origin, selected provenance, record count and the producer's distinct
+ELF/DWARF coverage fields. Decoding checks reserved bytes, count partitions and
+supported field shapes before exposing a value. Partial names/sources and safely
+framed unsupported coverage remain explicit. Missing required dependencies and
+malformed supported metadata fail the complete build without a usable receipt or
+catalog prefix. Failure diagnostics retain the construction stage, available
+provider coordinate, DWARF outcome and native reader reason/OS error where known;
+an unavailable coordinate is not an actionable record identity.
+
+A cache entry reserves actual bookkeeping and has its own checked index account.
+Construction scratch has a separate per-request allowance within the shared
+helper decoder budget. Completed indexes own their text and source derivations;
+all producer scratch, source inventories and private backing descriptors retire
+before successful adoption. Cache capacity counts pending, retained and detached
+but still pinned entries. It is independent of the 64-job admission boundary.
+Exhaustion fails explicitly, preserving existing entries rather than evicting one
+silently or reducing a result window.
+
+Handles increase without reuse within one helper process. QUERY and DROP also
+carry the captured helper process generation. An old request cannot bind to or
+remove a replacement entry with the same numeric handle after restart. Dropping
+a handle blocks new lookups but does not revoke independently held evidence or
+interrupt a query already pinning its immutable index. Actual reclamation waits
+for those borrowers. Dropping an unfinished construction prevents its new cache
+publication. Cache lifetime grants no continuing frontend scope or action
+eligibility after context closure, attachment changes or evidence withdrawal.
+
+QUERY has a 112-byte fixed prefix and complete counted pattern bytes. Its
+committed query identity remains unchanged across navigation; the enclosing
+asynchronous operation has its own request identity. Both boundaries check the
+consumer/revision/generation fields, and the future publication coordinator must
+check the exact committed query and pending interest before accepting results.
+Each QUERY currently reconstructs a complete match plan from its retained index,
+so it uses the heavy query/reconstruction deadline, with interactive scheduling.
+No ready-plan-only fast window operation is claimed. Search-plan caching and
+production performance remain subject to SE10 measurement. Matching, complete
+ordering, mandatory representation and canonical boundaries remain defined by
+the existing query/window core; the dispatcher never orders truncated summaries.
+
+Only BUILD can share consumer interests among the resource-bearing operations.
+Sharing is explicit for an already identified identical captured construction
+plan, never inferred from a pathname, name, address or digest. Each consumer owns
+its completion and cancellation independently. Cancelling one interest preserves
+construction needed by another. The release notification still names the root
+job, after every interest retires and actual worker state/outgoing descriptors
+are released or reap is confirmed. Acquisition and other mutable ownership
+operations retain their existing prohibition on sharing.
+
+Worker retirement now releases one discovery child/ownership group per turn.
+Arguments and backing descriptors stay alive until their borrowers retire;
+SETTLED cannot precede that cleanup or the outgoing frame's completion. Charges
+remain during delayed cleanup. Parent cancellation escalation and reap rules
+continue to apply if cleanup cannot finish promptly. A helper failure discards
+its disposable cache without affecting GDB or independently retained frontend
+facts; it performs no hidden retry or rescan.
+
+The [helper sizing policy](#limits-awaiting-production-measurement) defines the
+explicit startup allowances and composed-producer checkpoint constraints. There
+are no production decoder/cache defaults before SE10. These internal operations
+supply per-inventory metadata results, not combined-scope frontend publication,
+supervised reconstruction, a functional Symbols view or native live actions.
+Those remain the subsequent integration/consumer gates.
 
 ## Helper, scheduling and IPC
 
@@ -2100,11 +2189,21 @@ Count bookkeeping, retained capacity, owned strings, references and concurrent
 old/candidate/temporary storage. Charge shared allocations once. Every allocation
 has an accounting owner and checked reservation/release. Helper index/cache and
 construction costs require separate measured bounds; frontend limits cannot
-stand in for total helper memory. The internal helper configuration currently accepts
-an explicit shared decoder-construction allowance, with zero disabling decoder
-requests before filesystem access. This supplies a bounded integration path for
-verification without selecting a production default or startup setting ahead of
-SE10.
+stand in for total helper memory.
+
+The helper accepts explicit startup allowances for verification, without choosing
+production values before SE10:
+
+| Setting | Units/default and constraints | Enforcement and failure |
+|---|---|---|
+| `TB_SYMBOL_DECODER_MIB` / `decoder_bytes` | Positive MiB / byte ceiling; unset or programmatic zero disables native decoding. No production default before SE10. | Parent transmits the allowance; the worker charges every owned decoder/index allocation, including concurrent construction and retained caches. Exhaustion returns Resource Failure. |
+| `TB_SYMBOL_DISCOVERY_ENTRIES` / `discovery_entries` | Positive index count; unset or programmatic zero disables discovery dispatch. Requires a positive decoder allowance, at least 2,048 checkpoint bytes and exactly 256 checkpoint steps for the composed producers/window schema. Existing upper bounds of 64 KiB/256 steps remain unchanged. No production count before SE10. | Parent and worker validate the profile. The cache counts retained and still pinned detached entries; saturation returns Resource Failure without implicit eviction. Invalid configuration leaves the engine unavailable while GDB remains independent. |
+
+These ceilings reserve nothing in advance. Per-build positive index/scratch byte
+allowances and source/semantic/count capacities remain explicit request inputs
+within the shared decoder account. Smaller generic helper checkpoint settings
+remain available when discovery dispatch is disabled; no bound is silently
+increased to run a native job.
 
 | Timing boundary | Default | Enforcement and failure |
 |---|---:|---|
@@ -2124,7 +2223,8 @@ never makes progress heartbeats sufficient or permits replacement before reap.
 
 ### Available startup configuration
 
-SE02/SE03 read the following environment settings once during frontend initialization.
+The helper and artifact managers read these environment settings once during
+frontend initialization.
 Values are positive decimal integers with no sign or whitespace. MiB uses binary
 units; time settings use milliseconds and are converted with checked arithmetic.
 Invalid settings leave the Symbol Engine unavailable with a diagnostic; ordinary
@@ -2137,10 +2237,12 @@ changes the fixed representation constraints.
 | `TB_SYMBOL_ADMISSION_MIB` | Aggregate logical admission ceiling above; positive checked `uint64_t` MiB; includes pending reservations and cached backing. |
 | `TB_SYMBOL_FRONTEND_MIB` | Combined frontend storage ceiling above; must fit `size_t` and the initial bookkeeping. |
 | `TB_SYMBOL_IPC_MIB` | IPC ceiling above; must accommodate worker/transport bookkeeping and not exceed frontend storage. |
+| `TB_SYMBOL_DECODER_MIB` | Explicit helper decoder allowance; see [measurement-gated capacities](#limits-awaiting-production-measurement). |
+| `TB_SYMBOL_DISCOVERY_ENTRIES` | Explicit helper index capacity and composed-producer constraints; see [measurement-gated capacities](#limits-awaiting-production-measurement). |
 | `TB_SYMBOL_JOBS` | Underlying-job ceiling above; 1–64. |
 | `TB_SYMBOL_INTERESTS` | Consumer-interest ceiling above; 1–128. |
-| `TB_SYMBOL_CHECKPOINT_BYTES` | Work-byte allowance; 64 bytes through the checkpoint maximum above. The minimum accommodates a fixed ELF header/hash block. |
-| `TB_SYMBOL_CHECKPOINT_STEPS` | Work-step allowance; 1 through the checkpoint maximum above. The scheduler can supply a smaller allowance to reserve bounded control work. |
+| `TB_SYMBOL_CHECKPOINT_BYTES` | Work-byte allowance; 64 bytes through the checkpoint maximum above. The generic minimum accommodates a fixed ELF header/hash block; discovery requires the [composed-producer profile](#limits-awaiting-production-measurement). |
+| `TB_SYMBOL_CHECKPOINT_STEPS` | Work-step allowance; 1 through the checkpoint maximum above. The scheduler can supply a smaller allowance to reserve bounded control work; discovery requires the [composed-producer profile](#limits-awaiting-production-measurement). |
 | `TB_SYMBOL_SLICE_MS` | Cooperative service slice above. |
 | `TB_SYMBOL_STARTUP_MS` | Helper startup deadline above. |
 | `TB_SYMBOL_QUEUE_MS` | Queue wait before first service above. |

@@ -28,6 +28,7 @@ SOURCES += src/symbol/crc32.c src/symbol/companion_metadata.c
 SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/companion_receipt.c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
+SOURCES += src/symbol/discovery.c src/symbol/discovery_wire.c
 SOURCES += src/symbol/window.c src/symbol/evidence.c src/symbol/query_scope.c
 SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c src/symbol/dwarf_names.c
 SOURCES += src/symbol/dwarf_parameters.c src/symbol/dwarf_references.c src/symbol/dwarf_types.c src/symbol/dwarf_callable.c src/symbol/dwarf_line.c src/symbol/dwarf_provenance.c src/symbol/dwarf_catalog.c
@@ -2079,3 +2080,28 @@ test-symbol-query-scope: $(BUILD_DIR)/test-symbol-query-scope
 
 test: test-symbol-query-scope
 -include $(BUILD_DIR)/tests/unit/test_symbol_query_scope.d
+
+SYMBOL_DISCOVERY_OBJECTS := $(sort $(SYMBOL_DWARF_CATALOG_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,discovery.o discovery_wire.o elf_catalog.o storage.o symbols.o))
+SYMBOL_OPERATION_TESTS := test-symbol-helper test-symbol-helper-native test-symbol-operation \
+  test-symbol-resource test-symbol-inspect test-symbol-companion-discovery test-symbol-companion-attach
+$(addprefix $(BUILD_DIR)/,$(SYMBOL_OPERATION_TESTS)): $(SYMBOL_DISCOVERY_OBJECTS)
+
+$(BUILD_DIR)/test-symbol-discovery-native: $(BUILD_DIR)/tests/integration/test_symbol_discovery_native.o $(SYMBOL_DISCOVERY_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,helper.o worker.o process.o schedule.o wire.o operation.o acquire.o equal.o sha256.o companion_scan.o companion_receipt.o companion_metadata.o crc32.o)
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-discovery-native
+test-symbol-discovery-native: $(BUILD_DIR)/test-symbol-discovery-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+	$(BUILD_DIR)/test-symbol-discovery-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+
+test: test-symbol-discovery-native
+-include $(BUILD_DIR)/tests/integration/test_symbol_discovery_native.d
+
+$(BUILD_DIR)/test-symbol-discovery: $(BUILD_DIR)/tests/unit/test_symbol_discovery.o $(SYMBOL_DISCOVERY_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=calloc -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-discovery
+test-symbol-discovery: $(BUILD_DIR)/test-symbol-discovery
+	$(BUILD_DIR)/test-symbol-discovery
+
+test: test-symbol-discovery
+-include $(BUILD_DIR)/tests/unit/test_symbol_discovery.d

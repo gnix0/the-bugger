@@ -63,6 +63,7 @@ struct tb_symbol_operation {
     TbSymbolSections_t      *sections;
     TbSymbolSymbols_t       *symbols;
     TbSymbolCompanionScan_t *companion;
+    TbSymbolDiscoveryWork_t *discovery;
 
     unsigned char          *companion_result;
     size_t                  companion_bytes;
@@ -98,6 +99,18 @@ TbSymbolOperation_t *tb_symbol_operation_create(uint32_t operation, const unsign
     state->descriptors[0] = -1;
     state->descriptors[1] = -1;
     state->string_count   = operation == TB_SYMBOL_OPERATION_ACQUIRE ? 2 : 1;
+
+    if (operation >= TB_SYMBOL_OPERATION_DISCOVERY_BUILD) {
+        if (!budgets.discovery) {
+            state->outcome = TB_SYMBOL_UNSUPPORTED;
+        } else {
+            state->discovery =
+                tb_symbol_discovery_work_create(budgets.discovery, operation, arguments, length);
+            if (!state->discovery)
+                state->outcome = TB_SYMBOL_RESOURCE_FAILURE;
+        }
+        return state;
+    }
 
     switch (operation) {
     case TB_SYMBOL_OPERATION_ACQUIRE:
@@ -555,6 +568,13 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
         };
     }
 
+    if (state->discovery) {
+        TbSymbolWorkResult_t result = tb_symbol_discovery_work_step(state->discovery, max_bytes);
+        state->outcome = result.outcome;
+        state->progress = result.progress;
+        return result;
+    }
+
     if (state->outcome != TB_SYMBOL_PENDING) {
         return (TbSymbolWorkResult_t) {
             .outcome  = state->outcome,
@@ -784,6 +804,13 @@ TbSymbolOperationResult_t tb_symbol_operation_result(const TbSymbolOperation_t *
     result.system_error = state->system_error;
     result.detail       = state->detail;
     result.record_index = state->record_index;
+    if (state->discovery && state->outcome != TB_SYMBOL_SUCCESS && state->outcome != TB_SYMBOL_PENDING) {
+        TbSymbolDiscoveryFailure_t failure = tb_symbol_discovery_work_failure(state->discovery);
+        result.detail = TB_SYMBOL_DETAIL_DISCOVERY | ((uint32_t)failure.read << 8U) |
+                        (failure.stage << 4U) | (uint32_t)failure.catalog;
+        result.system_error = failure.system_error;
+        result.record_index = failure.record;
+    }
 
     if (state->code == TB_SYMBOL_OPERATION_CREATE_STORAGE && state->namespace) {
         if (tb_symbol_storage_created(state->namespace))
@@ -796,6 +823,10 @@ TbSymbolOperationResult_t tb_symbol_operation_result(const TbSymbolOperation_t *
     }
 
     if (state->outcome == TB_SYMBOL_SUCCESS) {
+        if (state->discovery) {
+            (void)tb_symbol_discovery_work_result(state->discovery, &result.payload, &result.length);
+            return result;
+        }
         result.payload = state->companion_result ? state->companion_result : state->result;
         result.length = state->result_length;
 
@@ -812,6 +843,7 @@ void tb_symbol_operation_destroy(TbSymbolOperation_t *state)
     if (!state)
         return;
 
+    while (!tb_symbol_discovery_work_discard(state->discovery)) {}
     tb_symbol_companion_scan_destroy(state->companion);
     free(state->companion_result);
     if (state->companion_bytes)
@@ -834,4 +866,20 @@ void tb_symbol_operation_destroy(TbSymbolOperation_t *state)
 
     if (storage)
         (void)tb_symbol_budget_release(storage, sizeof(TbSymbolOperation_t));
+}
+
+
+bool tb_symbol_operation_retire(TbSymbolOperation_t *state)
+{
+    if (!state)
+        return true;
+    if (state->discovery) {
+        if (!tb_symbol_discovery_work_discard(state->discovery))
+            return false;
+        state->discovery = NULL;
+    }
+
+    tb_symbol_operation_destroy(state);
+
+    return true;
 }
