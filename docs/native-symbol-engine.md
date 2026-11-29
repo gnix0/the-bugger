@@ -1567,8 +1567,9 @@ adopted facts, and each subsequent cleanup step releases at most one slot.
 Outer jobs retain identity/revision checks, interest, absolute deadlines and
 supervision. Interrupted reads without advancement do not manufacture progress.
 The producer creates no independent frontend evidence or runtime/access authority.
-Signatures, source provenance, eligible catalog/index construction, shared helper
-work and frontend publication remain subsequent SE09 integration work. Existing
+Callable signatures and declaration provenance are composed by the producers below.
+Eligible catalog/index construction, shared helper work and frontend publication
+remain subsequent SE09 integration work. Existing
 Symbols UI behavior and live GDB operations are unchanged.
 
 ### Composed DWARF parameter sources (SE09, partial)
@@ -1612,8 +1613,8 @@ Independent frontend evidence is unaffected by reclaiming this cache.
 The completed view supplies source-list provenance for later callable composition.
 It does not establish parameter types, cv/ref qualifiers, a complete descriptive
 signature, a valid GDB expression, runtime correspondence or access authority.
-Type/callable composition, signature rendering, eligible DWARF catalogs and the
-remaining captured-scope/helper/frontend work remain SE09 integration tasks.
+The type and callable producers below consume these parameter facts. Eligible
+DWARF catalogs and captured-scope/helper/frontend work remain SE09 integration tasks.
 
 ### Composed DWARF type recipes and references (SE09, partial)
 
@@ -1665,8 +1666,8 @@ independently retained frontend evidence.
 
 The completed result is a descriptive metadata recipe with complete named-leaf
 bytes. It is not a rendered function signature, an ABI/layout proof, a valid GDB
-expression or runtime/access authority. Callable flags/qualifiers, signature
-composition, eligible catalogs and captured-scope/helper/frontend integration
+expression or runtime/access authority. The callable producer below consumes
+these recipes. Eligible catalogs and captured-scope/helper/frontend integration
 remain subsequent SE09 work.
 
 ### Composed callable signatures (SE09, partial)
@@ -1728,8 +1729,71 @@ are no production defaults before SE10. Getters require a completed READY/PARTIA
 candidate and valid pinned captures. Cleanup revokes getters and retires callable
 borrowers before at most one child owner per call. Reclaiming this helper cache
 creates no independent frontend evidence and grants no runtime/access authority.
-Source provenance, eligible catalogs, combined evidence/scopes, shared helper
-work, publication and supervised reconstruction remain SE09 integration work.
+The declaration-provenance producer below resolves recorded source metadata.
+Eligible catalogs, combined evidence/scopes, shared helper work, publication and
+supervised reconstruction remain SE09 integration work.
+
+### Composed declaration provenance (SE09, partial)
+
+`dwarf_provenance` composes inherited declaration coordinates, native line tables
+and complete recorded paths for one exact semantic record. Its ready source and
+semantic owners, section directory, frozen descriptor and explicit shared section
+bindings remain borrowed through bounded cleanup. The required construction
+account charges state, all physical owner slots, child decoders, complete strings,
+paths and simultaneous growth/replacement storage. Positive count/text/path
+ceilings remain explicit until SE10; paths allocate from actual input bounds and
+line arenas grow within their ceilings instead of reserving the full allowances.
+
+File, line and column inheritance are examined independently over the complete
+relationship graph. Field-major slots retain examined absence and raw owner
+attributes; numeric facts are available only after native constant validation,
+including exact abbreviation evidence for `DW_FORM_implicit_const`. Every distinct
+physical file owner becomes a separate candidate, even when its bytes or numbers
+agree with another owner. A candidate's line and optional column must have unique
+validated owners in that file owner's physical unit. Multiple or cross-unit
+alternatives leave coordinate ambiguity explicit; missing required coordinates
+remain dependencies. No record is selected by filename, basename or numeric
+agreement. Missing declaration-file metadata and encoded file zero remain
+separately inspectable outcomes.
+
+Each candidate uses its own CU root's unique `DW_AT_stmt_list`. `dwarf_line`
+checks contribution framing from the explicit line section's start, rejects an
+interior offset and validates the selected complete prologue and program through
+the existing line-table versions 2–5 decoders. Target address width, line version
+and DWARF offset format remain independent. Arena growth reparses the same frozen
+scope under the same operation deadline and account; it is finite and bounded by
+the caller's ceilings. Unsupported framed profiles remain candidate coverage
+limitations. Malformed supported metadata, conflicts, I/O failures and exhausted
+budgets prevent publication of the entire provenance result.
+
+The selected file's full path, directory, default compilation context and exact
+CU `DW_AT_comp_dir` are resolved from their explicit retained string dependencies.
+DWARF5 default-directory and CU-root derivations remain separate, including when
+they produce equal paths. The existing source-context validator reconciles them;
+disagreement remains visible without selecting the first candidate. Relative
+compilation context can use only the explicitly supplied captured absolute image
+directory. This producer performs no source substitution, normalization, source
+file open or checksum comparison. Recorded paths establish neither local source
+existence/correspondence nor runtime/action authority. Legacy dynamic file entries
+retain their exact line-program event provenance.
+
+A step advances one bounded child, lookup, allocation or copy action. Metadata
+children inspect at most 256 steps; byte readers/copies use the 64–65,536-byte
+service allowance. Interrupted reads alone do not advance progress. Outer jobs
+retain request/consumer identities, capture checks, interests and deadlines.
+READY/PARTIAL/ABSENT getters appear only after all fields and candidates finish
+and both captured owners remain valid. PARTIAL retains unavailable/ambiguous
+candidates and coordinates explicitly. Cancellation or failure exposes no prefix.
+Cleanup revokes getters and retires at most one candidate per call, releasing its
+borrowers before their line/string/path owners. These helper-local results create
+no independent frontend evidence.
+
+Eligible DWARF catalogs must preserve these alternatives when constructing source
+filters and details; the current single source-path index field does not represent
+all of them. Catalog/index composition, captured scopes/evidence, shared helper
+jobs, protocol dispatch, atomic frontend publication and supervised reconstruction
+remain separate integration work. The Symbols UI and live consumers do not use
+this producer yet.
 
 ## Helper, scheduling and IPC
 

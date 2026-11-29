@@ -4514,3 +4514,24 @@ fixtures. It checks physical callable identity, retained raw names, object roles
 static/instance classification, partial coverage and complete signature bytes.
 It executes no fixture and starts no GDB session. See the
 [callable-signature contract](native-symbol-engine.md#composed-callable-signatures-se09-partial).
+
+### Composed declaration provenance
+
+```sh
+make test-symbol-dwarf-provenance
+make test-symbol-dwarf-provenance-native
+```
+
+Encoded fixtures combine ELF32/64, both byte orders, DWARF32/64, DWARF4/5 and
+independent line-table versions 2–5. They cover direct and cross-unit declaration
+owners, multiple physical owners, mixed-unit coordinates, implicit constants,
+missing/zero metadata, duplicate or malformed attributes, interior and malformed
+line tables, empty programs, row-arena growth, legacy dynamic files, unsupported
+opcodes, complete 70,000-byte paths, empty/invalid paths, relative compilation
+context and conflicting DWARF5 derivations. Two requests exercise allocation
+failure, cancellation, exact/one-byte-under accounting, parent exhaustion,
+individual ceilings, interrupted-read progress and operational read failure.
+The native harness reads maintained optimized DWARF4/5 and type-unit fixtures,
+checking physical source owners, complete path bytes and full cleanup without
+executing a fixture or starting GDB. Source checksum, live action and UI acceptance
+remain separate. See the [declaration-provenance contract](native-symbol-engine.md#composed-declaration-provenance-se09-partial).

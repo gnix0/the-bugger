@@ -1701,8 +1701,8 @@ locality and physical inline ancestry over those retained sources. Explicit INFO
 associations resolve cross-unit links without discovery or canonicalizing records.
 Lazy graph/context proofs and bounded arenas remain charged until cleanup; only
 complete semantic views are exposed. The [semantic-context contract](native-symbol-engine.md#composed-dwarf-semantic-context-se09-partial)
-defines supported claims and diagnostic boundaries. Name/signature providers and
-eligible DWARF index population remain unfinished.
+defines supported claims and diagnostic boundaries. The name, signature and
+declaration-provenance producers below consume these contexts.
 
 `dwarf_names` composes inherited names and qualified contexts, adopts completed
 text facts and materializes complete raw ordinary/qualified/linkage byte spans.
@@ -1710,35 +1710,44 @@ It retains explicit unnamed/unsupported qualification outcomes and original
 source dependencies. Shared section-role bindings and byte/account limits are
 supplied by the caller; no path discovery or GDB expression is inferred. The
 [name-composition contract](native-symbol-engine.md#composed-dwarf-names-and-complete-bytes-se09-partial)
-defines availability, bounded reads, provenance and cleanup. Signatures and
-eligible DWARF catalog/index composition remain unfinished.
+defines availability, bounded reads, provenance and cleanup. Callable composition
+uses these full names; eligible DWARF catalog/index composition remains unfinished.
 
 `dwarf_parameters` composes direct callable inventories, explicit parameter links
 and source-list selection over those retained sources. Its charged child proofs
 preserve physical records and partial-list reasons; no name/position matching or
 signature completeness is inferred. The [parameter-source contract](native-symbol-engine.md#composed-dwarf-parameter-sources-se09-partial)
-defines counts, ownership, bounded cleanup and failure outcomes. Parameter types,
-callable/signature composition and eligible DWARF catalogs remain unfinished.
+defines counts, ownership, bounded cleanup and failure outcomes. Type and callable
+composition below retain these parameter dependencies.
 
 `dwarf_references` resolves inherited type/object-pointer fields through exact
 retained units and explicit per-owner INFO bindings. `dwarf_types` combines those
 proofs with semantic contexts, full leaf names and the existing type-recipe
 validator. Charged child owners preserve partial recipes and physical alternatives
 without inferring type equivalence. The [type/reference contract](native-symbol-engine.md#composed-dwarf-type-recipes-and-references-se09-partial)
-defines the supported grammar, lifetime, service and failure boundaries. Callable
-qualifiers, signature composition and eligible catalogs remain unfinished.
+defines the supported grammar, lifetime, service and failure boundaries.
 
 `dwarf_callable` composes parameter sources, native language/flag/reference facts,
 type recipes and complete qualified names. It retains object/artificial roles,
 method qualifiers and partial reasons, then preflights and materializes complete
 descriptive signature bytes. The [callable-signature contract](native-symbol-engine.md#composed-callable-signatures-se09-partial)
 defines ownership, representation, budgets and failure outcomes. These results
-provide no GDB expression or runtime authority. Source provenance and eligible
-catalog construction remain unfinished.
+provide no GDB expression or runtime authority.
+
+`dwarf_provenance` retains independent inherited declaration-coordinate owners,
+resolves the file owner's native CU line table through `dwarf_line`, and builds
+complete recorded source paths. Distinct owners and DWARF5 context alternatives
+remain inspectable; unavailable or ambiguous coordinates cannot become an exact
+Source selection. Charged growing arenas and bounded cleanup retain the full
+ownership chain. The [declaration-provenance contract](native-symbol-engine.md#composed-declaration-provenance-se09-partial)
+defines supported claims, failures and explicit dependencies. Local source files
+are never opened by this producer. Eligible DWARF catalog/index construction
+still needs to carry multiple paths through discovery and details.
 
 The ELF catalog, source-inventory and name producers perform bounded frozen-file
 reads in the helper-local core. Semantic-context, reference and parameter-source composition use retained metadata.
-Type and callable composition also drive name producers for frozen-file reads.
+Type and callable composition drive name producers for frozen-file reads;
+declaration provenance reads native line tables and complete recorded path text.
 These components submit no helper request or GDB operation. DWARF providers, captured
 multi-artifact evidence, shared helper jobs, protocol dispatch, atomic frontend
 publication and supervised reconstruction remain separate SE09 integration work.

@@ -9996,3 +9996,72 @@ pending. Source provenance, eligible catalogs, captured scopes/evidence, shared
 helper jobs, dispatch/publication and supervised reconstruction remain unfinished
 SE09 work. Hosted CI, physical qualification and F07 acceptance remain separate
 gates.
+
+
+## SE09 callable baseline closeout — 2026-11-29
+
+The maintainer-run fresh fortified baseline for callable/signature composition
+passed in `build/se09-callable-owner-20261129/`. Examination of `summary.json`,
+individual command records and complete stage logs confirmed all three stages
+returned zero: 197 test commands, complete clang-analyzer/bugprone analysis across
+116 production translation units and fortified test/support-source compilation.
+The analysis log contained no project diagnostics. All 524 recorded input hashes
+matched the working tree before declaration-provenance changes began. This closes
+the previous callable batch's pending local baseline; hosted CI, physical
+qualification and F07 acceptance remain separate.
+
+## SE09 composed declaration provenance — 2026-11-29
+
+The helper-local `dwarf_provenance` and `dwarf_line` producers compose the
+[recorded source contract](native-symbol-engine.md#composed-declaration-provenance-se09-partial).
+Focused fortified checks used:
+
+```sh
+make BUILD_DIR=build/se09-source-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-provenance test-symbol-dwarf-provenance-native
+```
+
+The encoded harness passed 1,360 cases across ELF32/64, both byte orders,
+DWARF32/64, DWARF4/5 and line-table versions 2–5. It preserves distinct inherited
+file owners and both DWARF5 path derivations. Cross-unit coordinate mixtures stay
+ambiguous; missing dependencies and unsupported framed line profiles stay explicit.
+Malformed required metadata exposes no candidate prefix. Long paths retain all
+70,000 filename bytes; local source files are never opened.
+
+Representative ordinary and growing-row requests exercised every allocation
+failure position through success and all 143/159 service boundaries for cancellation.
+Exact and one-byte-under owned-allocation peaks were checked, along with parent
+exhaustion, per-operation ceilings, persistent EINTR without progress inflation,
+resumption and EIO failure. Their measured peaks were 298,176 and 300,096 bytes.
+These are fixture-specific allocation measurements, not RSS or SE10 production
+limits. Every construction account returned to zero after bounded cleanup.
+
+| Native fixture | Ready provenance | Partial | Absent | Retained path derivations | Inherited file owners |
+|---|---:|---:|---:|---:|---:|
+| Optimized DWARF4 | 35 | 0 | 0 | 35 | 16 |
+| Optimized DWARF5 | 36 | 0 | 0 | 72 | 16 |
+| DWARF4 type units | 9 | 3 | 1 | 12 | 3 |
+
+Counts refer to selected physical function/inline/data records, including distinct
+declarations and definitions. Equal paths retain their separate derivations.
+These fixtures establish neither general compiler compatibility nor source-byte,
+runtime or target-access correspondence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both new harnesses with
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. Targeted
+clang-analyzer/bugprone checks passed for both new production translation units
+without project diagnostics. The normal application build and internal links
+also passed. The native harness independently compared filename bytes with
+libelf section data before checking their recorded-path suffixes.
+
+Full focused logs, exact commands, source snapshots and retained earlier diagnostic
+logs are in `build/se09-source-work-20261129/`, including `focused-delivery.log`,
+`analysis-delivery.log`, `sanitize-unit-delivery.log`, `sanitize-native-delivery.log`
+and `build.log`. Final baseline, complete project analysis,
+fortified test/support-source compilation and maintainer acceptance of this batch
+remain pending. Eligible DWARF catalogs, captured scopes/evidence, shared helper
+jobs, dispatch/publication and supervised reconstruction remain SE09 integration
+work. Hosted CI, physical qualification and F07 acceptance remain separate gates.
