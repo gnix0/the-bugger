@@ -4371,3 +4371,35 @@ run with `ASAN_OPTIONS=detect_stack_use_after_return=1` and
 paths in that order. These checks do not establish semantic DWARF search, helper
 integration, production sizing or frontend publication. See the
 [source contract](native-symbol-engine.md#retained-dwarf-sources-and-exact-lookup-se09-partial).
+
+
+### Composed DWARF semantic contexts
+
+```sh
+make BUILD_DIR=build/symbol-dwarf-semantics CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-semantics test-symbol-dwarf-semantics-native
+```
+
+The synthetic harness decodes protected ELF32/64 in both byte orders with
+DWARF 4/5. It exercises cross-unit specification/origin links, direct declaration
+roles, local/nonlocal data, inline ancestry, explicit INFO associations and
+missing/interior targets. Duplicate attributes, relationship and mixed lexical/
+relationship cycles, incompatible tags, unknown parents, unavailable headers,
+malformed flags and unsupported inline codes retain their own failures.
+
+Every construction cancellation point, allocation failure through complete
+success, child/aggregate allocation high water and exact/one-under budget boundary
+must release all charges. Capacity exhaustion must expose no successful prefix.
+Very large configured ceilings still allocate only inventory-bounded arenas and
+requested proofs. Wrapped `pread` rejects file reads during semantic composition.
+
+The native harness reads the maintained C++ DWARF4, DWARF5 and type-unit fixtures
+without executing them. It checks direct roles, both data localities, cross-record
+contexts and abstract/concrete inline metadata. Test-assigned captures do not
+establish artifact-admission or runtime evidence. For focused borrowed-pointer
+and cleanup checks, build the two harnesses with Clang ASan/UBSan in a separate
+directory and use `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The native executable takes the three ordinary
+fixture paths in DWARF4, DWARF5, type-unit order. Full production sizing, semantic
+catalog integration, helper/publication and UI acceptance remain separate; see the
+[semantic contract](native-symbol-engine.md#composed-dwarf-semantic-context-se09-partial).

@@ -1696,8 +1696,17 @@ before their owners. The [source inventory contract](native-symbol-engine.md#ret
 defines the lifetimes and failure boundaries. Semantic DWARF index population and
 independent frontend evidence remain subsequent integration work.
 
-The provider performs bounded frozen-file reads in the helper-local core. These
-components submit no helper request or GDB operation. DWARF providers, captured
+`dwarf_semantics` composes relationship/context graphs, direct declaration roles,
+locality and physical inline ancestry over those retained sources. Explicit INFO
+associations resolve cross-unit links without discovery or canonicalizing records.
+Lazy graph/context proofs and bounded arenas remain charged until cleanup; only
+complete semantic views are exposed. The [semantic-context contract](native-symbol-engine.md#composed-dwarf-semantic-context-se09-partial)
+defines supported claims and diagnostic boundaries. Name/signature providers and
+eligible DWARF index population remain unfinished.
+
+The ELF catalog and source-inventory producers perform bounded frozen-file reads
+in the helper-local core. Semantic composition uses their retained metadata.
+These components submit no helper request or GDB operation. DWARF providers, captured
 multi-artifact evidence, shared helper jobs, protocol dispatch, atomic frontend
 publication and supervised reconstruction remain separate SE09 integration work.
 Existing Symbols UI behavior remains unchanged.

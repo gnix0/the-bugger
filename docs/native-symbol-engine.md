@@ -1471,6 +1471,55 @@ retain frontend validation evidence, publish windows or provide Symbols UI/live
 actions. Combined scopes, shared construction, publication and supervised
 reconstruction remain SE09 integration work.
 
+### Composed DWARF semantic context (SE09, partial)
+
+`dwarf_semantics` composes exact source lookup, direct entity/role interpretation,
+relationship validation, recursive declaration contexts, locality and physical
+inline ancestry for one selected physical record. It borrows a ready unchanged
+`dwarf_sources` inventory and returns complete borrowed metadata only after every
+required phase succeeds. The selected cached entry index is reconstructed from
+physical coordinates. Distinct definitions and declarations remain distinct;
+declaration flags are never inherited through specification/origin links.
+
+The relationship graphs retain specification, abstract-origin and namespace
+extension provenance. Every terminal relationship context contributes its own
+anchor; recursive scope construction validates all alternatives and detects mixed
+lexical/relationship cycles. Locality then distinguishes supported nonlocal
+contexts from function/inline/block barriers without depending on names.
+Physical inline ancestry is checked separately with the exact retained schema,
+including abstract and concrete markers. These claims do not establish emitted
+code/storage, source-language expressions, runtime correspondence or authority.
+
+`ref_addr` relationships require explicit source-scope to INFO-scope associations
+within the captured backing. Missing associations remain dependencies; duplicate
+source associations conflict, and invalid indices or non-INFO targets are rejected.
+An explicitly selected empty or unavailable target inventory cannot be replaced
+with another scope. The relation validator checks exact target DIE boundaries,
+tag compatibility and self edges; missing/interior targets, unknown coverage and
+cycles retain their typed diagnostics. Supplementary/signature relationships
+retain the existing unsupported semantic profile. Type-signature references for
+type interpretation remain a separate source-lookup capability.
+
+A required construction account charges state, unused arena capacity, inline
+facts and every simultaneous retained graph/context proof. Positive capacities
+bound the complete scope-node/edge arenas, each scope's relationship graph and
+physical inline facts. Arena capacities are capped by captured inventory bounds;
+proofs allocate lazily as scope dependencies are requested. The account also
+bounds their aggregate, including concurrent candidates. There are no production
+defaults before SE10; the [resource policy](#resource-policy) remains authoritative.
+Cleanup revokes borrowed results before releasing scope borrowers and then at most
+one retained proof per call. Cache reclamation does not revoke independent
+frontend evidence.
+
+Each service call performs one bounded primitive, lookup, association or allocation
+transition. Cancellation and resource, dependency, unsupported, conflict/cycle,
+malformed and invalid outcomes expose no successful prefix. Outer jobs retain
+request/consumer identity, captured revisions, deadlines and progress supervision.
+This composition performs no file I/O, discovery, target access or recursion.
+Qualified names, signatures, eligible catalog construction, independent evidence,
+helper dispatch and frontend publication remain subsequent SE09 work. No Symbols
+UI or live action becomes available through this metadata foundation.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

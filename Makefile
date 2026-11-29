@@ -29,7 +29,7 @@ SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
 SOURCES += src/symbol/window.c
-SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c
+SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c
 OBJECTS := $(SOURCES:%.c=$(BUILD_DIR)/%.o)
 BINARY := $(BUILD_DIR)/the-bugger
 
@@ -1902,3 +1902,25 @@ test-symbol-dwarf-sources-native: $(BUILD_DIR)/test-symbol-dwarf-sources-native 
 
 test: test-symbol-dwarf-sources-native
 -include $(BUILD_DIR)/tests/integration/test_symbol_dwarf_sources_native.d
+
+SYMBOL_DWARF_SEMANTIC_OBJECTS := $(SYMBOL_DWARF_SOURCE_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_semantics.o entities.o attributes.o graph.o relations.o context.o scope_graph.o locality.o inline_scope.o constants.o)
+
+$(BUILD_DIR)/test-symbol-dwarf-semantics: $(BUILD_DIR)/tests/unit/test_symbol_dwarf_semantics.o $(SYMBOL_DWARF_SEMANTIC_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc,--wrap=pread -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-semantics
+test-symbol-dwarf-semantics: $(BUILD_DIR)/test-symbol-dwarf-semantics
+	$(BUILD_DIR)/test-symbol-dwarf-semantics
+
+test: test-symbol-dwarf-semantics
+-include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_semantics.d
+
+$(BUILD_DIR)/test-symbol-dwarf-semantics-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_semantics_native.o $(SYMBOL_DWARF_SEMANTIC_OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-dwarf-semantics-native
+test-symbol-dwarf-semantics-native: $(BUILD_DIR)/test-symbol-dwarf-semantics-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+	$(BUILD_DIR)/test-symbol-dwarf-semantics-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-type-units
+
+test: test-symbol-dwarf-semantics-native
+-include $(BUILD_DIR)/tests/integration/test_symbol_dwarf_semantics_native.d

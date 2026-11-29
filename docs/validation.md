@@ -9547,3 +9547,85 @@ checks passed. Full fortified baseline, complete static analysis, fortified
 compilation of all test/support C sources and maintainer acceptance of this batch
 remain pending. Hosted CI, physical qualification and F07 acceptance remain
 separate gates.
+
+
+### SE09 DWARF source baseline closeout — 2026-11-29
+
+The completed owner-run baseline in `build/se09-dwarf-sources-owner-20261128/`
+passed all 187 test commands, complete analysis of 110 production sources and
+fortified compilation of all 174 test/support C sources. All stage exit statuses
+were zero, with no failed test commands or changed inputs. Logs and current input
+hashes were examined before continuation; maintainer acceptance and continuation
+were reported. The comparison is retained in
+`build/se09-dwarf-semantics-evidence-20261129/prior-baseline.json`.
+This closes local verification of the retained-source/lookup batch. Hosted CI,
+physical qualification, complete SE09 delivery and F07 acceptance remain separate.
+
+
+### SE09 composed DWARF semantic context — 2026-11-29
+
+The next SE09 batch composes exact source lookup, direct entity roles,
+specification/origin/extension graphs, recursive declaration contexts, locality
+and physical inline ancestry. Complete borrowed semantic views retain separate
+physical identities and explicit cross-unit INFO associations. This establishes
+metadata inputs for the name/signature provider, not semantic catalog completion,
+helper dispatch, frontend evidence/publication, UI or live actions.
+
+Focused fortified checks passed on Linux x86-64 with GCC 16.2.1:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-semantics-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-semantics test-symbol-dwarf-semantics-native
+```
+
+The synthetic ELF32/64, little/big-endian, DWARF4/5 matrix passed cross-unit
+specification/origin resolution, direct declaration roles, both data localities
+and abstract/concrete inline ancestry. Declaration flags remained direct even
+when a definition referred to a declaration. Missing, empty-target, duplicate
+and invalid INFO associations retained distinct dependency/conflict/invalid
+outcomes. Interior targets, incompatible tags, duplicate attributes, relationship
+cycles and mixed lexical/relationship cycles exposed no successful prefix.
+Unknown parent profiles, unavailable headers, malformed flags and unsupported
+inline codes retained primitive diagnostics.
+
+Every construction cancellation point and allocation-failure position through
+successful construction released all charges. Exact/one-under construction
+high water, independent aggregate exhaustion and scope-node/edge, per-graph and
+inline-fact capacity exhaustion passed. Very large configured ceilings still
+allocated inventory-bounded arenas and lazily requested proofs. Invalid service
+arguments preserved progress/state. Wrapped `pread` rejected any file read during
+semantic composition; the checks passed without one. No target was accessed.
+
+The maintained DWARF4 C++ fixture produced 20 function records, 13 declarations,
+six nonlocal/four local data records, five concrete inline instances and three
+abstract subprograms. The DWARF5 fixture produced 20 function records, 14
+declarations, seven nonlocal/four local data records, five instances and three
+abstract subprograms. Each had 18 selected records with nontrivial relationship
+graphs. The DWARF4 type-unit fixture produced 11 function records, seven
+declarations, two local data records and three nontrivial relationship graphs.
+These categories overlap where applicable; they are metadata observations, not
+emitted-code or storage claims. All selected supported records completed with
+exact identity and reconciled ownership. The harness read frozen fixture copies;
+no fixture was executed and no GDB session was started. Captures are test-assigned,
+not artifact-admission or runtime evidence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses using
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The native sanitizer harness read the ordinary focused-build fixtures. This
+checks nested retained graph/context pointers and cleanup, not a sanitized
+application matrix or SE10 production sizing. Proof duplication, retained
+capacity and native source-reader costs still require production measurements.
+
+The normal application build and internal documentation link/consistency checks
+passed. Commands, exit statuses, environment, source snapshots and full logs are
+retained in `build/se09-dwarf-semantics-evidence-20261129/`, including
+`focused-diagnostics.log`, `sanitize-build-final.log`, `sanitize-unit-final.log`,
+`sanitize-native-final.log` and `build-final.log`. The full fortified baseline,
+complete static analysis, compilation of all test/support C sources and
+maintainer acceptance of this batch remain pending. Semantic names/signatures,
+eligible catalog/index construction, combined scopes/evidence, shared helper
+work, dispatch, atomic publication and supervised reconstruction remain SE09
+integration work. Hosted CI, physical qualification and F07 acceptance remain
+separate gates.
