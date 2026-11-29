@@ -4535,3 +4535,30 @@ The native harness reads maintained optimized DWARF4/5 and type-unit fixtures,
 checking physical source owners, complete path bytes and full cleanup without
 executing a fixture or starting GDB. Source checksum, live action and UI acceptance
 remain separate. See the [declaration-provenance contract](native-symbol-engine.md#composed-declaration-provenance-se09-partial).
+
+### DWARF catalogs and source alternatives
+
+```sh
+make test-symbol-source-index
+make test-symbol-dwarf-catalog
+make test-symbol-dwarf-catalog-native
+```
+
+The source-index harness checks complete owned path vectors, distinct physical
+owners with equal paths, exact/prefix/substring filters over every alternative,
+one result per record, matching and ordering beyond display summaries, window
+status round trips, representability, allocation failure and exact budgets. The
+existing search, window and native ELF harnesses remain relevant regressions.
+Window framing uses private version 2; older/unknown versions remain unsupported.
+
+Encoded catalog fixtures combine ELF32/64, both byte orders, DWARF32/64, DWARF4/5
+and line versions 2–5 with inherited owners, missing/ambiguous/long paths,
+malformed metadata, unsupported coverage and failure after a completed record.
+They also check empty/type-only catalogs, missing required abbreviation dependencies,
+framed unsupported unit kinds, nonlocal versus local data, declaration opt-in, metadata-origin filtering and excluded inline instances. A representative
+request exercises every allocation-failure position and cancellation boundary,
+shared construction/index peaks, explicit ceilings, read stalls and read failures.
+The native harness preserves duplicate file statics and C++ methods, verifies
+source-specific filters, and queries an index after provider/source-cache cleanup.
+It reads the maintained fixtures without executing them or starting GDB.
+See the [provider contract](native-symbol-engine.md#eligible-dwarf-catalog-and-index-se09-partial).

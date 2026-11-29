@@ -10065,3 +10065,90 @@ fortified test/support-source compilation and maintainer acceptance of this batc
 remain pending. Eligible DWARF catalogs, captured scopes/evidence, shared helper
 jobs, dispatch/publication and supervised reconstruction remain SE09 integration
 work. Hosted CI, physical qualification and F07 acceptance remain separate gates.
+
+
+## SE09 source-provenance baseline closeout — 2026-11-29
+
+The maintainer-run fresh fortified baseline in
+`build/se09-source-owner-20261129/` passed all three stages. Examination of complete
+logs, `summary.json` and all individual command records confirmed 199 test commands
+returned zero, complete clang-analyzer/bugprone analysis passed across 118 production
+translation units without project diagnostics, and fortified test/support-source
+compilation passed. All 530 recorded input hashes matched before catalog changes
+began. This closes the previous declaration-provenance batch's pending local
+baseline. Hosted CI, physical qualification and F07 acceptance remain separate.
+
+## SE09 eligible DWARF catalogs and source alternatives — 2026-11-29
+
+The helper-local [DWARF provider](native-symbol-engine.md#eligible-dwarf-catalog-and-index-se09-partial)
+now composes complete eligible inventories into the existing index/search/window
+core, retaining all recorded source derivations. Focused fortified commands were:
+
+```sh
+make BUILD_DIR=build/se09-catalog-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-source-index test-symbol-dwarf-catalog \
+  test-symbol-dwarf-catalog-native test-symbol-search test-symbol-window \
+  test-symbol-search-native test-symbol-dwarf-provenance \
+  test-symbol-dwarf-provenance-native
+```
+
+The encoded catalog harness passed 1,648 cases over ELF classes, byte orders,
+DWARF4/5, DWARF32/64 and independent line versions 2–5. It checks empty/type-only
+catalogs, direct and inherited owners, multiple physical source candidates,
+nonlocal/local data, declarations, origin filtering, unsupported coverage and
+malformed late records without prefix publication. Missing required abbreviation
+dependencies fail explicitly; framed unsupported unit kinds retain coverage.
+The fault request passed all
+allocation-failure positions through success, 288 service-boundary cancellations,
+exact/one-byte-under shared ownership budgets, separate index exhaustion,
+entry-ceiling boundaries, invalid service sizes, persistent EINTR without progress
+inflation, resumption and EIO failure. Its construction/index peak was 393,609
+owned bytes, excluding borrowed retained source inventories and backing. This
+fixture measurement is neither RSS nor an SE10 production limit. All accounts
+returned to zero after cleanup.
+
+The source-index harness verifies alternative-path matching without concatenation,
+physical-owner preservation, deep ownership after input mutation, 70,000-byte
+alternative ordering/matching beyond summaries, result-window counts/status,
+allocation failure, exact budgets and mandatory count representability. Existing
+search, window and native ELF discovery checks remain passing regressions. The
+window payload is version 2, preserving the 128-byte row prefix and existing fixed
+representation ceilings. Version 1 is rejected as unsupported.
+
+| Native fixture | Definitions | Declarations | Functions | Nonlocal data | Excluded locals | Inline metadata | Path derivations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Optimized DWARF4 | 13 | 13 | 20 | 6 | 4 | 5 | 26 |
+| Optimized DWARF5 | 13 | 14 | 20 | 7 | 4 | 5 | 54 |
+| DWARF4 type units | 4 | 7 | 11 | 0 | 2 | 0 | 10 |
+
+The native harness confirms distinct duplicate counters in the left/right files,
+source-specific filtering, overloads, method discovery and continued owned-index
+queries after provider and disposable source-cache cleanup. These observations
+establish metadata ownership, not continuing eligibility after artifact closure,
+source-byte correspondence or runtime authority. No fixture execution, GDB session
+or target access occurred.
+
+A new late-failure case exposed an incorrect diagnostic in source composition:
+an out-of-range declaration-file number was classified as an invalid API request.
+It now reports malformed metadata and rejects the entire catalog. Required parser
+assertions and malformed-frame checks remain intact; window golden bytes and
+unknown-bit/version cases follow the explicit version-2 schema.
+
+Clang 23.1.5 ASan/UBSan checks passed for the source-index, encoded catalog,
+native catalog and window harnesses using `-O1 -g -fsanitize=address,undefined` and
+`-fno-omit-frame-pointer`, `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The native sanitizer check read the ordinary
+focused-build fixtures. Targeted clang-analyzer/bugprone checks passed for all
+five changed production translation units without project diagnostics. The
+normal application build and internal documentation links passed.
+
+Full logs, exact commands, source snapshots and retained earlier diagnostic logs
+are in `build/se09-catalog-work-20261129/`, including `focused-delivery.log`,
+`analysis-delivery.log`, `sanitize-catalog-final.log`, `sanitize-source-index-final.log`,
+`sanitize-native-final.log`, `sanitize-window-final.log` and `build.log`.
+Full fortified baseline, complete project
+analysis, fortified test/support-source compilation and maintainer acceptance of
+this batch remain pending. Captured scopes/evidence, shared helper jobs/dispatch,
+frontend publication and supervised reconstruction remain SE09 work. Hosted CI,
+physical qualification and F07 acceptance remain separate gates.

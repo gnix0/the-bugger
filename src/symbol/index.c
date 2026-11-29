@@ -5,9 +5,11 @@
 
 typedef enum {
     INDEX_VALIDATE,
+    INDEX_VALIDATE_SOURCES,
     INDEX_ALLOCATE,
     INDEX_COPY_ORIGIN,
     INDEX_COPY_RECORDS,
+    INDEX_COPY_SOURCES,
     INDEX_SORT_IDENTITIES,
     INDEX_CHECK_IDENTITIES,
     INDEX_SORT_DISPLAY,
@@ -20,6 +22,11 @@ struct tb_symbol_index {
     TbSymbolIndexRecord_t *records;
     size_t                *order;
     unsigned char         *text;
+    TbSymbolIndexSource_t *sources;
+    size_t                 source_count;
+    size_t                 source_used;
+    size_t                 source_cursor;
+    size_t                 comparing_source;
     size_t                 allocation;
     size_t                 text_bytes;
     size_t                 cursor;
@@ -91,7 +98,10 @@ static void validate_record(TbSymbolIndex_t *index)
         record->identity.content_id != index->request.capture.content ||
         (record->kind != TB_SYMBOL_ENTITY_FUNCTION && record->kind != TB_SYMBOL_ENTITY_DATA) ||
         (record->role != TB_SYMBOL_ROLE_DEFINITION && record->role != TB_SYMBOL_ROLE_DECLARATION) ||
-        (!record->has_line && record->line) || (!record->has_column && record->column)) {
+        (!record->has_line && record->line) || (!record->has_column && record->column) ||
+        (record->source_count &&
+         (!record->sources || record->fields[TB_SYMBOL_INDEX_SOURCE_PATH].available)) ||
+        (!record->source_count && record->sources)) {
         index->outcome = TB_SYMBOL_MALFORMED;
         return;
     }
@@ -107,7 +117,38 @@ static void validate_record(TbSymbolIndex_t *index)
         }
         index->text_bytes += value.text.bytes;
     }
-    ++index->cursor;
+    if (record->source_count > UINT32_MAX || record->source_count > SIZE_MAX - index->source_count) {
+        index->outcome = TB_SYMBOL_RESOURCE_FAILURE;
+        return;
+    }
+    index->source_count += record->source_count;
+    index->source_cursor = 0;
+    index->phase = INDEX_VALIDATE_SOURCES;
+}
+
+
+static void validate_source(TbSymbolIndex_t *index)
+{
+    const TbSymbolIndexRecord_t *record = &index->request.records[index->cursor];
+    if (index->source_cursor == record->source_count) {
+        ++index->cursor;
+        index->phase = INDEX_VALIDATE;
+        return;
+    }
+
+    const TbSymbolIndexSource_t *source = &record->sources[index->source_cursor++];
+    if (!valid_text(source->path) || !source->path.available || !source->path.text.bytes ||
+        !tb_symbol_record_valid(&source->owner) || source->owner.kind != TB_SYMBOL_RECORD_DIE ||
+        source->owner.content_id != index->request.capture.content || source->derivation > 1 ||
+        (!source->has_line && source->line) || (!source->has_column && source->column)) {
+        index->outcome = TB_SYMBOL_MALFORMED;
+        return;
+    }
+    if (source->path.text.bytes > SIZE_MAX - index->text_bytes) {
+        index->outcome = TB_SYMBOL_RESOURCE_FAILURE;
+        return;
+    }
+    index->text_bytes += source->path.text.bytes;
 }
 
 
@@ -119,6 +160,11 @@ static void allocate_inventory(TbSymbolIndex_t *index)
         return;
     }
     size_t bytes = index->text_bytes + count * (sizeof(*index->records) + sizeof(*index->order));
+    if (index->source_count > (SIZE_MAX - bytes) / sizeof(*index->sources)) {
+        index->outcome = TB_SYMBOL_RESOURCE_FAILURE;
+        return;
+    }
+    bytes += index->source_count * sizeof(*index->sources);
     if (!tb_symbol_budget_reserve(index->account, bytes)) {
         index->outcome = TB_SYMBOL_RESOURCE_FAILURE;
         return;
@@ -129,6 +175,13 @@ static void allocate_inventory(TbSymbolIndex_t *index)
         index->records = malloc(count * sizeof(*index->records));
         index->order   = malloc(count * sizeof(*index->order));
         if (!index->records || !index->order) {
+            index->outcome = TB_SYMBOL_RESOURCE_FAILURE;
+            return;
+        }
+    }
+    if (index->source_count) {
+        index->sources = malloc(index->source_count * sizeof(*index->sources));
+        if (!index->sources) {
             index->outcome = TB_SYMBOL_RESOURCE_FAILURE;
             return;
         }
@@ -199,8 +252,47 @@ static void copy_record(TbSymbolIndex_t *index, size_t allowance)
         index->copied = 0;
         if (++index->field == TB_SYMBOL_INDEX_FIELDS) {
             index->field = 0;
-            ++index->cursor;
+            index->source_cursor = 0;
+            index->phase = INDEX_COPY_SOURCES;
         }
+    }
+}
+
+
+static void copy_source(TbSymbolIndex_t *index, size_t allowance)
+{
+    TbSymbolIndexRecord_t *record = &index->records[index->cursor];
+    const TbSymbolIndexRecord_t *input = &index->request.records[index->cursor];
+    if (index->source_cursor == input->source_count) {
+        record->sources = input->source_count ? index->sources + index->source_used : NULL;
+        if (input->source_count)
+            record->fields[TB_SYMBOL_INDEX_SOURCE_PATH] = record->sources[0].path;
+        index->source_used += input->source_count;
+        ++index->cursor;
+        index->phase = INDEX_COPY_RECORDS;
+        return;
+    }
+    if (index->source_used > index->source_count ||
+        index->source_cursor >= index->source_count - index->source_used) {
+        index->outcome = TB_SYMBOL_MALFORMED;
+        return;
+    }
+
+    const TbSymbolIndexSource_t *source = &input->sources[index->source_cursor];
+    TbSymbolIndexSource_t *destination = &index->sources[index->source_used + index->source_cursor];
+    if (!index->copied)
+        *destination = *source;
+    size_t remaining = source->path.text.bytes - index->copied;
+    size_t bytes = remaining < allowance ? remaining : allowance;
+    if (bytes)
+        memcpy(index->text + index->text_used + index->copied, source->path.text.data + index->copied, bytes);
+    index->copied += bytes;
+    if (index->copied == source->path.text.bytes) {
+        record->source_ambiguous |= source->ambiguous;
+        destination->path.text.data = index->text + index->text_used;
+        index->text_used += source->path.text.bytes;
+        index->copied = 0;
+        ++index->source_cursor;
     }
 }
 
@@ -257,6 +349,7 @@ static bool compare(TbSymbolIndex_t *index, size_t left, size_t right, size_t al
         index->comparing_right  = right;
         index->comparing_offset = 0;
         index->comparing_field  = 0;
+        index->comparing_source = 0;
         index->comparing        = true;
     }
 
@@ -266,8 +359,26 @@ static bool compare(TbSymbolIndex_t *index, size_t left, size_t right, size_t al
         return false;
     }
     if (index->comparing_field < 2) {
-        TbSymbolIndexText_t x = index->comparing_field ? a->fields[TB_SYMBOL_INDEX_SOURCE_PATH] : display(a);
-        TbSymbolIndexText_t y = index->comparing_field ? b->fields[TB_SYMBOL_INDEX_SOURCE_PATH] : display(b);
+        TbSymbolIndexText_t x = display(a);
+        TbSymbolIndexText_t y = display(b);
+        if (index->comparing_field) {
+            size_t left_count = a->source_count ? a->source_count :
+                a->fields[TB_SYMBOL_INDEX_SOURCE_PATH].available ? 1 : 0;
+            size_t right_count = b->source_count ? b->source_count :
+                b->fields[TB_SYMBOL_INDEX_SOURCE_PATH].available ? 1 : 0;
+            if (index->comparing_source >= left_count || index->comparing_source >= right_count) {
+                if (left_count != right_count) {
+                    *order = !left_count ? 1 : !right_count ? -1 : left_count < right_count ? -1 : 1;
+                    return true;
+                }
+                ++index->comparing_field;
+                return false;
+            }
+            x = a->source_count ? a->sources[index->comparing_source].path :
+                a->fields[TB_SYMBOL_INDEX_SOURCE_PATH];
+            y = b->source_count ? b->sources[index->comparing_source].path :
+                b->fields[TB_SYMBOL_INDEX_SOURCE_PATH];
+        }
         if (x.available != y.available) {
             *order = x.available ? -1 : 1;
             return true;
@@ -291,7 +402,10 @@ static bool compare(TbSymbolIndex_t *index, size_t left, size_t right, size_t al
             *order = x.text.bytes < y.text.bytes ? -1 : 1;
             return true;
         }
-        ++index->comparing_field;
+        if (index->comparing_field)
+            ++index->comparing_source;
+        else
+            ++index->comparing_field;
         index->comparing_offset = 0;
         return false;
     }
@@ -396,6 +510,12 @@ TbSymbolOutcome_e tb_symbol_index_step(TbSymbolIndex_t *index, size_t max_bytes)
     case INDEX_VALIDATE:
         validate_record(index);
         break;
+    case INDEX_VALIDATE_SOURCES:
+        validate_source(index);
+        break;
+    case INDEX_COPY_SOURCES:
+        copy_source(index, max_bytes);
+        break;
     case INDEX_ALLOCATE:
         allocate_inventory(index);
         break;
@@ -477,6 +597,7 @@ void tb_symbol_index_destroy(TbSymbolIndex_t *index)
 
     TbSymbolBudget_t *account = index->account;
     size_t            bytes = index->allocation;
+    free(index->sources);
     free(index->text);
     free(index->order);
     free(index->records);

@@ -340,7 +340,7 @@ static void boundary_and_schema(void)
         check_rows(window, value, 0, counts[n] < 256 ? counts[n] : 256);
         TbSymbolMatchText_t payload;
         CHECK(tb_symbol_window_payload(window, &payload));
-        CHECK(memcmp(payload.data, "TBSW\0\0\0\1", 8) == 0);
+        CHECK(memcmp(payload.data, "TBSW\0\0\0\2", 8) == 0);
         CHECK(number(payload.data + 8, 8) == payload.bytes && number(payload.data + 16, 8) == 71);
         CHECK(number(payload.data + 120, 8) == counts[n] && number(payload.data + 128, 8) == 0);
         CHECK(number(payload.data + 144, 8) == 0 && number(payload.data + 152, 4) == 0 &&
@@ -450,7 +450,7 @@ static void malformed(void)
         {144, 8, 0}, {152, 4, 257}, {156, 4, 1}, {156, 4, 7},
         {row, 4, 0}, {row, 4, UINT32_MAX}, {row + 4, 4, 0}, {row + 8, 4, 3},
         {row + 12, 4, 8}, {row + 16, 8, 0}, {row + 24, 8, UINT64_MAX},
-        {row + 40, 8, 1}, {row + 48, 8, 1}, {row + 56, 4, 4}, {row + 60, 4, 1},
+        {row + 40, 8, 1}, {row + 48, 8, 1}, {row + 56, 4, 16}, {row + 60, 4, 0},
         {row + 64, 8, 0}, {row + 72, 4, 255}, {row + 76, 4, 0},
         {row + 76, 4, 2}, {row + 76, 4, 7}, {row + 120, 4, 257}
     };
@@ -463,7 +463,9 @@ static void malformed(void)
     }
 
     memcpy(copy, payload.data, payload.bytes);
-    put(copy + 4, 2, 4);
+    put(copy + 4, 3, 4);
+    CHECK(decode_result(copy, payload.bytes, &account) == TB_SYMBOL_UNSUPPORTED);
+    put(copy + 4, 1, 4);
     CHECK(decode_result(copy, payload.bytes, &account) == TB_SYMBOL_UNSUPPORTED);
     memcpy(copy, payload.data, payload.bytes);
     put(copy + row, TB_SYMBOL_RECORD_SYMTAB, 4);

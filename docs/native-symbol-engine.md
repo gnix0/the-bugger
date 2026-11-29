@@ -1239,7 +1239,8 @@ validation evidence remain duties of the enclosing provider/publication owner.
 Construction borrows complete unchanged provider arrays and byte spans. It first
 checks record shape, captured content agreement, supported catalog kinds/roles,
 field framing and aggregate size arithmetic. It then reserves and copies all
-records, ordinal storage and full text, including the origin. Retained allocations
+records, ordinal storage, source-derivation descriptors and full text, including
+the origin. Retained allocations
 and bookkeeping use the required index account. Allocation follows actual
 inventory size, not the configured record ceiling. No production index/count
 allowance is selected before SE10. Allocation failure or cancellation/discard
@@ -1249,11 +1250,23 @@ Sorting uses cooperative in-place heaps over ordinals. A physical-identity pass
 rejects duplicate input records even when their names disagree. Display sorting
 then compares full unsigned bytes, choosing qualified name when available,
 otherwise ordinary name, otherwise linkage name. Within this single inventory,
-the remaining keys are full source path, available line and column, kind, then
-exact physical identity. Missing fields sort last; available empty text and zero
-coordinates retain their values. Input order, locale and identical summaries
+the remaining keys are the complete ordered source-path sequence, available
+record line and column, kind, then exact physical identity. Missing fields sort
+last; available empty text and zero coordinates retain their values. Record input
+order, locale and identical summaries
 cannot choose the result sequence. Distinct `.symtab` and `.dynsym` entries remain
 distinct even when names or apparent addresses agree.
+
+A record may retain multiple complete recorded source paths. Each derivation
+keeps its physical declaration-file owner, derivation number, independently
+available line/column and ambiguity status. Equal paths and equal numbers do not
+merge owners. Providers enumerate derivations deterministically. When a vector
+is supplied, the input single source-path field is absent; the owned index derives
+its display summary from the first entry. That entry is a display representative,
+not a selected or canonical Source location. The original optional single-path
+input profile remains supported. Partial source coverage and unresolved choices
+have separate record flags. Source counts must fit the window's unsigned 32-bit
+representation; failure rejects the index rather than omitting records.
 
 One index step performs a bounded descriptor, copy, heap or comparison action.
 Copies inspect at most the supplied byte allowance; comparison bounds that
@@ -1274,7 +1287,11 @@ operand, and no locale-dependent or general Unicode matching is introduced.
 `search` borrows a completed index and compiled patterns and owns an independently
 accounted complete match plan. Kind, role, provenance, metadata-origin and optional
 recorded-source-path filters precede collecting hits. The path filter has its own
-explicit match mode/folding; an absent path cannot satisfy an active filter.
+explicit match mode/folding and examines every available derivation until one
+matches. Multiple matching paths still produce one physical-record hit. Bytes
+are never concatenated across alternatives, and the displayed representative need
+not be the path that matched. An absent path cannot satisfy an active filter.
+Partial coverage remains qualified by the provider and the record's flags.
 Defaults select function/data definitions from DWARF and either metadata origin.
 ELF tables and declarations require explicit selection; a zero filter mask selects
 nothing. A required explicit empty name pattern browses the selected inventory,
@@ -1286,9 +1303,9 @@ queries borrow an index without changing its order or one another's state.
 Partial and cancelled plans expose no hits. There is no presentation ceiling on
 total matches; the fixed window ceilings apply to the later window builder.
 All reserved match capacity, including unused slots, stays charged until destroy.
-Invalidation, captured multi-artifact scope, shared helper construction, native
-multi-unit providers, helper result dispatch, frontend publication and supervised
-reconstruction remain SE09 integration work. The bounded window/codec foundation
+Invalidation, captured multi-artifact scope, shared helper construction, helper
+result dispatch, frontend publication and supervised reconstruction remain SE09
+integration work. The native ELF and DWARF providers below populate this core. The bounded window/codec foundation
 below consumes these complete plans. These components activate no UI discovery,
 helper submission, expression evaluation or target access.
 
@@ -1307,7 +1324,8 @@ Each window retains the caller-assigned, nonreused committed-query identity,
 consumer revision/generation, exact captured artifact coordinates, metadata
 origin and total match count. This query generation is independent of helper
 process generation. Rows preserve physical identity, kind, role, coordinate
-availability and matched-name-field bits. Ordinary, qualified and linkage names,
+availability, matched-name-field bits, source-derivation count and partial/ambiguous
+source status. Ordinary, qualified and linkage names,
 recorded source path and artifact-origin spelling retain raw summaries, original
 lengths, availability and explicit truncation. Available empty text is distinct
 from missing text; embedded NUL and non-ASCII bytes remain ordinary binary data.
@@ -1331,12 +1349,17 @@ Allocation failure cannot reduce an interval or silently change the sequence.
 The caller retains its independently owned old window while constructing a
 candidate; both charges remain live. Cancellation or failure exposes no prefix.
 
-The private version-1 payload uses explicit big-endian integers and the `TBSW`
+The private version-2 payload uses explicit big-endian integers and the `TBSW`
 magic, independently of host C layout. Its header carries length, query identity,
 artifact capture, origin, row count, total and interval, then an origin-text
 descriptor. Each row carries physical coordinates, kind/role, matching bits,
-line/column and availability flags, followed by four text descriptors and their
-raw summary bytes. Text descriptors carry original length, summary length and
+line/column and availability/partial-source/ambiguity flags, an unsigned 32-bit
+source-derivation count, then four text descriptors and their raw summary bytes.
+The count is consistent with source-summary availability; it counts retained
+derivations, including equal paths, without identifying an actionable choice.
+Full alternatives remain in the index for filtering and bounded detail retrieval.
+The fixed row prefix and representation ceilings are unchanged. Version 1 is
+rejected as unsupported rather than reinterpreting its reserved fields. Text descriptors carry original length, summary length and
 availability/truncation flags. Reserved row bits must be zero. Exact framing,
 canonical intervals, known enums, field consistency, physical-ID shape and
 within-window ID uniqueness are checked before a decoded window becomes visible.
@@ -1465,11 +1488,10 @@ an information section or retargets to another artifact. Lookup allocates nothin
 reads no files and exposes a target only after complete resolution. A physical DIE
 boundary does not prove semantic type agreement or authorize an action.
 
-This foundation supplies retained inputs for the forthcoming semantic DWARF
-provider. It does not yet populate the search index, dispatch helper operations,
-retain frontend validation evidence, publish windows or provide Symbols UI/live
-actions. Combined scopes, shared construction, publication and supervised
-reconstruction remain SE09 integration work.
+This foundation supplies retained inputs for the semantic DWARF producers and
+catalog below. Combined scopes, independent frontend evidence, shared helper
+construction/dispatch, publication and supervised reconstruction remain SE09
+integration work. No Symbols UI or live action follows from this source cache.
 
 ### Composed DWARF semantic context (SE09, partial)
 
@@ -1516,9 +1538,10 @@ transition. Cancellation and resource, dependency, unsupported, conflict/cycle,
 malformed and invalid outcomes expose no successful prefix. Outer jobs retain
 request/consumer identity, captured revisions, deadlines and progress supervision.
 This composition performs no file I/O, discovery, target access or recursion.
-Qualified names, signatures, eligible catalog construction, independent evidence,
-helper dispatch and frontend publication remain subsequent SE09 work. No Symbols
-UI or live action becomes available through this metadata foundation.
+The name/signature and catalog producers below consume these semantic contexts.
+Independent evidence, helper dispatch and frontend publication remain subsequent
+SE09 work. No Symbols UI or live action becomes available through this metadata
+foundation.
 
 ### Composed DWARF names and complete bytes (SE09, partial)
 
@@ -1568,8 +1591,8 @@ Outer jobs retain identity/revision checks, interest, absolute deadlines and
 supervision. Interrupted reads without advancement do not manufacture progress.
 The producer creates no independent frontend evidence or runtime/access authority.
 Callable signatures and declaration provenance are composed by the producers below.
-Eligible catalog/index construction, shared helper work and frontend publication
-remain subsequent SE09 integration work. Existing
+The DWARF catalog below populates the index. Shared helper work and frontend
+publication remain subsequent SE09 integration work. Existing
 Symbols UI behavior and live GDB operations are unchanged.
 
 ### Composed DWARF parameter sources (SE09, partial)
@@ -1614,7 +1637,8 @@ The completed view supplies source-list provenance for later callable compositio
 It does not establish parameter types, cv/ref qualifiers, a complete descriptive
 signature, a valid GDB expression, runtime correspondence or access authority.
 The type and callable producers below consume these parameter facts. Eligible
-DWARF catalogs and captured-scope/helper/frontend work remain SE09 integration tasks.
+DWARF catalogs below consume the supported metadata; captured-scope/helper/frontend
+work remains subsequent SE09 integration work.
 
 ### Composed DWARF type recipes and references (SE09, partial)
 
@@ -1667,8 +1691,8 @@ independently retained frontend evidence.
 The completed result is a descriptive metadata recipe with complete named-leaf
 bytes. It is not a rendered function signature, an ABI/layout proof, a valid GDB
 expression or runtime/access authority. The callable producer below consumes
-these recipes. Eligible catalogs and captured-scope/helper/frontend integration
-remain subsequent SE09 work.
+these recipes. The catalog below uses independently scoped discovery metadata;
+captured-scope/helper/frontend integration remains subsequent SE09 work.
 
 ### Composed callable signatures (SE09, partial)
 
@@ -1730,8 +1754,8 @@ candidate and valid pinned captures. Cleanup revokes getters and retires callabl
 borrowers before at most one child owner per call. Reclaiming this helper cache
 creates no independent frontend evidence and grants no runtime/access authority.
 The declaration-provenance producer below resolves recorded source metadata.
-Eligible catalogs, combined evidence/scopes, shared helper work, publication and
-supervised reconstruction remain SE09 integration work.
+Combined evidence/scopes, shared helper work, publication and supervised
+reconstruction remain SE09 integration work.
 
 ### Composed declaration provenance (SE09, partial)
 
@@ -1788,12 +1812,76 @@ Cleanup revokes getters and retires at most one candidate per call, releasing it
 borrowers before their line/string/path owners. These helper-local results create
 no independent frontend evidence.
 
-Eligible DWARF catalogs must preserve these alternatives when constructing source
-filters and details; the current single source-path index field does not represent
-all of them. Catalog/index composition, captured scopes/evidence, shared helper
+The DWARF catalog below preserves these alternatives through the index's source
+vectors, filtering and window status. Captured scopes/evidence, shared helper
 jobs, protocol dispatch, atomic frontend publication and supervised reconstruction
 remain separate integration work. The Symbols UI and live consumers do not use
 this producer yet.
+
+### Eligible DWARF catalog and index (SE09, partial)
+
+`dwarf_catalog` builds one reconstructible index over ready captured native
+INFO/TYPES inventories. The caller pins the complete source owner, validated
+section directory, explicit INFO associations, shared string/line roles, retained
+descriptor, metadata origin and captured image-directory context. Construction
+starts with no selected semantic context: each physical subprogram or variable
+receives its own native semantic proof. The producer performs no section/path
+discovery, companion admission, executable invocation or debugger request.
+
+A bounded preflight counts every subprogram/variable candidate before filtering
+and enforces the positive entry ceiling. Arrays follow actual candidate counts.
+Supported function definitions/declarations and proven nonlocal variable metadata
+populate the index. File statics and supported C++ methods preserve their exact
+physical records. Declaration role stays direct; query defaults still select
+definitions and declarations require explicit opt-in. Local variables are excluded
+using validated declaration context, not external linkage or storage duration.
+Inline instances remain separately counted metadata for explicit details. Other
+tags, including named types, introduce no search category. Discoverable data is
+not a claim about storage, TLS support, object size or runtime accessibility.
+
+Each eligible record composes full ordinary/qualified/linkage names and declaration
+provenance. Unsupported qualification can retain independently valid raw names.
+Every available recorded path derivation retains its physical file owner and
+coordinate/ambiguity metadata. Multiple or conflicting physical source candidates
+never collapse into one chosen Source location. Record-level line/column is present
+only for one unambiguous candidate with supported coordinates; full alternatives
+remain independently inspectable. Unavailable source profiles remain explicit
+partial-source coverage. This catalog does not construct callable signatures or
+claim type/layout validity; those independently requestable producers retain their
+own validation scopes.
+
+Unsupported framed unit/semantic/name profiles retain coverage counts. Missing
+required unit/relationship/string dependencies, conflicting supported metadata,
+malformed input, resource exhaustion and operational read failures reject the
+entire candidate catalog. An out-of-range declaration-file number is malformed
+metadata, including when it is detected after another record has completed.
+No successful prefix or unchecked field is exposed. Coverage partitions eligible
+definitions/declarations, functions/nonlocal data, excluded locals and unsupported
+candidate records while retaining the source inventory's unit/format coverage.
+Partial name/source fields and retained path derivations have separate counts.
+These counts describe the captured supported scope, not artifact-wide completeness.
+
+The required construction account charges candidate arrays, adopted full text,
+source descriptors, live child proofs and concurrent old/candidate storage. The
+required index account charges its independent complete copy, including all path
+derivations and owned origin text. Both accounts and every positive semantic,
+line, text, path and entry ceiling remain explicit; SE10 selects production limits.
+Each service call advances one bounded child, copy, inventory or cleanup action;
+interrupted reads alone do not advance meaningful progress. Outer jobs retain
+identities, consumer interests, capture checks and absolute deadlines.
+
+After index completion, temporary record groups and child producers retire in
+bounded steps before READY is exposed. Index ownership transfers once; its full
+bytes survive provider and disposable source-cache reclamation. Reclamation does
+not establish continuing query eligibility after artifact closure or evidence
+invalidation. Cancellation/failure retires index borrowers before child and record
+ownership. No independent frontend evidence or action authority transfers with
+this helper-local cache.
+
+Captured multi-artifact scopes and independently owned evidence, shared helper
+jobs/dispatch, atomic frontend publication and supervised reconstruction remain
+SE09 integration work. The existing Symbols tab and live consumers do not use
+this provider yet.
 
 ## Helper, scheduling and IPC
 

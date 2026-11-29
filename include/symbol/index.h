@@ -22,14 +22,29 @@ typedef struct {
 } TbSymbolIndexText_t;
 
 typedef struct {
-    TbSymbolRecordId_t   identity;
-    TbSymbolEntityKind_e kind;
-    TbSymbolEntityRole_e role;
-    uint64_t             line;
-    uint64_t             column;
-    bool                 has_line;
-    bool                 has_column;
-    TbSymbolIndexText_t  fields[TB_SYMBOL_INDEX_FIELDS];
+    TbSymbolIndexText_t path;
+    TbSymbolRecordId_t  owner;
+    uint64_t           line;
+    uint64_t           column;
+    unsigned           derivation;
+    bool               has_line;
+    bool               has_column;
+    bool               ambiguous;
+} TbSymbolIndexSource_t;
+
+typedef struct {
+    TbSymbolRecordId_t           identity;
+    TbSymbolEntityKind_e         kind;
+    TbSymbolEntityRole_e         role;
+    uint64_t                     line;
+    uint64_t                     column;
+    bool                         has_line;
+    bool                         has_column;
+    TbSymbolIndexText_t          fields[TB_SYMBOL_INDEX_FIELDS];
+    const TbSymbolIndexSource_t *sources;
+    size_t                       source_count;
+    bool                         source_incomplete;
+    bool                         source_ambiguous;
 } TbSymbolIndexRecord_t;
 
 typedef struct {
@@ -46,6 +61,16 @@ typedef struct {
  * complete validated byte fields. Its source/dependency evidence stays borrowed
  * unchanged through construction; this core does not decode metadata or infer
  * artifact-wide completeness from that inventory. Missing fields remain absent.
+ * When source_count is nonzero, sources retains every physical owner/derivation,
+ * including equal paths. The input SOURCE_PATH field must be absent; the owned
+ * index derives a display representative from sources[0], never an action choice.
+ * Paths are complete nonempty recorded bytes, with exact same-content DIE owners
+ * and derivation 0/1. Providers enumerate them deterministically. Source filters
+ * examine all alternatives; sorting compares their complete ordered sequence.
+ * source_incomplete reports partial/unavailable source metadata independently.
+ * source_ambiguous retains unresolved choices, including individual source flags.
+ * A zero source_count preserves the original optional single-path input profile.
+ * Source counts must fit the result window's u32 representation before admission.
  * Producers establish eligible roles/locality separately; DATA is not proof of
  * nonlocality or storage. Captured scope/source proof must be rechecked by the
  * enclosing operation.

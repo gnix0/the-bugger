@@ -21,6 +21,7 @@ struct tb_symbol_search {
     size_t                    count;
     size_t                    total;
     size_t                    bytes;
+    size_t                    source_cursor;
     unsigned                  field;
     unsigned                  matched_fields;
     bool                      matching;
@@ -128,6 +129,7 @@ static void select_record(TbSymbolSearch_t *search)
     }
 
     search->field = 0;
+    search->source_cursor = 0;
     search->matched_fields = 0;
     search->matching = false;
     search->phase = search->request.source_path ? SEARCH_PATH : SEARCH_NAME;
@@ -143,6 +145,13 @@ static void field_step(TbSymbolSearch_t *search)
     bool path = search->phase == SEARCH_PATH;
     unsigned field = path ? TB_SYMBOL_INDEX_SOURCE_PATH : search->field;
     TbSymbolIndexText_t value = search->record.fields[field];
+    if (path && search->record.source_count) {
+        if (search->source_cursor >= search->record.source_count) {
+            next_record(search);
+            return;
+        }
+        value = search->record.sources[search->source_cursor].path;
+    }
     if (!value.available) {
         if (path)
             next_record(search);
@@ -182,6 +191,8 @@ static void field_step(TbSymbolSearch_t *search)
     if (path) {
         if (matched)
             search->phase = SEARCH_NAME;
+        else if (search->record.source_count)
+            ++search->source_cursor;
         else
             next_record(search);
     } else {

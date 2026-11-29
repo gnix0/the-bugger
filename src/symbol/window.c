@@ -5,7 +5,7 @@
 #include <string.h>
 
 enum {
-    WINDOW_VERSION       = 1,
+    WINDOW_VERSION       = 2,
     WINDOW_AVAILABLE     = 1,
     WINDOW_TRUNCATED     = 2,
     WINDOW_MAX_PAYLOAD   = TB_SYMBOL_WINDOW_HEADER_BYTES + TB_SYMBOL_WINDOW_SUMMARY_BYTES +
@@ -354,19 +354,22 @@ static bool read_row(const TbSymbolWindow_t *window, const unsigned char *input,
     unsigned flags = (unsigned)tb_symbol_protocol_get(input + 56, 4);
     if ((kind != TB_SYMBOL_ENTITY_FUNCTION && kind != TB_SYMBOL_ENTITY_DATA) ||
         (role != TB_SYMBOL_ROLE_DEFINITION && role != TB_SYMBOL_ROLE_DECLARATION) ||
-        (flags & ~3U) || tb_symbol_protocol_get(input + 60, 4)) {
+        (flags & ~15U)) {
         return false;
     }
 
     TbSymbolWindowRow_t candidate = {
-        .identity       = read_identity(input, window->view.cursor.capture.content),
-        .kind           = (TbSymbolEntityKind_e)kind,
-        .role           = (TbSymbolEntityRole_e)role,
-        .line           = tb_symbol_protocol_get(input + 40, 8),
-        .column         = tb_symbol_protocol_get(input + 48, 8),
-        .matched_fields = (unsigned)tb_symbol_protocol_get(input + 12, 4),
-        .has_line       = (flags & 1U) != 0,
-        .has_column     = (flags & 2U) != 0
+        .identity          = read_identity(input, window->view.cursor.capture.content),
+        .kind              = (TbSymbolEntityKind_e)kind,
+        .role              = (TbSymbolEntityRole_e)role,
+        .line              = tb_symbol_protocol_get(input + 40, 8),
+        .column            = tb_symbol_protocol_get(input + 48, 8),
+        .matched_fields    = (unsigned)tb_symbol_protocol_get(input + 12, 4),
+        .has_line          = (flags & 1U) != 0,
+        .has_column        = (flags & 2U) != 0,
+        .source_incomplete = (flags & 4U) != 0,
+        .source_ambiguous  = (flags & 8U) != 0,
+        .source_count      = (uint32_t)tb_symbol_protocol_get(input + 60, 4)
     };
     if (!tb_symbol_record_valid(&candidate.identity) || (candidate.matched_fields & ~7U) ||
         (!candidate.has_line && candidate.line) || (!candidate.has_column && candidate.column)) {
@@ -383,6 +386,9 @@ static bool read_row(const TbSymbolWindow_t *window, const unsigned char *input,
         }
         offset += candidate.fields[i].text.bytes;
     }
+
+    if ((candidate.source_count != 0) != candidate.fields[TB_SYMBOL_INDEX_SOURCE_PATH].available)
+        return false;
 
     *row      = candidate;
     *consumed = offset;
@@ -411,8 +417,11 @@ static void write_row(TbSymbolWindow_t *window)
     tb_symbol_protocol_put(output + 32, record.identity.record_offset, 8);
     tb_symbol_protocol_put(output + 40, record.line, 8);
     tb_symbol_protocol_put(output + 48, record.column, 8);
-    tb_symbol_protocol_put(output + 56, (record.has_line ? 1U : 0U) | (record.has_column ? 2U : 0U), 4);
-    tb_symbol_protocol_put(output + 60, 0, 4);
+    tb_symbol_protocol_put(output + 56, (record.has_line ? 1U : 0U) | (record.has_column ? 2U : 0U) |
+        (record.source_incomplete ? 4U : 0U) | (record.source_ambiguous ? 8U : 0U), 4);
+    uint64_t sources = record.source_count ? record.source_count :
+        record.fields[TB_SYMBOL_INDEX_SOURCE_PATH].available ? 1 : 0;
+    tb_symbol_protocol_put(output + 60, sources, 4);
 
     size_t offset = TB_SYMBOL_WINDOW_ROW_BYTES;
     for (unsigned i = 0; i < TB_SYMBOL_INDEX_FIELDS; ++i) {

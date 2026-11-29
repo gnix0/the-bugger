@@ -515,6 +515,15 @@ static bool line_step(TbSymbolDwarfProvenance_t *provenance, size_t max_bytes)
             .kind  = TB_SYMBOL_SOURCE_FILE_DECLARATION,
             .index = candidate->view.coordinates.file.value
         });
+    if (initialized == TB_SYMBOL_SOURCE_FILE_MALFORMED) {
+        fail(provenance, TB_SYMBOL_PROVENANCE_MALFORMED, TB_SYMBOL_PROVENANCE_LINE_TABLE);
+        return true;
+    }
+    if (initialized == TB_SYMBOL_SOURCE_FILE_UNSUPPORTED || initialized == TB_SYMBOL_SOURCE_FILE_ABSENT) {
+        finish_candidate(provenance, initialized == TB_SYMBOL_SOURCE_FILE_ABSENT ?
+            TB_SYMBOL_PROVENANCE_ABSENT : TB_SYMBOL_PROVENANCE_UNSUPPORTED);
+        return true;
+    }
     if (initialized != TB_SYMBOL_SOURCE_FILE_PENDING) {
         fail(provenance, TB_SYMBOL_PROVENANCE_INVALID, TB_SYMBOL_PROVENANCE_LINE_TABLE);
         return true;

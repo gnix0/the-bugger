@@ -43,6 +43,9 @@ typedef struct {
     unsigned              matched_fields;
     bool                  has_line;
     bool                  has_column;
+    bool                  source_incomplete;
+    bool                  source_ambiguous;
+    uint32_t              source_count;
     TbSymbolWindowText_t  fields[TB_SYMBOL_INDEX_FIELDS];
 } TbSymbolWindowRow_t;
 
@@ -57,7 +60,7 @@ typedef struct {
  * candidates until destroy. Old/candidate/IPC ownership must all stay charged. */
 TbSymbolWindow_t *tb_symbol_window_build(const TbSymbolSearch_t *search, TbSymbolWorkIdentity_t query,
     uint64_t begin, TbSymbolBudget_t *account);
-/* Private version-1 display payload; explicit big-endian integers, no pointers
+/* Private version-2 display payload; explicit big-endian integers, no pointers
  * or C ABI. Borrows a complete immutable input frame through completion/discard.
  * Validates framing, canonical intervals, field/ID shape and within-window ID
  * uniqueness, not the truth/order/completeness of native metadata. The enclosing
