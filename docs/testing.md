@@ -4436,3 +4436,26 @@ Pass the three ordinary fixture paths in DWARF4, DWARF5, type-unit order to the
 native executable. These checks do not establish signature rendering, complete
 catalog coverage, helper/frontend publication or F07 acceptance; see the
 [name contract](native-symbol-engine.md#composed-dwarf-names-and-complete-bytes-se09-partial).
+
+### Composed DWARF parameter sources
+
+```sh
+make test-symbol-dwarf-parameters
+make test-symbol-dwarf-parameters-native
+```
+
+The synthetic harness exercises linked ELF32/64 in both byte orders and DWARF4/5:
+explicit source correspondence, variadic and empty lists, unlinked partial lists,
+contradictory one-to-one mappings, duplicate attributes and missing parameter
+relationship targets. Successful results retain exact physical records; failed
+results expose no view. All owned charges return to the starting account.
+
+The native harness reads the maintained optimized DWARF4/5 C++ and DWARF4 type-unit
+fixtures, without executing them or starting GDB. It independently enumerates
+physical direct-child records to check each composed inventory. Wrapped reads
+reject any file access during parameter-source composition. A representative
+linked callable exercises every allocation-failure position, cancellation point,
+invalid service arguments, aggregate count limits, exact/one-byte-under byte
+budgets and parent-account exhaustion. Results are metadata evidence, not a
+complete signature or production-sizing measurement. See the
+[parameter-source contract](native-symbol-engine.md#composed-dwarf-parameter-sources-se09-partial).

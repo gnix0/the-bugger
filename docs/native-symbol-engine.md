@@ -1571,6 +1571,50 @@ Signatures, source provenance, eligible catalog/index construction, shared helpe
 work and frontend publication remain subsequent SE09 integration work. Existing
 Symbols UI behavior and live GDB operations are unchanged.
 
+### Composed DWARF parameter sources (SE09, partial)
+
+`dwarf_parameters` composes the existing direct-inventory, explicit-correspondence
+and source-selection validators over ready retained sources and a completed
+callable semantic context. Its inputs pin the same capture and explicit INFO
+associations. Exact physical lookups reconstruct entry indexes for every callable
+relationship node. Each direct inventory retains formal parameters and variadic
+markers in physical order, including empty inventories.
+
+Parameter relationship proofs are retained under independent child ownership.
+Only explicit validated links establish correspondence; equal names, types and
+positions never substitute for links. The existing reachability and one-to-one
+checks reject contradictory mappings without exposing a prefix. Source selection
+examines every captured callable tree, preserves potentially reduced type-unit
+inventories and reports missing links, unknown children, alternatives and absent
+source lists as explicit partial reasons. It does not concatenate lists or remove
+object/artificial parameters.
+
+The construction account charges state, actual callable slots, counted direct
+inventories, child semantic proofs, correspondence arenas and selection workspace.
+The caller supplies positive ceilings for aggregate physical parameter entries
+(including variadic markers) and aggregate retained parameter-relationship records.
+The latter counts every graph node, including its root; it bounds candidate
+correspondence storage rather than promising that many established links. Child
+semantic limits are separately explicit. There are no production defaults before
+SE10. Arrays follow actual counts; primitives requiring a nonnull empty arena
+receive one charged sentinel slot. An exhausted child, aggregate count or byte
+account fails the operation. Charges remain held until cleanup confirms release.
+
+Each service call performs one bounded child action or allocation transition,
+with 1–256 metadata steps per child. No file read, discovery or recursion occurs.
+Outer jobs enforce captured revisions, interests, deadlines and supervision.
+READY/PARTIAL getters require the pinned source and semantic owners still to be
+ready with the captured identity. Cancellation and all other failures expose no
+successful prefix. Cleanup revokes getters, retires selection/correspondence
+borrowers, then releases at most one retained child or inventory per call.
+Independent frontend evidence is unaffected by reclaiming this cache.
+
+The completed view supplies source-list provenance for later callable composition.
+It does not establish parameter types, cv/ref qualifiers, a complete descriptive
+signature, a valid GDB expression, runtime correspondence or access authority.
+Type/callable composition, signature rendering, eligible DWARF catalogs and the
+remaining captured-scope/helper/frontend work remain SE09 integration tasks.
+
 ## Helper, scheduling and IPC
 
 Use one supervised helper through a private early entry point in the existing

@@ -9731,3 +9731,76 @@ this batch remain pending. Signatures, source provenance, eligible catalogs,
 combined evidence/scopes, helper work, publication and supervised reconstruction
 remain unfinished SE09 integration work. Hosted CI, physical qualification and
 F07 acceptance remain separate gates.
+
+### SE09 DWARF name baseline closeout — 2026-11-29
+
+The maintainer reported a pass for `build/se09-dwarf-names-owner-20261129/`.
+Inspection confirmed all three stage exits were zero: 191 recorded test commands,
+complete analysis of 112 production translation units with no project diagnostics,
+and fortified compilation checks covering all 178 unit/integration/support C
+sources. All expected object files were present; individual command records had
+no nonzero exits. The recorded commit was `4d2f9ee`; all 510 input hashes matched
+the clean working tree before subsequent changes. Complete commands, environment,
+logs and input hashes remain in that directory.
+
+This closes the pending host baseline for composed names and records maintainer
+acceptance. It establishes neither hosted CI nor SE09/F07 completion, production
+sizing, runtime binding or physical-target qualification.
+
+### SE09 composed DWARF parameter sources — 2026-11-29
+
+`dwarf_parameters` now composes physical callable inventories, parameter
+relationship proofs, explicit one-to-one correspondence and source-list selection.
+Types, callable qualifiers and signature rendering remain separate integration
+work. The authoritative [contract](native-symbol-engine.md#composed-dwarf-parameter-sources-se09-partial)
+defines the capture/lifetime, resource and failure boundaries.
+
+Focused fortified checks passed:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-parameters-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-parameters test-symbol-dwarf-parameters-native
+```
+
+The synthetic harness covered 56 combinations of ELF class, byte order,
+DWARF4/5 and seven parameter scenarios: linked, variadic, empty, unlinked,
+conflicting, missing-target and duplicate-attribute cases. Missing targets and
+conflicts failed without a result; unlinked inventories retained partial reasons.
+Empty lists did not become missing results. The maintained optimized C++ DWARF4
+and DWARF5 fixtures each yielded 25 callable selections, 12 partial source lists,
+44 cumulative physical parameter entries and eight explicit links. The type-unit
+fixture yielded 11 selections, four partial lists, ten entries and no links.
+Counts include inventories reached from multiple selected callables; they are
+not artifact-wide unique parameter counts.
+
+Each representative linked callable passed 1,694 cancellation points, every
+allocation-failure position through success, exact and one-byte-under construction
+budgets, parent-account exhaustion and aggregate parameter/relationship count
+limits. The measured construction peak was 2,961,179 owned bytes in this test
+configuration; it is neither RSS nor an SE10 production limit. Wrapped reads
+confirmed zero file access during composition. Inventories agreed with independent
+direct-child enumeration of the native structural trees. No fixture execution,
+GDB session or target access occurred.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses with
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. Targeted
+clang-tidy analysis of `src/symbol/dwarf_parameters.c` used the repository's full
+clang-analyzer/bugprone selection and passed without project diagnostics. An
+initial pointer-array conversion diagnostic was corrected by using typed ownership
+slots; the original log remains retained. Duplicate-attribute conflicts were
+confirmed to fail during direct inventory validation, before relationship
+composition. Earlier diagnostic and harness-development logs are retained.
+
+The normal application build and documentation link/consistency checks passed.
+Full commands, exit statuses, source snapshots and logs remain in
+`build/se09-dwarf-parameters-evidence-20261129/`, including `focused-final.log`,
+`targeted-analysis-final.log`, `sanitize-build.log`, `sanitize-unit.log`,
+`sanitize-native.log` and `build.log`. Complete fortified baseline, full analysis,
+compilation of all test/support C sources and maintainer acceptance of this batch
+remain pending. Type/callable/signature composition, source provenance, eligible
+catalogs, combined evidence/scopes, shared helper work, publication and supervised
+reconstruction remain unfinished SE09 work. Hosted CI, physical qualification and
+F07 acceptance remain separate gates.
