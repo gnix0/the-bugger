@@ -277,6 +277,11 @@ static void allocate(TbSymbolDwarfSemantics_t *semantics)
     size_t   facts = depth < SIZE_MAX ? minimum(limits->inline_facts, (size_t)depth + 1) :
         limits->inline_facts;
     size_t   bytes = 0;
+    if (!nodes || !graph || !edges || !facts) {
+        fail(semantics, TB_SYMBOL_SEMANTIC_INVALID, TB_SYMBOL_SEMANTIC_ALLOCATION);
+        return;
+    }
+
     if (!add_array(&bytes, nodes, sizeof(*semantics->nodes)) ||
         !add_array(&bytes, nodes, sizeof(*semantics->slots)) ||
         !add_array(&bytes, edges, sizeof(*semantics->edges)) ||

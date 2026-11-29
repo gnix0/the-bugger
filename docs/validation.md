@@ -9629,3 +9629,35 @@ eligible catalog/index construction, combined scopes/evidence, shared helper
 work, dispatch, atomic publication and supervised reconstruction remain SE09
 integration work. Hosted CI, physical qualification and F07 acceptance remain
 separate gates.
+
+
+### SE09 semantic-context baseline and analyzer closeout — 2026-11-29
+
+The owner-run baseline in `build/se09-dwarf-semantics-owner-20261129/` passed all
+189 test commands and fortified compilation of all 176 test/support C sources,
+with no changed inputs or failed test commands. Its analysis stage failed on one
+zero-size-allocation diagnostic in `dwarf_semantics`; the original failed log is
+preserved. The analyzer could not carry the positive arena-size invariant across
+state-machine phases to the allocation boundary.
+
+A local guard now explicitly rejects zero derived node, relationship, edge or
+inline-fact capacities before reservation/allocation. Successful root lookup and
+positive request limits already exclude these states for valid operations; the
+correction preserves valid behavior, bounds, accounting and publication. No tests,
+fixtures, expectations or allocation limits were changed.
+
+The focused fortified `test-symbol-dwarf-semantics` and
+`test-symbol-dwarf-semantics-native` checks passed after correction. Complete
+`make -k analyze` then passed all 111 production sources. The baseline input
+comparison confirmed that only this reviewed guard differed from the passing
+test/compilation snapshot. Those results remain applicable; no complete test
+suite was repeated. The normal application build passed as well.
+
+Logs, exit statuses, the source diff and input comparison are retained in
+`build/se09-dwarf-semantics-analysis-fix-20261129/`, including `focused.log`,
+`analysis.log`, `analysis.exit`, `build.log` and `correction.json`. Continuation
+after the analyzer correction was authorized. This closes local verification of
+the composed semantic-context foundation. Names/signatures, eligible catalog
+construction, combined evidence/scopes, helper work, frontend publication and
+supervised reconstruction remain unfinished. Hosted CI, physical qualification
+and F07 acceptance remain separate gates.
