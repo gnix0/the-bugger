@@ -10734,3 +10734,25 @@ This is host UI evidence. Complete fresh fortified baseline, full project
 analysis, fortified test-source compilation, maintainer visual acceptance and
 new physical regressions remain separate requirements. No hardware read-width,
 MMIO behavior, SE11 consumer implementation or release acceptance is established.
+
+
+## SE10 baseline review — 2026-11-30
+
+The maintainer's run in `build/se10-owner-20261130/` started from the clean SE10
+implementation tree. The complete logs and per-command results record 208 test
+commands with zero failures, successful analysis of all 127 production units,
+and successful fortified compilation of the test sources. All three stage exit
+statuses are zero. The 281 Symbol Engine source/header/unit-test hashes checked
+against the run's initial manifest remain unchanged.
+
+The aggregate result is nevertheless **FAIL / BLOCKED**: 28 UI source/header/test
+inputs changed during execution. This is a source-consistency failure, not a
+recorded failing test or analyzer finding. The stage results are retained as
+observations, but do not establish a successful full baseline for an unchanged
+combined tree. No SE10 production correction follows from these logs.
+
+The responsive workspace correction has separate focused evidence above.
+A fresh fortified `test-ci` run, full analysis and test-source compilation on the
+unchanged combined tree are still required before final acceptance. SE10
+implementation is delivered; coherent full verification and maintainer acceptance
+remain pending. SE11 has not started.
