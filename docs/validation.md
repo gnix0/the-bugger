@@ -10756,3 +10756,76 @@ A fresh fortified `test-ci` run, full analysis and test-source compilation on th
 unchanged combined tree are still required before final acceptance. SE10
 implementation is delivered; coherent full verification and maintainer acceptance
 remain pending. SE11 has not started.
+
+
+## Keyboard interaction and presentation refinements — 2026-11-30
+
+This update builds on the responsive workspace correction. Ctrl+arrow movement
+was limited to Content Focus, while pane bodies were omitted from ordinary
+control traversal without a keyboard entry action. F2 now enters/returns from
+contents and directional pane movement uses visible geometry in either mode.
+F1 exposes interaction help, Shift+F10/right-click opens selected-row actions,
+and F4/Alt+1/2/3 temporarily peeks at lower partners. Existing execution and field
+bindings remain; thirty-entry saved maps preserve their assignments and acquire
+only nonconflicting new defaults. The complete map has 34 entries.
+
+Rendering investigation identified implicit curses input refresh of `stdscr`
+and repeated presentation during input bursts. Input now uses a separate
+nonvisual window; composition rebuilds controls between events and presents once
+per bounded burst. Dropdown restoration happens before base painting. Menu
+selection retains action identity, row anchors retain their geometry, and changed
+row/model/context evidence disables stale actions. A newly revealed code column
+also invalidated an already-current frame snapshot, expiring register edit
+reviews during responsive resizing. Fresh context is now reused; actual execution
+and selection changes retain their invalidation behavior.
+
+The [interaction contract](architecture.md#shared-interaction-and-presentation-contracts)
+records the information audit, availability policy, peek restoration and draft
+transfers. Connection kind stays in the session description; execution state
+stays in the footer; `[step]` identifies the execution-owner code pane, with a
+hidden/narrow fallback. Cached Details retains longer safety explanations.
+Unread/stale, MMIO and uncertain-write warnings remain in their relevant context;
+compact variable panes retain verification feedback even when Value is clipped.
+Memory access review remains separate from reading. Transfers prepare reviewed
+expression/address drafts without evaluation, reads, consent or PC mutation.
+Child display names and incomplete register samples cannot become expressions.
+
+### Focused host evidence
+
+Configuration: Linux x86-64, GCC 16.2.1, GDB 18.1, clang-tidy 23.1.5,
+tmux 3.8, GNU Make 4.4.1 and ncursesw 6.6.20251230. Focused objects used
+`BUILD_DIR=build/ux-focused-20261130`, `CPPFLAGS=-D_FORTIFY_SOURCE=3` and
+`TERM=xterm-256color`. Logs and configuration remain under
+`build/ux-refinements-work-20261130/`.
+
+| Check | Recorded result and logs |
+|---|---|
+| New `test-interactions-tui <frontend> <debug-fixture>`, directly and with `TB_INTERACTIONS_TMUX=1` | PASS: keyboard-only launch/review/Console, focus modes, row-menu dismissal, responsive peek restoration, unread Watches, inert Memory drafts, literal input, cached details, stale menus and explicit access review. `verified-interactions.log`, `verified-interactions-tmux.log`. |
+| Existing keymap, preferences, navigation and popup checks | PASS: legacy settings, custom bindings, Vim/text editing, Enter/Backspace, paste, spatial movement, menus and restoration. `preferences.log`, `navigation-updated.log`, `popups-updated.log`, `final-bindings-native.log`. |
+| Existing rendering/workspace/fullscreen/profile checks | PASS: pane membership, docking/splits, terminal cleanup, Source fullscreen stepping/restoration and long custom toolbar keys. `related-render.log`, `reviewed-{tui,workspace}.log`, `verified-fullscreen-{demo,native}.log`, `final-profiles-native.log`. |
+| Variables/context/Memory/MMIO and edit regressions | PASS: pure root extraction without reads/revision changes, code-visibility context reuse, explicit value/register Review/Apply/Verify, retained context, Memory input/grouping and exact MMIO consent readiness. `variables.log`, `corrected-context.log`, `corrected-{variables,register-edit}-tui.log`, `related-{memory,context,native}-tui.log`, `reviewed-{code-tui,mmio-tui,mmio-memory}.log`. |
+| Native output/scroll/step/resize stress | PASS: ten seconds and 31 rounds each, directly and through isolated tmux. `TB_RENDER_STRESS_SECONDS=10`, additionally `TB_CONSOLE_TEST_TMUX=1` for tmux; `corrected-final-render-stress{,-tmux}.log`. |
+| Focused clang-analyzer/bugprone checks | PASS for changed `app.c`, `keybinds.c`, `preferences.c`, `variables.c`, `context.c` and `memory.c` after corrections. `analysis-focused.log`, `analysis-corrected.log`, `analysis-final.log` retain the progression. |
+
+Earlier failures remain in these logs. Analyzer findings required local bounds,
+clear typed arguments and bounded text handling; no new suppressions were added.
+Native edit tests exposed the context-invalidation and clipped-feedback defects
+above. Other terminal assertions depended on removed duplicate headers, old tab
+counts, old input geometry or a fixed Console footer gap; revised checks retain
+the same editing, safety and geometry guarantees under the responsive layout.
+The final fullscreen test locates Restore through keyboard traversal rather than
+a fixed number of Tab presses.
+
+The normal `make` build also passed and updated `build/the-bugger`; its log is
+`normal-build.log` in the same evidence directory. Documentation checks found no
+broken targets or anchors among 517 internal links, and `git diff --check` passed.
+
+Automated PTY/tmux interaction is distinct from human visual acceptance. No new
+physical ARM, Xtensa or RISC-V checks, universal terminal appearance guarantee,
+hosted CI result or SE11 implementation is established here. Full unchanged-tree
+fortified baseline, complete analysis, test-source compilation and maintainer
+acceptance remain pending, including SE10's combined-tree verification boundary
+above. The [post-Symbols follow-up](roadmap.md#native-workflow-follow-up-after-symbols-explorer)
+documents native refresh, batches, RAM profiles, maps, lifecycle, threads/events
+and module integration as future investigations; none of those policies or
+capabilities is implemented by this update.

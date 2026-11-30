@@ -75,9 +75,9 @@ static void spatial(void)
     int x, y; CHECK(test_terminal_find(&motions, "Pause", &x, &y));
     CHECK(!motions.inverse[y][x]); /* Down leaves the toolbar row. */
     keys("\033OA", "k"); selected("Continue");
-    for (int i = 0; i < 8; ++i) { keys("\033OC", "l"); }
+    for (int i = 0; i < 9; ++i) { keys("\033OC", "l"); }
     selected("Quit"); keys("\033OC", "l"); selected("Quit");
-    for (int i = 0; i < 8; ++i) { keys("\033OD", "h"); }
+    for (int i = 0; i < 9; ++i) { keys("\033OD", "h"); }
     selected("Continue");
     /* Tab never acquires a content body or scrollbar, even through a full cycle. */
     for (int i = 0; i < 80; ++i) {
@@ -156,12 +156,12 @@ static void fullscreen_focus(void)
 {
     click("..."); click("Pane actions"); click("Fullscreen Source");
     test_terminal_expect(&motions, "Source | fullscreen");
-    for (int i = 0; i < 8; ++i) { keys("\033OC", "l"); }
+    for (int i = 0; i < 9; ++i) { keys("\033OC", "l"); }
     selected("Quit"); keys("\033OC", "l"); selected("Quit");
     keys("\033OD", "h"); selected("Close Session");
     both("\t"); selected("Quit"); both("\t"); selected("[ Restore ]");
     both("\t"); selected("Continue"); /* No hidden panes/body/dividers. */
-    for (int i = 0; i < 8; ++i) { keys("\033OC", "l"); }
+    for (int i = 0; i < 9; ++i) { keys("\033OC", "l"); }
     int x, y; CHECK(test_terminal_find(&motions, "Source | fullscreen", &x, &y));
     mouse_at(x + 15, y + 3); test_terminal_expect(&motions, "CONTENT FOCUS");
     keys("\033[1;5D", "\010"); content_selected("Source | fullscreen");

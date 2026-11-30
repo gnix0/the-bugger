@@ -108,3 +108,18 @@ After an explicit fresh Read, **Actions → Edit selected integer/bool** opens t
 ## If a value is missing
 
 First verify the thread/frame and whether the line initializing the variable has executed. Then Read at a fresh stop. An optimized build may have no recoverable value; a different frame may have no variable with that name. Refreshing names cannot recreate removed storage. Treat a stale Watch as a historical observation until a new Read succeeds.
+
+## Row actions and transfers
+
+Use F2 to enter the pane, select a row, and press Shift+F10 (or right-click it).
+The menu shows Read, expansion, format, editing and relevant transfer actions;
+local `r`, `f`, `e` and `i` shortcuts follow the displayed hints. Existing key
+assignments take precedence. `i` shows complete retained details/safety without
+a read; unread/stale status remains visible in the pane.
+
+**Copy expression to Memory draft** and **Copy expression to Watch draft** use
+exact supported root definitions. Child display names are not C paths and cannot
+be transferred this way. Choose a destination explicitly; occupied Memory drafts
+are labelled for replacement. Transfer reveals the destination but performs no
+evaluation, var-create, target read or authorization. Memory Go and Watch Add/Read
+remain separate operations. Symbol-bound intent is future F07 consumer work.

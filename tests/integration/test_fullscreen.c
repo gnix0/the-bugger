@@ -47,7 +47,7 @@ static void fullscreen(void)
 static void only_source(void)
 {
     test_terminal_expect(&term, "[ Restore ]"); test_terminal_expect(&term, "Continue F5");
-    CHECK(test_terminal_find(&term, "Ctrl+Q quit app", NULL, NULL));
+    CHECK(test_terminal_find(&term, "F1 help", NULL, NULL));
     CHECK(!test_terminal_find(&term, "Disassembly", NULL, NULL));
     CHECK(!test_terminal_find(&term, "Registers", NULL, NULL));
     CHECK(!test_terminal_find(&term, "Memory", NULL, NULL));
@@ -78,7 +78,14 @@ static void demo(const char *binary)
     fullscreen(); keys("\033"); test_terminal_expect(&term, "Disassembly"); CHECK(menus() == 7);
     CHECK(test_terminal_find(&term, "...", &x, &y) && x == original_x && y == original_y);
     /* The restoration action remains reachable without mouse input. */
-    fullscreen(); keys("\t\t\t\t\t\t\t\t\t\r");
+    fullscreen();
+    for (int i = 0; i < 64; ++i) {
+        CHECK(test_terminal_find(&term, "Restore", &x, &y));
+        if (term.underline[y][x] || term.inverse[y][x]) { break; }
+        keys("\t");
+        CHECK(i < 63);
+    }
+    keys("\r");
     test_terminal_expect(&term, "Disassembly"); CHECK(menus() == 7);
     test_terminal_stop(&term, 0); active = false;
     puts("PASS Source fullscreen: header/footer, Source-only rendering, mouse/keyboard/Escape restore, retained resize/splits, compact mode and hidden hit regions");
@@ -102,7 +109,8 @@ static void native(const char *binary, const char *fixture)
     for (int i = 0; i < 40 && !source_line(); ++i) { settle(); }
     int before = source_line(); CHECK(before > 0);
     click("Actions"); test_terminal_expect(&term, "Code view actions"); click("Fullscreen Source");
-    only_source(); CHECK(source_line() == before);
+    only_source(); test_terminal_expect(&term, "Source | fullscreen [step]");
+    CHECK(source_line() == before);
     keys("\033[21~");
     for (int i = 0; i < 40 && (!source_line() || source_line() == before); ++i) { settle(); }
     CHECK(source_line() > 0 && source_line() != before); int after = source_line();

@@ -144,7 +144,7 @@ int main(int argc, char **argv)
     test_terminal_send(&term, "start\r"); test_terminal_expect(&term, "LIVE | registers");
     test_terminal_lower(&term, 1, true);
     test_terminal_click(&term, "Watches"); test_terminal_expect(&term, "+ Watch");
-    add_watch("variables_global"); test_terminal_expect(&term, "Read required");
+    add_watch("variables_global"); test_terminal_expect(&term, "READ REQUIRED");
     watch_click("Read"); watch_wait(NULL);
     /* Do not assert a transient session-footer acknowledgment. Inspect the
      * selected snapshot through the pane's stable Actions screen instead. */

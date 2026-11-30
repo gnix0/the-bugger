@@ -148,6 +148,13 @@ records remain in the [validation records](../docs/validation.md).
   workspace-preserving dialogs, focus/dismissal, backend events, minimized-dock
   placement and resize. Both are included in `test-ci`.
 
+- `make test-interactions` and `make test-interactions-tmux`: direct PTY and
+  isolated tmux coverage for F1/F2, Ctrl+arrow navigation, row actions, quick peek
+  and restoration across responsive layouts. A keyboard-only native workflow
+  checks unread Watch creation, inert Memory drafts, field isolation, cached
+  safety details and explicit access review. Included in `test-native` and
+  `test-tmux`, respectively.
+
 - `make test-navigation`: verifies spatial controls, deliberate content focus,
   fullscreen/resize focus retention and arrow-key versus opt-in h/j/k/l aliases
   through real demo PTYs, including menus, tabs/bodies, resize, confirmations,

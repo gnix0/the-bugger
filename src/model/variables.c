@@ -635,6 +635,27 @@ uint64_t tb_variables_revision(const TbVariables_t *v)
 }
 
 
+bool tb_variables_expression(TbVariableView_e view, const TbVariables_t *v, size_t row,
+                              char *expression, size_t capacity)
+{
+    if (!v || !expression || !capacity || view < 0 || view >= TB_VARIABLE_VIEWS)
+        return false;
+
+    const Tree_t *tree = &v->trees[view];
+    if (row >= tree->count)
+        return false;
+
+    const Node_t *node = &tree->nodes[tree->order[row]];
+    size_t        size = strlen(node->expression);
+    if (node->parent >= 0 || !tb_memory_expression(node->expression) || size >= capacity)
+        return false;
+
+    memcpy(expression, node->expression, size + 1);
+
+    return true;
+}
+
+
 bool tb_variables_read(TbVariables_t *v, TbVariableView_e view, size_t row)
 {
     Node_t *n = at(v, view, row);

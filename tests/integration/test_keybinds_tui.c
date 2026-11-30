@@ -145,18 +145,21 @@ static void scrollbar_layout(void)
     while (top > 0 && (test_terminal_scroll_cell(&term, top - 1, x, false) || test_terminal_scroll_cell(&term, top - 1, x, true))) { --top; }
     while (bottom + 1 < term.rows && (test_terminal_scroll_cell(&term, bottom + 1, x, false) || test_terminal_scroll_cell(&term, bottom + 1, x, true))) { ++bottom; }
     CHECK(bottom > top && bottom < term.rows - 3);
-    mouse_at(x, bottom); test_terminal_expect(&term, "Rows 3-4/15");
-    test_terminal_send(&term, "\033OH"); test_terminal_expect(&term, "Rows 1-2/15"); settle();
+    mouse_at(x, bottom); test_terminal_expect(&term, "Rows 3-4/17");
+    test_terminal_send(&term, "\033OH"); test_terminal_expect(&term, "Rows 1-2/17"); settle();
     CHECK(test_terminal_find_scrollbar(&term, true, &x, &y));
     char event[80];
     (void)snprintf(event, sizeof event, "\033[<0;%d;%dM", x + 1, y + 1); test_terminal_send(&term, event); settle();
     (void)snprintf(event, sizeof event, "\033[<32;%d;%dM", x + 1, bottom + 1); test_terminal_send(&term, event); settle();
     (void)snprintf(event, sizeof event, "\033[<0;%d;%dm", x + 1, bottom + 1); test_terminal_send(&term, event);
-    test_terminal_expect(&term, "Rows 14-15/15"); clean_key_borders();
+    test_terminal_expect(&term, "Rows 16-17/17"); clean_key_borders();
     /* Scrolling away must retain Continue as the Enter target. */
     test_terminal_send(&term, "\r"); test_terminal_expect(&term, "Press a key.");
     test_terminal_expect(&term, "Continue");
     test_terminal_send(&term, "\033"); test_terminal_expect(&term, "Capture cancelled.");
+    test_terminal_send(&term, "\033OH");
+    for (int i = 0; i < 15; ++i) { test_terminal_send(&term, "\033OB"); }
+    settle();
     capture(15); test_terminal_send(&term, "\033"); test_terminal_expect(&term, "Capture cancelled.");
     test_terminal_send(&term, "\033[<65;50;10M\r"); test_terminal_expect(&term, "Press a key.");
     test_terminal_expect(&term, "Previous pane");
@@ -334,8 +337,8 @@ static void native_bindings(const char *binary, const char *fixture)
     char mouse[64]; (void)snprintf(mouse, sizeof mouse, "\033[<0;%d;%dM", x + 12, y + 4);
     test_terminal_send(&term, mouse); test_terminal_expect(&term, "CONTENT FOCUS");
     (void)snprintf(mouse, sizeof mouse, "\033[<0;%d;%dm", x + 12, y + 4); test_terminal_send(&term, mouse);
-    test_terminal_send(&term, "\006"); test_terminal_expect(&term, "instruction stepping");
-    test_terminal_send(&term, "\010"); test_terminal_expect(&term, "source stepping");
+    test_terminal_send(&term, "\006"); test_terminal_expect(&term, "Disassembly [step]");
+    test_terminal_send(&term, "\010"); test_terminal_expect(&term, "Source [step]");
     test_terminal_send(&term, "\021"); test_terminal_expect(&term, "Quit application?");
     click("Close session"); stop();
     custom_terminal_bindings(binary);

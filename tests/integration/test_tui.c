@@ -138,8 +138,8 @@ int main(int argc, char *argv[])
 
     test_terminal_start(&term, binary, "xterm-256color", false);
     preview(&term, 0);
-    /* Seven tools + Session/Quit, then the first pane's two tabs and menu. */
-    for (int i = 0; i < 10; ++i) { test_terminal_send(&term, "\t"); }
+    /* Seven tools + Help/Session/Quit, then the first pane's two tabs and menu. */
+    for (int i = 0; i < 11; ++i) { test_terminal_send(&term, "\t"); }
     test_terminal_send(&term, "\r");
     test_terminal_expect(&term, "NOT IMPLEMENTED");
     test_terminal_send(&term, "\033OC\r");

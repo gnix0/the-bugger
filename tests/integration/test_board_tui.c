@@ -53,7 +53,8 @@ int main(int argc, char **argv)
     test_terminal_send(&t, "\t\025"); test_terminal_send(&t, argv[3]);
     test_terminal_click(&t, "< Yes - managed process >"); test_terminal_expect(&t, "No - existing server");
     test_terminal_click(&t, "Review session"); test_terminal_expect(&t, "Connect to existing server");
-    test_terminal_click(&t, "[ Connect ]"); test_terminal_expect(&t, "LIVE OPENOCD"); test_terminal_expect(&t, "LIVE | Stopped");
+    test_terminal_click(&t, "[ Connect ]");
+    test_terminal_expect(&t, "Embedded target - OpenOCD"); test_terminal_expect(&t, "LIVE | Stopped");
     console(&t, "hbreak fixture_checkpoint"); test_terminal_expect(&t, "Hardware assisted breakpoint");
     test_terminal_click(&t, "Continue"); test_terminal_expect(&t, "breakpoint-hit"); test_terminal_expect(&t, "workload.c");
     test_terminal_click(&t, "Disassembly");
@@ -66,11 +67,11 @@ int main(int argc, char **argv)
     test_terminal_click_input(&t, "Go");
     test_terminal_send(&t, "\025&fixture_buffer\r");
     test_terminal_expect(&t, "31 37 20 53");
-    console(&t, "delete $bpnum"); test_terminal_expect(&t, "LIVE OPENOCD");
+    console(&t, "delete $bpnum"); test_terminal_expect(&t, "Embedded target - OpenOCD");
     test_terminal_click(&t, "Reset"); test_terminal_expect(&t, "Reset and halt target?");
-    test_terminal_click(&t, "Cancel"); test_terminal_expect(&t, "LIVE OPENOCD");
-    test_terminal_resize(&t, 28, 110); test_terminal_expect(&t, "LIVE OPENOCD");
-    test_terminal_resize(&t, 55, 200); test_terminal_expect(&t, "LIVE OPENOCD");
+    test_terminal_click(&t, "Cancel"); test_terminal_expect(&t, "Embedded target - OpenOCD");
+    test_terminal_resize(&t, 28, 110); test_terminal_expect(&t, "Embedded target - OpenOCD");
+    test_terminal_resize(&t, 55, 200); test_terminal_expect(&t, "Embedded target - OpenOCD");
     test_terminal_send(&t, "\021"); test_terminal_expect(&t, "Target on disconnect: Leave halted");
     test_terminal_click(&t, "Close session"); test_terminal_stop(&t, 0);
     CHECK(rmdir(settings) == 0);

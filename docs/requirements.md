@@ -164,7 +164,29 @@ extensions and their version targets are recorded in the roadmap:
 
 ## Interface constraints
 
-### Visual identity
+#### Keyboard interaction and contextual inspection
+
+Every implemented ordinary workflow remains reachable through controls with
+Tab/Shift+Tab, arrows, Enter and Escape. F2 enters/leaves a pane body; Ctrl+arrows
+moves between visible panes in either focus mode. Pane IDs/cycling reveal hidden
+columns. F1 exposes interaction help and Config retains the complete editable map.
+Shift+F10/right-click opens selected-row actions using the same dispatch and
+validation as pane controls. Local accelerators are shown only when applicable
+and do not intercept text editing. Temporarily unavailable actions remain
+explainable; unsupported operations stay unavailable.
+
+F4 and Alt+1/2/3 temporarily inspect minimized lower partners and restore layout
+and focus on dismissal, subject to explicit layout changes and normal model
+invalidation. Cached details and minimized state hints cause no target requests.
+Cross-pane transfers prepare reviewed destination drafts only; subsequent Go,
+Read, Add or Disassembly submission remains deliberate and independently validated.
+Memory Access opens existing exact-range review without granting permission or
+combining consent with a read. Symbol-bound transfers remain future F07 consumer
+work. Automatic native refresh, batch reading and reusable RAM consent are
+[post-Symbols investigations](roadmap.md#native-workflow-follow-up-after-symbols-explorer),
+not capabilities introduced by this interaction update.
+
+## Visual identity
 
 - The original v0.1.0 visual reference uses **Monokai Pro**. F19 adds selectable
   themes and makes **Catppuccin Macchiato** the default since v0.1.1 when no
@@ -291,17 +313,17 @@ dedicated simulator integration is planned.
 - Workspace arrow navigation follows visible control geometry: Left/Right stay
   in the visual row, Up/Down prefer aligned controls, and directions do not wrap.
   Tab/Shift+Tab traverse controls only. Enter activates focused tabs/buttons.
-  Content/scrollbar clicks explicitly acquire pane navigation; Escape/Tab or a
+  F2 or content/scrollbar clicks explicitly acquire pane navigation; Escape/Tab or a
   control/outside-pane click returns to controls. Content focus must be visible
   in color and monochrome, and hidden fullscreen controls are excluded.
-  While content is focused, Ctrl+arrows or optional Ctrl+h/j/k/l aliases transfer that focus to a
-  spatially neighboring visible pane, preserving viewports and stopping at edges.
+  In either focus mode, Ctrl+arrows or optional Ctrl+h/j/k/l aliases select a
+  spatially neighboring visible pane, preserving the focus mode and viewports and stopping at edges.
 - Config → Keybinds offers Vim-like input, disabled by default and independent of connection profiles. Enabling supplies unassigned h/j/k/l and Ctrl+h/j/k/l navigation aliases without overwriting custom keys; conflicts prevent the toggle. Fields enter Normal mode on focus; i/a/I/A enter Insert, Escape returns to Normal, and distinct field edges plus a footer identify the mode. Normal supports h/l, 0/$, w/b/e, x, dd to clear the field and D to delete through its end; j/k navigate controls. Pending d is canceled by other input, focus changes, paste and resize. Insert retains literal typing, Backspace and ordinary field editing. Enter submits and Tab changes focus in either mode. Undo, confirmed Restore Defaults/discard and Save cover this preference as well as mappings. No counts, general operators, macros or full editor emulation are required.
 - Ordinary and Vim Insert fields support Ctrl+A/E for line boundaries, Ctrl+K
   for deletion through the end and Meta+B/F for word motion. Ctrl+B/F/P/N follow
   Left/Right/Up/Down in fields, controls, lists and content without requiring Vim
   mode. Applicable saved Ctrl assignments take precedence; content transfers
-  retain their content-focus scope. This does not add Console history, a yank
+  apply outside workspace text fields. This does not add Console history, a yank
   buffer or full Readline compatibility.
 - Terminal/multiplexer constraints are real: test mouse click, scroll, drag/resize and function keys in tmux with mouse enabled; avoid assuming a browser-level right click or perfect function-key support in every terminal. Use explicit `...` menus if context clicks aren't reliably conveyed.
 - Do not overwrite user bindings for tmux. If tmux requires `set -g mouse on`, document it as an opt-in prerequisite.

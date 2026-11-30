@@ -415,7 +415,7 @@ int main(int argc, char *argv[])
 
     start(&term, argv[1], "vt100", true);
     /* Tab into Source menu, choose actions, then keyboard split below. */
-    for (int i = 0; i < 11; ++i) { test_terminal_send(&term, "\t"); }
+    for (int i = 0; i < 12; ++i) { test_terminal_send(&term, "\t"); }
     test_terminal_send(&term, "\r");
     test_terminal_expect(&term, "SHOW VIEW (DEMO)");
     for (int i = 0; i < 13; ++i) { test_terminal_send(&term, "\t"); }

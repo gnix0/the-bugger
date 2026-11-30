@@ -19,7 +19,11 @@ void tb_keybind_defaults(int keys[TB_BIND_COUNT])
     for (int i = 0; i < 9; ++i)
         keys[TB_BIND_PANE_1 + i] = 256 + '1' + i;
 
-    keys[TB_BIND_BACK] = 256 + 'q';
+    keys[TB_BIND_BACK]     = 256 + 'q';
+    keys[TB_BIND_HELP]     = 1;
+    keys[TB_BIND_CONTENT]  = 2;
+    keys[TB_BIND_ROW_MENU] = 22;
+    keys[TB_BIND_PEEK]     = 4;
 }
 
 
@@ -55,7 +59,11 @@ const char *tb_keybind_action(size_t action)
         "Back / close session",
         "Quit",
         "Next control",
-        "Previous control"
+        "Previous control",
+        "Interaction help",
+        "Content / controls",
+        "Selected row actions",
+        "Peek lower partner"
     };
 
     return action < TB_BIND_COUNT ? names[action] : "Unknown";

@@ -17,7 +17,7 @@ Memory shows bytes at a chosen address, alongside an ASCII rendering. It is usef
 ## Read a known object
 
 1. Stop the target and expand **Memory**, initially in the lower-left group.
-2. Click its inline input, showing **Enter memory address...** when empty.
+2. Tab to its inline input or click it, showing **Enter memory address...** when empty.
 3. Enter a known numeric address or supported address/pointer expression.
 4. Press Enter or click **Go**. Wait for the read result.
 
@@ -63,6 +63,12 @@ The fixture also exposes `memory_edge`, a pointer near the end of a mapped regio
 
 ## Temporary ranges
 
+**Access** (when it fits) or Content Focus `a` opens this review directly. The
+selected-row menu also exposes it. Escape returns to the invoking content or
+control context. Confirming a range never starts a read: use the separate Read
+or Go afterward. No automatic retry of a blocked request is introduced.
+
+
 Use a temporary range when you need to declare a known memory region and authorize inspection of it. Stop the target, then open **Options → Temporary ranges: Add / Inspect / Authorize / Revoke**. Each Memory pane has 16 session-only range slots. Creating a range does not read its contents.
 
 1. Choose **Add** to open a new entry for inspection, or select an existing entry in the list.
@@ -104,3 +110,20 @@ Every accepted Console command expires MMIO setup confirmation **and** range aut
 **Hardware watchpoint at selected row (first group)** opens a reviewed watchpoint request for that address/width. It does not monitor the entire displayed range. **Edit selected row** is restricted to eligible ordinary writable RAM; see [Editing values](14-editing_values.md). Search, export and comparison tools for Memory are not implemented; Console log export is a different feature.
 
 For raw stack storage with SP offsets and provenance, use [Stack](12-stack.md). For errors about unknown regions, unavailable bytes or stale data, see [Troubleshooting](19-troubleshooting.md#memory-and-mmio).
+
+## Contextual inspection
+
+F2 enters Memory content; Up/Down selects byte rows, Page keys move farther and
+Left/Right pans. Existing adjacent-block browsing remains subject to ordinary
+memory evidence. Shift+F10/right-click opens relevant actions. `i` shows cached
+draft/configured-address/range/error details with no access; `f` changes ordinary
+byte grouping, `r` refreshes (or explicitly reads one MMIO unit), `e` opens the
+existing ordinary-RAM edit review and `a` opens Access. Follow the actual menu
+hints if custom keys take precedence. Unsupported MMIO byte editing stays absent.
+
+A selected current byte-row address can be copied to a Disassembly input draft.
+Submitting that dialog is a separate bounded code request, never a PC change.
+Transfers into Memory only populate its frontend input: they neither evaluate
+an expression nor refresh the previous configured view. Replacing a populated
+draft requires an explicit destination choice. The displayed old sample and the
+new draft retain their different meanings until Go is deliberately requested.

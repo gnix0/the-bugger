@@ -31,7 +31,8 @@
 enum {
     MAX_CONTROLS = 1024,
     FIELD_SIZE   = 256,
-    FORM_FIELDS  = 9
+    FORM_FIELDS  = 9,
+    KEYBIND_HALF = (TB_BIND_COUNT + 1) / 2
 };
 
 /* Application key codes, separate from ncurses' standard/extended keys. */
@@ -43,7 +44,10 @@ enum {
     SGR_MOUSE,
     PASTE_BEGIN,
     WORD_BACK,
-    WORD_FORWARD
+    WORD_FORWARD,
+    PEEK_FIRST,
+    PEEK_SECOND,
+    PEEK_THIRD
 };
 
 typedef enum {
@@ -95,7 +99,11 @@ typedef enum {
     STACK_NAMES_PAGE,
     STACK_POINTS_PAGE,
     STACK_BOUNDS,
-    STACK_GUARD_PAGE
+    STACK_GUARD_PAGE,
+    ROW_MENU,
+    HELP_MENU,
+    TRANSFER_REVIEW,
+    ROW_DETAILS
 } Page_e;
 
 typedef enum {
@@ -138,6 +146,10 @@ typedef enum {
 } CodeAction_e;
 
 typedef enum {
+    INTERACTION,
+    TRANSFER_ACTION,
+    DETAILS_ACTION,
+    MENU_NOTE,
     CONFIG_OPEN,
     THEME_ACTION,
     KEY_ACTION,
@@ -256,6 +268,8 @@ typedef struct {
     ControlKind_e kind;
     int           value;
     int           pane;
+    int           shortcut;
+    const char   *unavailable;
 } PopupItem_t;
 
 
@@ -316,6 +330,41 @@ typedef struct {
     bool       resizing;
     bool       keyboard_focus;
     bool       synchronized_output;
+    bool       redraw_pending;
+    WINDOW    *input_window;
+    int        row_pane;
+    struct {
+        uint64_t          identity;
+        uint64_t          revision;
+        TbView_e          view;
+        int               row;
+        TbSessionState_e  state;
+        TbGdbGeneration_t generation;
+    } row_context;
+    struct {
+        char text[32768];
+        int  offset;
+    } details;
+    struct {
+        bool       active;
+        TbLayout_t layout;
+        int        pane;
+        int        content;
+        int        fullscreen;
+        Control_t  control;
+        int        lower;
+        int        execution_pane;
+        bool       instruction_mode;
+    } peek;
+    struct {
+        TbView_e          view;
+        int               source;
+        TbView_e          source_view;
+        int               row;
+        uint64_t          identity;
+        TbGdbGeneration_t generation;
+        char              expression[FIELD_SIZE];
+    } transfer;
     struct {
         bool               active;
         int                from;
@@ -418,6 +467,7 @@ typedef struct {
     int  break_pane;
     int  break_action;
     int  memory_pane;
+    bool memory_return_workspace;
     int  variable_pane;
     struct {
         bool              open;
@@ -518,6 +568,14 @@ typedef struct {
 } App_t;
 
 static void draw_vim_fields(App_t *app, bool underlay);
+static void interaction(App_t *app, Control_t control);
+static void transfer_action(App_t *app, Control_t control);
+static bool content_accelerator(App_t *app, wint_t key, bool special);
+static const char *action_unavailable(const App_t *app, Control_t control);
+static int action_shortcut(Control_t control);
+static void row_choices(App_t *app);
+static void row_details(App_t *app, int pane);
+static void help_choices(App_t *app);
 static bool start_session(App_t *app);
 static bool profile_capture(App_t *app);
 static bool profile_load(App_t *app, const TbProfile_t *profile);
@@ -571,7 +629,7 @@ static bool contextual_page(Page_e current)
 {
     return current == RESET_CONFIRM || current == SAVE_INPUT || current == CLOSE_CONFIRM ||
            (current >= CODE_MENU && current <= DATA_WATCH_INPUT) ||
-           (current >= MEMORY_RANGES && current <= STACK_GUARD_PAGE);
+           (current >= MEMORY_RANGES && current <= ROW_DETAILS);
 }
 
 
@@ -579,7 +637,8 @@ static bool dropdown_page(Page_e current)
 {
     return current == CODE_MENU || current == MEMORY_MENU || current == VARIABLE_MENU ||
            current == BREAK_MENU || current == STACK_MENU || current == STACK_NAMES_PAGE ||
-           current == STACK_POINTS_PAGE;
+           current == STACK_POINTS_PAGE || current == ROW_MENU || current == HELP_MENU ||
+           current == TRANSFER_REVIEW;
 }
 
 
@@ -876,16 +935,22 @@ static TbRect_t menu_card(App_t *app, int width, int height)
 
 static int paragraph_chunk(const char *text, int width)
 {
-    int count = (int)strlen(text);
-    if (count > width) {
-        count = width;
-        while (count > 0 && text[count] != ' ')
-            --count;
-        if (!count)
-            count = width;
-    }
+    if (width < 1)
+        return *text ? 1 : 0;
 
-    return count;
+    int count = 0;
+    while (count < width && text[count] && text[count] != '\n')
+        ++count;
+    if (text[count] == '\n')
+        return count ? count : 1;
+    if (!text[count])
+        return count;
+
+    int boundary = count;
+    while (boundary > 0 && text[boundary] != ' ')
+        --boundary;
+
+    return boundary ? boundary : count;
 }
 
 
@@ -894,7 +959,7 @@ static int paragraph_rows(const char *text, int width)
     int rows = 0;
     while (*text) {
         text += paragraph_chunk(text, width);
-        while (*text == ' ')
+        while (*text == ' ' || *text == '\n')
             ++text;
         ++rows;
     }
@@ -1000,7 +1065,7 @@ static void menu_paragraph(TbRect_t card, int row, int lines, const char *text, 
         (void)snprintf(part, sizeof(part), "%.*s", count, text);
         tb_text(card.y + row + line, card.x + 2, width, style, 0, part);
         text += count;
-        while (*text == ' ')
+        while (*text == ' ' || *text == '\n')
             ++text;
     }
 }
@@ -1061,8 +1126,9 @@ static void button(App_t *app, int y, int x, int width, const char *label, Contr
         x     += padding;
         width  = length < width ? length : width;
     }
+    bool unavailable = action_unavailable(app, app->controls[index]) != NULL;
     tb_text(y, x, width, index == app->focus ? TB_SELECTED : TB_SURFACE,
-            index == app->focus ? A_UNDERLINE | A_BOLD : 0, label);
+            (index == app->focus ? A_UNDERLINE | A_BOLD : 0U) | (unavailable ? A_DIM : 0U), label);
 }
 
 
@@ -1719,7 +1785,7 @@ static int keybind_chrome(void)
 
 static int keybind_rows(void)
 {
-    int total = COLS >= 112 ? 15 : TB_BIND_COUNT;
+    int total = COLS >= 112 ? KEYBIND_HALF : TB_BIND_COUNT;
     int rows  = (selection_menu_limit() - keybind_chrome()) / 3;
 
     return rows < 1 ? 1 : rows < total ? rows : total;
@@ -1738,7 +1804,7 @@ static void keybind_select(App_t *app, int action)
         return;
 
     int rows  = keybind_rows();
-    int local = COLS >= 112 ? action % 15 : action;
+    int local = COLS >= 112 ? action % KEYBIND_HALF : action;
 
     if (local < app->key_scroll)
         app->key_scroll = local;
@@ -1748,14 +1814,14 @@ static void keybind_select(App_t *app, int action)
 
     app->key_selected = action;
     app->count        = 0;      /* Rebuild focus for rows entering the viewport. */
-    app->focus        = (COLS >= 112 ? action / 15 * rows : 0) + local - app->key_scroll;
+    app->focus        = (COLS >= 112 ? action / KEYBIND_HALF * rows : 0) + local - app->key_scroll;
 }
 
 
 static void keybind_scroll(App_t *app, int offset)
 {
     int rows    = keybind_rows();
-    int total   = COLS >= 112 ? 15 : TB_BIND_COUNT;
+    int total   = COLS >= 112 ? KEYBIND_HALF : TB_BIND_COUNT;
     int maximum = total - rows;
 
     app->key_scroll = offset < 0 ? 0 : offset > maximum ? maximum : offset;
@@ -1851,7 +1917,7 @@ static void draw_keybinds(App_t *app)
 
     bool dual  = COLS >= 112, compact = COLS < 64, dense = LINES < 26;
     int  rows  = keybind_rows();
-    int  total = dual ? 15 : TB_BIND_COUNT;
+    int  total = dual ? KEYBIND_HALF : TB_BIND_COUNT;
 
     if (app->key_scroll > total - rows)
         app->key_scroll = total - rows;
@@ -1885,7 +1951,7 @@ static void draw_keybinds(App_t *app)
         tb_text(top + (dense ? 3 : 5), x, table_width - key_width, TB_CYAN, A_BOLD, "Action");
         tb_text(top + (dense ? 3 : 5), key_x + 1, key_width - 2, TB_CYAN, A_BOLD, "Key");
         for (int row = 0; row < rows; ++row) {
-            int action = table * 15 + app->key_scroll + row;
+            int action = table * KEYBIND_HALF + app->key_scroll + row;
             int y      = top + first_row + row * 3;
 
             if (action < 0 || action >= TB_BIND_COUNT)
@@ -2664,7 +2730,7 @@ static void code_focus(App_t *app, int pane)
 
 static void select_pane(App_t *app, int pane)
 {
-    if (!tb_layout_has_pane(&app->layout, pane))
+    if (pane < 0 || pane >= TB_MAX_PANES || !tb_layout_has_pane(&app->layout, pane))
         return;
 
     int root = tb_layout_root(&app->layout, pane);
@@ -2678,6 +2744,7 @@ static void select_pane(App_t *app, int pane)
 
 static void reset_lower(App_t *app)
 {
+    app->peek.active = false;
     memset(app->assembly_columns, 0, sizeof(app->assembly_columns));
     memset(app->layout.lower_open, 0, sizeof(app->layout.lower_open));
     memset(app->layout.lower_height, 0, sizeof(app->layout.lower_height));
@@ -3443,13 +3510,19 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
         const TbContextSnapshot_t *s     = tb_context_snapshot(tb_session_context(app->debugger));
 
         (void)snprintf(
-            header, sizeof(header), "%s | T%s frame %d | * changed ? read required ! unavailable%s",
+            header, sizeof(header), "%s | T%s frame %d%s",
             tb_session_state(app->debugger) != TB_SESSION_STOPPED || s->stale ? "STALE"
                 : stale ? "READ REQUIRED"
                 : "LIVE",
             s->selected_thread, s->selected.level, tb_variables_limited(v, kind) ? " | limited" : "");
-        tb_text(rect.y + 1, rect.x + 1, rect.w - 2, *error || stale ? TB_ORANGE : TB_MUTED, 0,
-                *error ? error : header);
+        TbVariableEditState_e edit = tb_variables_edit_state(v);
+        bool needs_verification = index == app->variable_pane &&
+            (edit == TB_VARIABLE_EDIT_UNCERTAIN || edit == TB_VARIABLE_EDIT_PENDING ||
+             (edit == TB_VARIABLE_EDIT_ACKNOWLEDGED && stale));
+        tb_text(rect.y + 1, rect.x + 1, rect.w - 2,
+                needs_verification || *error || stale ? TB_ORANGE : TB_MUTED, 0,
+                needs_verification && *tb_variables_edit_error(v) ? tb_variables_edit_error(v)
+                    : *error ? error : header);
         tb_text(rect.y + 2, rect.x + 1, rect.w - 2, TB_MUTED, 0,
                 "    Name                     Type               Value");
 
@@ -3603,14 +3676,19 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
                 offset = strlen(text);
 
             tb_text(rect.y + 4 + i, rect.x + 1, app->body_width[index], stale ? TB_MUTED : TB_CYAN,
-                    data->mmio && pane->row[TB_MEMORY] == i + scroll.offset ? A_UNDERLINE : 0, text + offset);
+                    app->content_pane == index && pane->row[TB_MEMORY] == i + scroll.offset
+                        ? A_UNDERLINE : 0, text + offset);
             if (!stale) {
-                tb_text(rect.y + 4 + i, rect.x + 1, app->body_width[index], TB_PANEL, 0, text + offset);
+                tb_text(rect.y + 4 + i, rect.x + 1, app->body_width[index], TB_PANEL,
+                        app->content_pane == index && pane->row[TB_MEMORY] == i + scroll.offset
+                            ? A_UNDERLINE : 0,
+                        text + offset);
                 if (offset < 18) {
                     tb_text(rect.y + 4 + i, rect.x + 1,
                             18 - (int)offset < app->body_width[index] ? 18 - (int)offset
                                 : app->body_width[index],
-                            TB_PURPLE, 0, text + offset);
+                            TB_PURPLE, app->content_pane == index && pane->row[TB_MEMORY] == i + scroll.offset
+                                ? A_UNDERLINE : 0, text + offset);
                 }
 
                 const char *ascii = strchr(text, '|');
@@ -3619,8 +3697,9 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
                     int    x     = start > offset ? (int)(start - offset) : 0;
 
                     if (x < app->body_width[index]) {
-                        tb_text(rect.y + 4 + i, rect.x + 1 + x, app->body_width[index] - x, TB_MUTED, 0,
-                                text + (offset > start ? offset : start));
+                        tb_text(rect.y + 4 + i, rect.x + 1 + x, app->body_width[index] - x, TB_MUTED,
+                                app->content_pane == index && pane->row[TB_MEMORY] == i + scroll.offset
+                                    ? A_UNDERLINE : 0, text + (offset > start ? offset : start));
                     }
                 }
             }
@@ -3637,6 +3716,8 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
         int x = data->mmio ? 13 : 11;
         button(app, rect.y + rect.h - 1, rect.x + x, rect.w - x - 1 < 9 ? rect.w - x - 1 : 9, " Options ",
                MEMORY_ACTION, 6, index);
+        if (rect.w >= x + 20)
+            button(app, rect.y + rect.h - 1, rect.x + x + 10, 9, " Access ", MEMORY_ACTION, 8, index);
         return;
     }
 
@@ -3775,6 +3856,7 @@ static bool exposed_control(const App_t *app, Control_t control)
 
 static void toggle_lower(App_t *app, int lower)
 {
+    app->peek.active = false;
     if (lower < 0 || lower >= 3)
         return;
 
@@ -3869,8 +3951,31 @@ static void draw_lower_bars(App_t *app)
             1
         }, FOCUS_PANE, pane, pane);
 
+        char text[96];
+        const char *attention = "";
+        TbView_e view = p->tabs[p->active];
+        if (app->live && view == TB_MEMORY) {
+            const TbMemoryView_t *memory = tb_memory_view(tb_session_memory(app->debugger), pane);
+            attention = memory->pending || memory->register_pending ? " [pending]"
+                : *memory->error || *memory->register_error ? " [!]"
+                : memory->configured && tb_memory_stale(tb_session_memory(app->debugger), pane)
+                ? " [stale]" : "";
+        } else if (app->live && (view == TB_LOCALS || view == TB_WATCHES)) {
+            TbVariableView_e kind = view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES;
+            TbVariables_t *variables = tb_session_variables(app->debugger);
+            size_t count = tb_variables_count(variables, kind);
+            for (size_t row = 0; row < count; ++row) {
+                const TbVariable_t *value = tb_variables_row(variables, kind, row);
+                if (value && !value->fresh) {
+                    attention = " [unread]";
+                    break;
+                }
+            }
+        }
+        (void)snprintf(text, sizeof(text), "%s%s", tb_view_names[view],
+                       (int)(strlen(tb_view_names[view]) + strlen(attention)) < bar.w - 7 ? attention : "");
         tb_text(bar.y, bar.x, bar.w - 7, app->focus == label ? TB_ACTIVE_TAB : TB_TAB,
-                app->focus == label ? A_UNDERLINE : 0, tb_view_names[p->tabs[p->active]]);
+                app->focus == label ? A_UNDERLINE : 0, text);
         button(app, bar.y, bar.x + bar.w - 7, 1, app->layout.lower_open[lower] ? "_" : "^", LOWER_TOGGLE,
                lower, pane);
         button(app, bar.y, bar.x + bar.w - 5, 4, "...", MENU, 0, pane);
@@ -3900,7 +4005,10 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
         int  tab = (pane->active + pass) % pane->count;
         char label[64];
 
-        (void)snprintf(label, sizeof(label), " %s ", tb_view_names[pane->tabs[tab]]);
+        bool stepping = app->live && pane_index == app->execution_pane && tab == pane->active &&
+            pane->tabs[tab] == (app->instruction_mode ? TB_DISASSEMBLY : TB_SOURCE);
+        (void)snprintf(label, sizeof(label), " %s%s ", tb_view_names[pane->tabs[tab]],
+                       stepping ? " [step]" : "");
 
         int width     = (int)strlen(label);
         int available = rect.x + rect.w - (lower >= 0 ? 8 : 6) - x;
@@ -3937,7 +4045,9 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
                 : pane_index == app->demo.pane ? ">"
                 : " ");
     if (app->fullscreen_source == pane_index) {
-        tb_text(rect.y, rect.x + 1, rect.w - 16, TB_ACTIVE_TAB, A_BOLD, "Source | fullscreen");
+        tb_text(rect.y, rect.x + 1, rect.w - 16, TB_ACTIVE_TAB, A_BOLD,
+                app->live && app->execution_pane == pane_index && !app->instruction_mode
+                    ? "Source | fullscreen [step]" : "Source | fullscreen");
         button(app, rect.y, rect.x + rect.w - 14, 13, "[ Restore ]", CODE_ACTION, CODE_FULLSCREEN,
                pane_index);
     } else {
@@ -4003,38 +4113,27 @@ static int toolbar_last_row(char actions[7][64], int reserve)
 }
 
 
-static void draw_workspace_status(const App_t *app, int notice_y, int target_y)
+static void draw_workspace_status(const App_t *app, int y)
 {
+    char description[192];
+    bool owner_visible = app->live && app->execution_pane >= 0 && app->execution_pane < TB_MAX_PANES &&
+        exposed_pane(app, app->execution_pane) && app->panes[app->execution_pane].w >=
+            (app->instruction_mode ? 30 : 25) &&
+        app->demo.panes[app->execution_pane].tabs[app->demo.panes[app->execution_pane].active] ==
+            (app->instruction_mode ? TB_DISASSEMBLY : TB_SOURCE);
+    (void)snprintf(description, sizeof(description), "%s%s%s", session_names[app->session],
+                   !app->live ? " | DEMO: all values simulated"
+                       : owner_visible ? "" : " | ",
+                   !app->live || owner_visible ? ""
+                       : app->instruction_mode ? "instruction stepping (code pane hidden)"
+                       : "source stepping (code pane hidden)");
     tb_fill((TbRect_t) {
-        0,
-        notice_y,
-        COLS,
-        1
-    }, TB_NOTICE);
-    tb_text(notice_y, 1, COLS - 2, TB_NOTICE, 0,
-            app->live ? (app->session == 1
-                ? (app->instruction_mode
-                                 ? "LIVE OPENOCD | instruction stepping | live code, context and console"
-                                 : "LIVE OPENOCD | source stepping | live code, context and console")
-                : app->session == 2
-                ? (app->instruction_mode
-                                 ? "LIVE REMOTE | instruction stepping | live code, context and console"
-                                 : "LIVE REMOTE | source stepping | live code, context and console")
-                : app->instruction_mode
-                ? "LIVE NATIVE | instruction stepping | live code, context and console"
-                : "LIVE NATIVE | source stepping | live code, context and console")
-                : "DEMO / VISUAL REFERENCE  |  All values simulated. No debugger connected.");
-    tb_fill((TbRect_t) {
-        0,
-        target_y,
-        COLS,
-        1
+        .x = 0,
+        .y = y,
+        .w = COLS,
+        .h = 1
     }, TB_CHROME);
-    tb_text(target_y, 1, COLS - 20, TB_TARGET, 0, session_names[app->session]);
-    tb_text(target_y, COLS - 18, 17, TB_STATE, A_BOLD,
-            app->live ? tb_session_state_name(app->debugger)
-                : app->demo.running ? "Running / stale"
-                : "Paused (demo)");
+    tb_text(y, 1, COLS - 2, TB_TARGET, 0, description);
 }
 
 
@@ -4062,7 +4161,7 @@ static void draw_workspace(App_t *app)
 
     /* Keep the toolbar's row budget while making room for the closing controls. */
     int baseline_row   = toolbar_last_row(actions, 18);
-    int trailing_width = app->live ? 32 : 24;
+    int trailing_width = app->live ? 36 : 28;
     for (int i = 6; i >= 0 && toolbar_last_row(actions, trailing_width) > baseline_row; --i)
         (void)snprintf(actions[i], sizeof(actions[i]), " %s ", short_names[i]);
 
@@ -4087,6 +4186,7 @@ static void draw_workspace(App_t *app)
         x += width + 1;
     }
 
+    button(app, toolbar_top, COLS - (app->live ? 35 : 27), 3, " ? ", INTERACTION, TB_BIND_HELP, -1);
     if (app->live)
         button(app, toolbar_top, COLS - 31, 7, " Setup ", SETUP_ACTION, 0, 0);
 
@@ -4094,8 +4194,6 @@ static void draw_workspace(App_t *app)
     button(app, toolbar_top, COLS - 7, 6, " Quit ", QUIT, 0, 0);
 
     int notice_y = ++y;
-    int target_y = ++y;
-
     ++y;
 
     TbRect_t area = {
@@ -4128,7 +4226,7 @@ static void draw_workspace(App_t *app)
     /* Reuse the existing pre-pane blank row without moving the layout.
      * Compact layouts need that row for their pane selector. */
     int status_gap = COLS >= 124 && (tiled || fullscreen) ? 1 : 0;
-    draw_workspace_status(app, notice_y + status_gap, target_y + status_gap);
+    draw_workspace_status(app, notice_y + status_gap);
     if (app->live) {
         bool threads = false, frames = false, registers = false, locals = false, watches = false;
         for (int i = 0; i < app->layout.count; ++i) {
@@ -4228,17 +4326,27 @@ static void draw_workspace(App_t *app)
         draw_lower_bars(app);
 
     char footer[256];
+    char help[24];
+    char content[24];
+    char actions_key[24];
+    char hints[256];
     workspace_message(app, footer);
-    draw_footer_spaced(
-        footer,
-        app->content_pane >= 0
-            ? "CONTENT FOCUS | Ctrl+arrows: pane | Esc: controls | arrows / custom keys: browse | Ctrl+Q "
-            "quit app"
-            : fullscreen ? "Source fullscreen | Esc or Restore: tiled workspace | Ctrl+Q quit app"
-            : app->resizing ? "Resize: Tab selects divider | arrows move | Enter / Esc finish"
-            : app->live ? "Console: Command + Enter / Send | Save Log | Ctrl+Q quit app"
-            : "DEMO | ... pane actions | drag dividers | q launcher | Ctrl+Q quit app",
-        TB_HINT_TEXT, TB_HINT_TEXT, true);
+    tb_keybind_name(app->preferences.keys[TB_BIND_HELP], help, sizeof(help));
+    tb_keybind_name(app->preferences.keys[TB_BIND_CONTENT], content, sizeof(content));
+    tb_keybind_name(app->preferences.keys[TB_BIND_ROW_MENU], actions_key, sizeof(actions_key));
+    if (app->resizing) {
+        (void)snprintf(hints, sizeof(hints),
+                       "Resize: Tab selects divider | arrows move | Enter / Esc finish");
+    } else if (app->peek.active) {
+        (void)snprintf(hints, sizeof(hints), "PEEK | Esc restores layout/focus | %s actions | %s help",
+                       actions_key, help);
+    } else if (app->content_pane >= 0) {
+        (void)snprintf(hints, sizeof(hints), "CONTENT FOCUS | %s actions | Esc controls | %s help",
+                       actions_key, help);
+    } else {
+        (void)snprintf(hints, sizeof(hints), "Controls | %s content | %s help | Ctrl+Q quit", content, help);
+    }
+    draw_footer_spaced(footer, hints, TB_HINT_TEXT, TB_HINT_TEXT, true);
 
     TbRect_t frame_panes[TB_MAX_PANES + 3];
     memcpy(frame_panes, app->panes, sizeof(app->panes));
@@ -4298,7 +4406,7 @@ static void image_review_text(const char *text, TbRect_t card, int offset, int *
 
         ++*row;
         text += count;
-        while (*text == ' ')
+        while (*text == ' ' || *text == '\n')
             ++text;
     }
 }
@@ -5254,17 +5362,440 @@ static void popup_item(App_t *app, const char *label, ControlKind_e kind, int va
         return;
 
     PopupItem_t *item = &app->popup.items[app->popup.count++];
+    *item = (PopupItem_t) {0};
     (void)snprintf(item->label, sizeof(item->label), "%s", label);
     item->kind  = kind;
     item->value = value;
     item->pane  = pane;
+    Control_t control = {
+        .kind  = kind,
+        .value = value,
+        .pane  = pane
+    };
+    item->shortcut = action_shortcut(control);
+    for (int i = 0; item->shortcut && i < TB_BIND_COUNT; ++i) {
+        if (app->preferences.keys[i] == item->shortcut)
+            item->shortcut = 0;
+    }
+    item->unavailable = action_unavailable(app, control);
+}
+
+
+static bool transfer_expression(const App_t *app, int pane, char *text, size_t capacity)
+{
+    if (!app->live || pane < 0 || pane >= TB_MAX_PANES || !capacity)
+        return false;
+
+    const TbDemoPane_t *tile = &app->demo.panes[pane];
+    TbView_e           view = tile->tabs[tile->active];
+    int                row  = tile->row[view];
+    if (row < 0)
+        return false;
+
+    if (view == TB_LOCALS || view == TB_WATCHES) {
+        return tb_variables_expression(view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES,
+            tb_session_variables(app->debugger), (size_t)row, text, capacity);
+    }
+
+    uint64_t address = 0;
+    if (view == TB_REGISTERS) {
+        const TbRegister_t *sample = tb_registers_row(tb_session_registers(app->debugger), (size_t)row);
+        bool symbol = false;
+        unsigned bits = tb_session_capabilities(app->debugger)->address_bits;
+        if (!sample || !sample->fresh || !sample->available || sample->truncated ||
+            tb_registers_stale(tb_session_registers(app->debugger)) || !bits || bits > 64 ||
+            strncmp(sample->value, "0x", 2) != 0 || !tb_code_location(sample->value, &address, &symbol) ||
+            symbol || (bits < 64 && address >= (UINT64_C(1) << bits)))
+            return false;
+    } else if (view == TB_MEMORY) {
+        const TbMemoryView_t *sample = tb_memory_view(tb_session_memory(app->debugger), pane);
+        if (sample->mmio) {
+            if (!tb_memory_unit_address(tb_session_memory(app->debugger), pane, (size_t)row, &address))
+                return false;
+        } else {
+            if (!sample->ready || tb_memory_stale(tb_session_memory(app->debugger), pane) ||
+                (size_t)row >= (sample->data_size + TB_MEMORY_ROW - 1) / TB_MEMORY_ROW ||
+                (uint64_t)row > (UINT64_MAX - sample->address) / TB_MEMORY_ROW)
+                return false;
+            address = sample->address + (uint64_t)row * TB_MEMORY_ROW;
+        }
+    } else if (view == TB_DISASSEMBLY) {
+        const TbCodeView_t *code = tb_code_view(tb_session_code(app->debugger), pane);
+        TbCodeRow_t rows[TB_CODE_ROWS];
+        size_t count = tb_code_rows(code, rows);
+        if ((size_t)row >= count || rows[row].kind != TB_CODE_INSTRUCTION ||
+            rows[row].instruction >= code->instruction_count || code->stale)
+            return false;
+        address = code->instructions[rows[row].instruction].numeric;
+    } else if (view == TB_CALL_STACK) {
+        const TbContextSnapshot_t *context = tb_context_snapshot(tb_session_context(app->debugger));
+        bool symbol = false;
+        if (!context->ready || context->stale || (size_t)row >= context->frame_count ||
+            !tb_code_location(context->frames[row].address, &address, &symbol) || symbol)
+            return false;
+    } else {
+        return false;
+    }
+
+    int size = snprintf(text, capacity, "0x%llx", (unsigned long long)address);
+
+    return size > 0 && (size_t)size < capacity;
+}
+
+
+static void transfer_choices(App_t *app)
+{
+    TbView_e view = app->transfer.view;
+    (void)snprintf(app->popup.title, sizeof(app->popup.title), "Copy to %s draft (no access)",
+                   tb_view_names[view]);
+    bool found = false;
+    for (int i = 0; i < app->layout.count; ++i) {
+        int pane = app->layout.order[i];
+        if (!tb_demo_has_view(&app->demo.panes[pane], view))
+            continue;
+        char label[160];
+        bool replace = view == TB_MEMORY && *app->memory_input[pane];
+        (void)snprintf(label, sizeof(label), "%s pane %d %s", replace ? "Replace draft in" : "Use",
+                       pane + 1, exposed_pane(app, pane) ? "(visible)" : "(reveal destination)");
+        popup_item(app, label, TRANSFER_ACTION, 3, pane);
+        found = true;
+    }
+    if (!found) {
+        int root = view == TB_MEMORY ? 3 : view == TB_WATCHES ? 4 : 1;
+        popup_item(app, "Add destination tab and prepare draft", TRANSFER_ACTION, 3,
+                   app->layout.root_focus[root]);
+    }
+}
+
+
+static int action_shortcut(Control_t control)
+{
+    int key = 0;
+    if (control.kind == VARIABLE_ACTION) {
+        const unsigned char keys[] = {'r', 'x', 'f', 'p', 'n', 'w', 'd', 'h'};
+        if (control.value >= 0 && control.value < 8)
+            key = keys[control.value];
+        if (control.value == 10)
+            key = 'e';
+        if (control.value == 11)
+            key = 'v';
+    } else if (control.kind == MEMORY_ACTION) {
+        const unsigned char keys[] = {'g', 'r', 'f', 'c', 'p', 'n', 0, 'h', 'a', 'e', 'r', 'v'};
+        if (control.value >= 0 && control.value <= 11)
+            key = keys[control.value];
+    } else if (control.kind == REGISTER_REFRESH || control.kind == CONTEXT_ARGUMENTS ||
+               control.kind == CONTEXT_REFRESH) {
+        key = 'r';
+    } else if (control.kind == REGISTER_FORMAT) {
+        key = 'f';
+    } else if (control.kind == REGISTER_EDIT_ACTION && !control.value) {
+        key = 'e';
+    } else if (control.kind == FRAME_DETAILS ||
+               (control.kind == DETAILS_ACTION && control.value == 0)) {
+        key = 'i';
+    } else if (control.kind == TOOL && control.value == TB_BREAKPOINT) {
+        key = 'b';
+    } else if (control.kind == CODE_ACTION) {
+        if (control.value == CODE_RUN_TO)
+            key = 't';
+        if (control.value == CODE_STOPPED || control.value == CODE_ASSEMBLY_STOP)
+            key = 's';
+        if (control.value == CODE_FIND)
+            key = '/';
+        if (control.value == CODE_CHOOSE_FILE || control.value == CODE_ADDRESS)
+            key = 'g';
+        if (control.value == CODE_FULLSCREEN)
+            key = 'z';
+    } else if (control.kind == BREAK_ACTION) {
+        const unsigned char keys[] = {0, 'e', 'd', 'c', 'n', 0, 'r', 'w'};
+        if (control.value >= 0 && control.value < 8)
+            key = keys[control.value];
+    } else if (control.kind == BODY) {
+        key = 's';
+    } else if (control.kind == STACK_ACTION) {
+        if (control.value == ST_READ)
+            key = 'r';
+        if (control.value == ST_DETAILS)
+            key = 'i';
+        if (control.value == ST_GROUP)
+            key = 'f';
+        if (control.value == ST_PERMISSIONS)
+            key = 'a';
+    }
+
+    return key && key != ' ' ? 256 + key : 0;
+}
+
+
+static uint64_t row_revision(const App_t *app, TbView_e view)
+{
+    if (!app->live)
+        return 0;
+
+    if (view == TB_LOCALS || view == TB_WATCHES)
+        return tb_variables_revision(tb_session_variables(app->debugger));
+    if (view == TB_STACK)
+        return tb_stack_revision(tb_session_stack(app->debugger));
+    if (view == TB_MEMORY)
+        return tb_memory_revision(tb_session_memory(app->debugger));
+    if (view == TB_REGISTERS)
+        return tb_registers_revision(tb_session_registers(app->debugger));
+    if (view == TB_CALL_STACK || view == TB_THREADS)
+        return tb_context_revision(tb_session_context(app->debugger));
+    if (view == TB_BREAKPOINTS)
+        return tb_break_revision(tb_session_breakpoints(app->debugger));
+    if (view == TB_SOURCE || view == TB_DISASSEMBLY)
+        return tb_code_revision(tb_session_code(app->debugger));
+
+    return 0;
+}
+
+
+static const char *action_unavailable(const App_t *app, Control_t control)
+{
+    int pane = control.pane;
+    if (app->page == ROW_MENU && control.kind != BACK && control.kind != INTERACTION &&
+        control.kind != MENU_NOTE && !(control.kind == TOOL && control.pane < 0)) {
+        TbView_e view = app->row_context.view;
+        TbGdbGeneration_t generation = app->live
+            ? tb_context_snapshot(tb_session_context(app->debugger))->generation : (TbGdbGeneration_t) {0};
+        if (!tb_layout_has_pane(&app->layout, pane) ||
+            app->layout.identities[pane] != app->row_context.identity ||
+            app->demo.panes[pane].tabs[app->demo.panes[pane].active] != view ||
+            app->demo.panes[pane].row[view] != app->row_context.row ||
+            row_revision(app, view) != app->row_context.revision ||
+            (app->live && tb_session_state(app->debugger) != app->row_context.state) ||
+            generation.session != app->row_context.generation.session ||
+            generation.stop != app->row_context.generation.stop ||
+            generation.context != app->row_context.generation.context)
+            return "The selected content changed; dismiss and reopen row actions.";
+    }
+    if (control.kind == TRANSFER_ACTION && control.value < 3) {
+        char expression[FIELD_SIZE];
+        return transfer_expression(app, pane, expression, sizeof(expression)) ? NULL
+            : "Select a supported root expression or a fresh complete numeric address; "
+              "child names are not paths.";
+    }
+    bool variable = control.kind == VARIABLE_ACTION && app->page != VARIABLE_EDIT;
+    bool memory = control.kind == MEMORY_ACTION;
+    bool register_action = control.kind == REGISTER_REFRESH || control.kind == REGISTER_EDIT_ACTION;
+    bool stack_read = control.kind == STACK_ACTION &&
+        (control.value == ST_READ || control.value == ST_FRAME || control.value == ST_NAMES);
+    bool code_run = control.kind == CODE_ACTION && control.value == CODE_RUN_TO;
+    if (!variable && !memory && !register_action && !stack_read && !code_run &&
+        control.kind != CONTEXT_ARGUMENTS &&
+        control.kind != FRAME_DETAILS && control.kind != BREAK_ACTION)
+        return NULL;
+    if (!app->live)
+        return "A live debugger session is required.";
+    if (pane < 0 || pane >= TB_MAX_PANES)
+        return "The selected pane is no longer available.";
+
+    TbSessionState_e state = tb_session_state(app->debugger);
+    bool stopped = state == TB_SESSION_STOPPED;
+    if (variable) {
+        TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+        TbVariableView_e kind = view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES;
+        const TbVariable_t *row = tb_variables_row(tb_session_variables(app->debugger), kind,
+                                                  (size_t)app->demo.panes[pane].row[view]);
+        if (control.value == 5 || (control.value == 6 && view == TB_WATCHES))
+            return NULL;
+        if (!stopped)
+            return "Halt the target before inspecting this value.";
+        if (!tb_variables_settled(tb_session_variables(app->debugger), kind) && control.value != 11)
+            return "Wait for the pending variable operation.";
+        if (control.value != 6 && control.value != 11 && !row)
+            return "Select an available variable row first.";
+        if ((control.value == 1 || control.value == 2 || control.value == 10) &&
+            (!row || !row->fresh || !row->available))
+            return "Read the selected value in the current context first.";
+        if ((control.value == 1 || control.value == 3 || control.value == 4) &&
+            (!row || !row->children))
+            return "The selected row has no expandable children.";
+    } else if (memory) {
+        const TbMemoryView_t *view = tb_memory_view(tb_session_memory(app->debugger), pane);
+        if (control.value == 2 || control.value == 3 || control.value == 6 || control.value == 8 ||
+            control.value == 11 || (control.value == 0 && (app->page == MEMORY_MENU || view->mmio)))
+            return NULL;
+        if (!stopped)
+            return "Halt the target before requesting a Memory read or edit.";
+        if (view->pending || view->register_pending)
+            return "Wait for the pending Memory operation.";
+        if (view->mmio && (control.value == 1 || control.value == 10)) {
+            TbMemory_t *model = tb_session_memory(app->debugger);
+            uint64_t address;
+            if (!tb_memory_unit_address(model, pane, (size_t)app->demo.panes[pane].row[TB_MEMORY], &address))
+                return "Select a declared MMIO unit first.";
+            if (!tb_memory_register_ready(model, pane, address, view->unit_width))
+                return "Review MMIO setup and this view's exact-width range consent; wait for pending reads.";
+        }
+        if (control.value == 1 && !view->configured && !view->mmio)
+            return "Enter a Memory address and use Go first.";
+        if ((control.value == 7 || control.value == 9) && !view->mmio &&
+            (!view->ready || tb_memory_stale(tb_session_memory(app->debugger), pane)))
+            return "Read a current Memory range before selecting a row.";
+        if (control.value == 9 && view->mmio)
+            return "MMIO byte editing is unsupported.";
+    } else if (register_action) {
+        if (!stopped && control.kind == REGISTER_EDIT_ACTION)
+            return "Halt the target before requesting CPU-register access.";
+        if (control.kind == REGISTER_EDIT_ACTION && control.value == 0) {
+            const TbRegister_t *row = tb_registers_row(tb_session_registers(app->debugger),
+                (size_t)app->demo.panes[pane].row[TB_REGISTERS]);
+            if (!row || !row->fresh || !row->available || row->truncated)
+                return "Refresh and select a complete CPU-register sample first.";
+        }
+    } else if (stack_read) {
+        const TbStackView_t *view = tb_stack_view(tb_session_stack(app->debugger), pane);
+        if (!stopped)
+            return "Halt the target before requesting Stack data.";
+        if (view->reading)
+            return "Wait for or cancel the pending Stack operation.";
+    } else if (code_run) {
+        if (!stopped)
+            return "Halt the target before Run to Selected.";
+        const TbDemoPane_t *tile = &app->demo.panes[pane];
+        TbView_e view = tile->tabs[tile->active];
+        const TbCodeView_t *code = tb_code_view(tb_session_code(app->debugger), pane);
+        if (view == TB_SOURCE && (!*code->path || tile->row[view] < 0 ||
+                                  (size_t)tile->row[view] >= code->line_count))
+            return "Select a source location first.";
+        if (view == TB_DISASSEMBLY) {
+            char expression[FIELD_SIZE];
+            if (!transfer_expression(app, pane, expression, sizeof(expression)))
+                return "Select a current instruction row first.";
+        }
+    } else if (control.kind == CONTEXT_ARGUMENTS) {
+        const TbContextSnapshot_t *context = tb_context_snapshot(tb_session_context(app->debugger));
+        if (!stopped || !context->ready || context->stale)
+            return "Halt and select a current frame before reading arguments.";
+        if (app->page == ROW_MENU) {
+            int row = app->demo.panes[pane].row[TB_CALL_STACK];
+            if (row < 0 || (size_t)row >= context->frame_count ||
+                context->frames[row].level != context->selected.level)
+                return "Select this frame with Enter before requesting its arguments.";
+        }
+    } else if (control.kind == FRAME_DETAILS) {
+        const TbContextSnapshot_t *context = tb_context_snapshot(tb_session_context(app->debugger));
+        int row = app->demo.panes[pane].row[TB_CALL_STACK];
+        if (row < 0 || (size_t)row >= context->frame_count)
+            return "Select a cached frame first.";
+    } else if (control.kind == BREAK_ACTION && control.value >= 1 && control.value <= 4) {
+        if (tb_break_busy(tb_session_breakpoints(app->debugger)))
+            return "Wait for breakpoint reconciliation.";
+        if (!tb_break_row(tb_session_breakpoints(app->debugger),
+                         (size_t)app->demo.panes[pane].row[TB_BREAKPOINTS]))
+            return "Select a breakpoint first.";
+    }
+
+    return NULL;
+}
+
+
+static void row_choices(App_t *app)
+{
+    int pane = app->row_pane;
+    TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+    (void)snprintf(app->popup.title, sizeof(app->popup.title), "%s row actions", tb_view_names[view]);
+    if (view == TB_LOCALS || view == TB_WATCHES) {
+        popup_item(app, "Read selected root", VARIABLE_ACTION, 0, pane);
+        popup_item(app, "Expand / collapse", VARIABLE_ACTION, 1, pane);
+        popup_item(app, "Format selected value", VARIABLE_ACTION, 2, pane);
+        popup_item(app, "Edit selected integer/bool", VARIABLE_ACTION, 10, pane);
+        popup_item(app, "Hardware data watchpoint...", VARIABLE_ACTION, 7, pane);
+        popup_item(app, "Copy expression to Memory draft (no read)", TRANSFER_ACTION, 0, pane);
+        popup_item(app, "Copy expression to Watch draft (unread)", TRANSFER_ACTION, 1, pane);
+    } else if (view == TB_MEMORY) {
+        bool mmio = app->live && tb_memory_view(tb_session_memory(app->debugger), pane)->mmio;
+        popup_item(app, mmio ? "Read selected MMIO unit (explicit hardware read)"
+                       : "Refresh this range (explicit read)", MEMORY_ACTION, mmio ? 10 : 1, pane);
+        if (!mmio)
+            popup_item(app, "Cycle grouping", MEMORY_ACTION, 2, pane);
+        popup_item(app, "Review temporary access ranges (no read)", MEMORY_ACTION, 8, pane);
+        if (!app->live || !tb_memory_view(tb_session_memory(app->debugger), pane)->mmio)
+            popup_item(app, "Edit selected ordinary-RAM row", MEMORY_ACTION, 9, pane);
+        popup_item(app, "Hardware watchpoint at selected row", MEMORY_ACTION, 7, pane);
+        popup_item(app, "Selected address to Disassembly draft", TRANSFER_ACTION, 2, pane);
+    } else if (view == TB_REGISTERS) {
+        popup_item(app, "Refresh CPU registers", REGISTER_REFRESH, 0, pane);
+        popup_item(app, "Cycle register format", REGISTER_FORMAT, 0, pane);
+        popup_item(app, "Review selected register edit", REGISTER_EDIT_ACTION, 0, pane);
+        popup_item(app, "Sampled address value to Memory draft", TRANSFER_ACTION, 0, pane);
+        popup_item(app, "Sampled address value to Disassembly draft", TRANSFER_ACTION, 2, pane);
+    } else if (view == TB_SOURCE || view == TB_DISASSEMBLY) {
+        popup_item(app, "Toggle breakpoint at selected location", TOOL, TB_BREAKPOINT, pane);
+        popup_item(app, "Run to selected location", CODE_ACTION, CODE_RUN_TO, pane);
+        popup_item(app, "Return to stopped context", CODE_ACTION,
+                   view == TB_SOURCE ? CODE_STOPPED : CODE_ASSEMBLY_STOP, pane);
+        if (view == TB_SOURCE) {
+            popup_item(app, "Find in current file", CODE_ACTION, CODE_FIND, pane);
+            popup_item(app, "Fullscreen / restore Source", CODE_ACTION, CODE_FULLSCREEN, pane);
+        } else {
+            popup_item(app, "Selected address to Memory draft", TRANSFER_ACTION, 0, pane);
+        }
+    } else if (view == TB_CALL_STACK) {
+        popup_item(app, "Select this inspection frame (no value read)", BODY, 0, pane);
+        popup_item(app, "Cached frame details / provenance", FRAME_DETAILS, 0, pane);
+        popup_item(app, "Read selected frame arguments", CONTEXT_ARGUMENTS, 0, pane);
+        popup_item(app, "Frame address to Disassembly draft", TRANSFER_ACTION, 2, pane);
+    } else if (view == TB_THREADS) {
+        popup_item(app, "Refresh thread/context metadata", CONTEXT_REFRESH, 0, pane);
+        popup_item(app, "Select this thread", BODY, 0, pane);
+    } else if (view == TB_STACK) {
+        popup_item(app, "Complete row details / provenance", STACK_ACTION, ST_DETAILS, pane);
+        popup_item(app, "Read exact window", STACK_ACTION, ST_READ, pane);
+        popup_item(app, "Cycle grouping (no read)", STACK_ACTION, ST_GROUP, pane);
+        popup_item(app, "Review temporary access ranges", STACK_ACTION, ST_PERMISSIONS, pane);
+    } else if (view == TB_BREAKPOINTS) {
+        popup_item(app, "Enable / disable selected", BREAK_ACTION, 1, pane);
+        popup_item(app, "Remove selected", BREAK_ACTION, 2, pane);
+        popup_item(app, "Edit condition", BREAK_ACTION, 3, pane);
+        popup_item(app, "Set ignore count", BREAK_ACTION, 4, pane);
+    } else if (view == TB_CONSOLE) {
+        popup_item(app, "Save retained session log", SAVE_OPEN, 0, pane);
+    } else {
+        popup_item(app, "This view is not implemented", MENU_NOTE, 0, pane);
+    }
+    if (view == TB_LOCALS || view == TB_WATCHES || view == TB_MEMORY || view == TB_REGISTERS ||
+        view == TB_SOURCE || view == TB_DISASSEMBLY)
+        popup_item(app, "Complete cached details / safety", DETAILS_ACTION, 0, pane);
+    if (view == TB_WATCHES)
+        popup_item(app, "Remove selected watch", VARIABLE_ACTION, 6, pane);
+    popup_item(app, "Pane controls / resize / docking", INTERACTION, TB_BIND_COUNT, pane);
+}
+
+
+static void help_choices(App_t *app)
+{
+    (void)snprintf(app->popup.title, sizeof(app->popup.title), "Keyboard and interaction help");
+    for (int ordinal = 0; ordinal < TB_BIND_COUNT; ++ordinal) {
+        int i = ordinal < 4 ? TB_BIND_HELP + ordinal : ordinal - 4;
+        if (ordinal >= 4 && i >= TB_BIND_LEFT)
+            continue;
+        char key[24];
+        char label[160];
+        tb_keybind_name(app->preferences.keys[i], key, sizeof(key));
+        (void)snprintf(label, sizeof(label), "%s: %s", tb_keybind_action((size_t)i), key);
+        popup_item(app, label, MENU_NOTE, 0, 0);
+    }
+    popup_item(app, "Ctrl+arrows: visible neighboring pane, controls or content", MENU_NOTE, 0, 0);
+    popup_item(app, "Tab: controls | Enter: activate | Esc: return / cancel", MENU_NOTE, 0, 0);
+    popup_item(app, "Alt+1/2/3: peek lower column | Esc: restore", MENU_NOTE, 0, 0);
+    popup_item(app, "Row actions show shortcuts; letters stay literal in fields", MENU_NOTE, 0, 0);
+    popup_item(app, "Config > Keybinds: complete editable keymap", MENU_NOTE, 0, 0);
 }
 
 
 static void context_choices(App_t *app)
 {
     app->popup.count = 0;
-    if (app->menu >= 0) {
+    if (app->page == TRANSFER_REVIEW) {
+        transfer_choices(app);
+    } else if (app->page == ROW_MENU) {
+        row_choices(app);
+    } else if (app->page == HELP_MENU) {
+        help_choices(app);
+    } else if (app->menu >= 0) {
         int pane = app->menu;
         const char *const actions[] = {
             "Split right", "Split below", "Close selected tab", "Close split pane",
@@ -5283,6 +5814,8 @@ static void context_choices(App_t *app)
                                ? " [not implemented]" : "");
             popup_item(app, label, app->menu_actions ? PANE_ACTION : SHOW_VIEW, i, pane);
         }
+        if (app->menu_actions)
+            popup_item(app, "Expand / minimize lower partner", INTERACTION, TB_BIND_COUNT + 1, pane);
         popup_item(app, app->menu_actions ? "< Show views" : "Pane actions >", MENU_SECTION, 0, pane);
     } else if (app->page == CODE_MENU) {
         const TbDemoPane_t *tile = &app->demo.panes[app->code_pane];
@@ -5408,12 +5941,28 @@ static void context_choices(App_t *app)
 
 static void draw_context_list(App_t *app)
 {
+    bool retain = app->popup.list && app->popup.selected >= 0 &&
+                  app->popup.selected < app->popup.count;
+    PopupItem_t previous = retain ? app->popup.items[app->popup.selected] : (PopupItem_t) {0};
+
     context_choices(app);
     int count = app->popup.count;
+    if (retain) {
+        app->popup.selected = count - 1;
+        for (int i = 0; i < count; ++i) {
+            const PopupItem_t *item = &app->popup.items[i];
+            if (item->kind == previous.kind && item->value == previous.value && item->pane == previous.pane) {
+                app->popup.selected = i;
+                break;
+            }
+        }
+    }
     int width = (int)strlen(app->popup.title) + 4;
     for (int i = 0; i < count; ++i) {
         int needed = (int)strlen(app->popup.items[i].label) +
-                     (app->popup.items[i].kind == SHOW_VIEW ? 6 : 4);
+                     (app->popup.items[i].kind == SHOW_VIEW ? 6 : 4) +
+                     (app->popup.items[i].shortcut ? 6 : 0) +
+                     (app->popup.items[i].unavailable ? 15 : 0);
         if (needed > width)
             width = needed;
     }
@@ -5467,6 +6016,21 @@ static void draw_context_list(App_t *app)
         } else {
             (void)add_control(app, (TbRect_t) {0}, item->kind, item->value, item->pane);
         }
+        if (i != count - 1 && i >= bar.offset && i < bar.offset + visible) {
+            int y = card.y + 1 + i - bar.offset;
+            TbStyle_e style = i == app->focus ? TB_SELECTED : TB_SURFACE;
+            int end = card.x + card.w - 3;
+            if (item->unavailable) {
+                tb_text(y, card.x + 1, card.w - 3, style, A_DIM, item->label);
+                tb_text(y, end - 13, 13, style, A_DIM | A_BOLD, "[unavailable]");
+                end -= 15;
+            }
+            if (item->shortcut) {
+                char key[24];
+                tb_keybind_name(item->shortcut, key, sizeof(key));
+                tb_text(y, end - (int)strlen(key), (int)strlen(key), style, A_BOLD, key);
+            }
+        }
     }
     if (bar.maximum > 0) {
         TbRect_t track = tb_scrollbar_track(card, false);
@@ -5479,7 +6043,18 @@ static void draw_context_list(App_t *app)
 static void draw_context_summary(const App_t *app)
 {
     char summary[1000];
-    if (app->page == MEMORY_MENU) {
+    int selected = app->popup.selected;
+    if (selected >= 0 && selected < app->popup.count && app->popup.items[selected].unavailable) {
+        tb_text(LINES - 2, 1, COLS - 2, TB_ORANGE, A_BOLD, app->popup.items[selected].unavailable);
+        return;
+    }
+    if (app->page == TRANSFER_REVIEW) {
+        tb_text(LINES - 2, 1, COLS - 2, TB_CYAN, 0, app->transfer.expression);
+        (void)snprintf(summary, sizeof(summary),
+                       "%s | Choose a destination; replacing a draft grants no access.",
+                       tb_session_state_name(app->debugger));
+        tb_text(LINES - 1, 1, COLS - 2, TB_MUTED, 0, summary);
+    } else if (app->page == MEMORY_MENU) {
         const TbMemoryView_t *view = tb_memory_view(tb_session_memory(app->debugger), app->memory_pane);
         (void)snprintf(summary, sizeof(summary), "Pane %d | requested range %u bytes | grouping %uB | %s",
                        app->memory_pane + 1, view->length, view->grouping,
@@ -5514,15 +6089,145 @@ static void draw_context_summary(const App_t *app)
                 .h = 2
             }, TB_WORKSPACE);
             tb_text(LINES - 2, 1, COLS - 2, TB_CYAN, 0, summary);
-            (void)snprintf(summary, sizeof(summary), "Value: %.800s", row->value);
+            (void)snprintf(summary, sizeof(summary), "%s | Value: %.800s",
+                           tb_session_state_name(app->debugger), row->value);
             tb_text(LINES - 1, 1, COLS - 2, row->fresh ? TB_GREEN : TB_MUTED, 0, summary);
         }
     }
 }
 
 
+static void row_details(App_t *app, int pane)
+{
+    if (pane < 0 || pane >= TB_MAX_PANES || !tb_layout_has_pane(&app->layout, pane))
+        return;
+
+    char raw[8192];
+    raw[0] = 0;
+    TbDemoPane_t *tile = &app->demo.panes[pane];
+    TbView_e view = tile->tabs[tile->active];
+    int row = tile->row[view];
+    if (!app->live) {
+        (void)snprintf(raw, sizeof(raw), "DEMO only. No target values, provenance or access permissions.");
+    } else if (view == TB_LOCALS || view == TB_WATCHES) {
+        TbVariableView_e kind = view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES;
+        TbVariables_t *variables = tb_session_variables(app->debugger);
+        const TbVariable_t *value = row < 0 ? NULL : tb_variables_row(variables, kind, (size_t)row);
+        (void)snprintf(raw, sizeof(raw),
+            "Cached variable details. %s\n%s\nName: %s\nType: %s\nValue: %s\n"
+            "* marks a changed sample; ? requires Read; ! is unavailable.\n"
+            "Read authorizes only the selected operation at the current stopped context. "
+            "Expansion may inspect pointed-to storage. A pointer does not establish ordinary RAM.\n"
+            "Edit state: %d. %s",
+            value && value->fresh ? "Sample recorded in the current context."
+                : "Unread or stale; no current value proven.",
+            tb_variables_error(variables, kind), value ? value->name : "No selected row",
+            value ? value->type : "", value ? value->value : "",
+            (int)tb_variables_edit_state(variables), tb_variables_edit_error(variables));
+    } else if (view == TB_MEMORY) {
+        TbMemory_t *memory = tb_session_memory(app->debugger);
+        const TbMemoryView_t *sample = tb_memory_view(memory, pane);
+        int written = snprintf(raw, sizeof(raw),
+            "Memory draft: %ls\nConfigured expression: %s\nAddress: 0x%llx. Requested: %u bytes. "
+            "Available: %zu bytes. %s\n%s\n%s\n"
+            "Unknown regions are not automatic-read permission. Mapping readability is not proof "
+            "of side-effect-free storage. MMIO requires its separate reviewed setup, exact width "
+            "and range consent. Writes require separate Review/Apply and explicit verification.\n%s\n",
+            app->memory_input[pane], sample->expression, (unsigned long long)sample->address,
+            sample->length, sample->readable,
+            tb_memory_stale(memory, pane) ? "STALE / UNREAD" : "Current sample",
+            sample->error, sample->register_error, tb_memory_edit_error(memory));
+        size_t used = written > 0 && (size_t)written < sizeof(raw) ? (size_t)written : 0;
+        for (unsigned i = 0; i < TB_MEMORY_RANGES; ++i) {
+            const TbMemoryRange_t *range = tb_memory_range(memory, pane, i);
+            if (!range || !range->used || used >= sizeof(raw))
+                continue;
+            written = snprintf(raw + used, sizeof(raw) - used,
+                "Range %u: [0x%llx, 0x%llx), %s, %s. Side effects: %s\n", i + 1,
+                (unsigned long long)range->begin, (unsigned long long)range->end,
+                range->policy == TB_MEMORY_MMIO ? "MMIO" : "ordinary declaration",
+                tb_memory_range_authorized(memory, pane, i) ? "authorized now" : "not authorized",
+                *range->risks ? range->risks : "UNKNOWN");
+            if (written < 0 || (size_t)written >= sizeof(raw) - used)
+                break;
+            used += (size_t)written;
+        }
+    } else if (view == TB_REGISTERS) {
+        TbRegisters_t *registers = tb_session_registers(app->debugger);
+        const TbRegister_t *sample = row < 0 ? NULL : tb_registers_row(registers, (size_t)row);
+        (void)snprintf(raw, sizeof(raw),
+            "CPU register: %s\nCached value: %s\n%s\n%s\n%s\n"
+            "Register editability is not proof that every bit is physically writable. "
+            "Review/Apply is separate from explicit Verify. No automatic retry or rollback.",
+            sample ? sample->name : "No selected row", sample ? sample->value : "",
+            sample && sample->fresh && sample->available && !sample->truncated
+                ? "Complete current sample" : "Unavailable, stale or truncated sample",
+            tb_registers_error(registers), tb_registers_edit(registers)->message);
+    } else if (view == TB_SOURCE || view == TB_DISASSEMBLY) {
+        const TbCodeView_t *code = tb_code_view(tb_session_code(app->debugger), pane);
+        (void)snprintf(raw, sizeof(raw), "Source path: %s\n%s\n%s\n%s\n"
+            "Browsing does not move the program counter. Native physical Source/symbol actions "
+            "remain separate Symbol Engine consumer gates.", code->path, code->source_error,
+            code->assembly_error, code->stale ? "Historical / stale metadata" : "Current code context");
+    } else {
+        (void)snprintf(raw, sizeof(raw), "Use this view's existing details and action controls.");
+    }
+
+    size_t used = 0;
+    for (const char *part = raw; *part && used < sizeof(app->details.text) - 1;) {
+        size_t count = strcspn(part, "\n");
+        tb_code_safe(app->details.text + used, sizeof(app->details.text) - used, part, count);
+        used += strlen(app->details.text + used);
+        part += count;
+        if (*part && used < sizeof(app->details.text) - 1) {
+            app->details.text[used++] = '\n';
+            ++part;
+        }
+    }
+    app->details.text[used] = 0;
+    app->details.offset = 0;
+    page(app, ROW_DETAILS);
+}
+
+
+static void draw_row_details(App_t *app)
+{
+    TbRect_t card = menu_card(app, 100, LINES - 4);
+    int width = card.w - 4;
+    int visible = card.h - 5;
+    int total = paragraph_rows(app->details.text, width);
+    int maximum = total > visible ? total - visible : 0;
+    if (app->details.offset > maximum)
+        app->details.offset = maximum;
+    if (app->details.offset < 0)
+        app->details.offset = 0;
+
+    int row = 0;
+    const char *part = app->details.text;
+    while (*part) {
+        int length = paragraph_chunk(part, width);
+        if (row >= app->details.offset && row < app->details.offset + visible) {
+            char text[512];
+            (void)snprintf(text, sizeof(text), "%.*s", length, part);
+            tb_text(card.y + 2 + row - app->details.offset, card.x + 2, width, TB_PANEL, 0, text);
+        }
+        part += length;
+        while (*part == ' ' || *part == '\n')
+            ++part;
+        ++row;
+    }
+    (void)snprintf(app->popup.title, sizeof(app->popup.title), "Cached details / safety and provenance");
+    button(app, card.y + card.h - 2, card.x + 2, 10, "[ Back ]", BACK, 0, 0);
+    button(app, card.y + card.h - 2, card.x + 14, 12, "Previous", DETAILS_ACTION, -1, 0);
+    button(app, card.y + card.h - 2, card.x + 28, 10, "Next", DETAILS_ACTION, 1, 0);
+}
+
+
 static void draw_page(App_t *app)
 {
+    if (app->popup.restore && app->page == WORKSPACE && app->popup.base == WORKSPACE)
+        app->content_pane = app->popup.content;
+
     if (app->live && app->page != WORKSPACE && !app->popup.active) {
         for (int id = 0; id < TB_MAX_PANES; ++id) {
             bool inspecting = (stack_page(app->page) && id == app->stack_pane) ||
@@ -5568,7 +6273,10 @@ static void draw_page(App_t *app)
             app->cursor = cursor;
             app->popup.active = true;
         } else {
+            int content = app->content_pane;
+            app->content_pane = app->popup.content;
             draw_workspace(app);
+            app->content_pane = content;
             frame_display_present(app);
         }
         draw_vim_fields(app, true);
@@ -5576,7 +6284,7 @@ static void draw_page(App_t *app)
         for (int i = 0; i < app->count; ++i) {
             Control_t control = app->controls[i];
             if (control.kind == app->popup.trigger.kind && control.value == app->popup.trigger.value &&
-                control.pane == app->popup.trigger.pane) {
+                control.pane == app->popup.trigger.pane && control.kind != BODY) {
                 app->popup.trigger.rect = control.rect;
                 break;
             }
@@ -5607,6 +6315,8 @@ static void draw_page(App_t *app)
     } else if (app->page == SETUP_MENU || app->page == SETUP_SAVE || app->page == SETUP_INFO ||
                app->page == SETUP_RESTORE_REVIEW) {
         draw_setup(app);
+    } else if (app->page == ROW_DETAILS) {
+        draw_row_details(app);
     } else if (dropdown_page(app->page)) {
         draw_context_list(app);
     } else if (app->page == RAM_REVIEW) {
@@ -5710,9 +6420,14 @@ static void draw_page(App_t *app)
             tb_text(app->popup.card.y + 1, app->popup.card.x + 2, app->popup.card.w - 4,
                     TB_PINK, A_BOLD, app->popup.title);
         }
-        if (app->popup.active || app->popup.list)
-            draw_footer(footer_message(app), "Tab / arrows / Enter | Esc back | Ctrl+Q quit app",
-                        TB_STATUS_TEXT, TB_HINT_TEXT);
+        if (app->popup.active || app->popup.list) {
+            char hints[192];
+            (void)snprintf(hints, sizeof(hints), "%s%sTab / arrows / Enter | Esc back | Ctrl+Q quit app",
+                           app->live && app->popup.base == WORKSPACE
+                               ? tb_session_state_name(app->debugger) : "",
+                           app->live && app->popup.base == WORKSPACE ? " | " : "");
+            draw_footer(footer_message(app), hints, TB_STATUS_TEXT, TB_HINT_TEXT);
+        }
         if (app->popup.list)
             draw_context_summary(app);
         if (app->popup.restore && app->page == app->popup.base && app->menu < 0) {
@@ -5903,11 +6618,6 @@ static void draw_vim_fields(App_t *app, bool underlay)
 
 static void draw(App_t *app)
 {
-    if (app->synchronized_output) {
-        (void)fputs("\033[?2026h", stdout);
-        (void)fflush(stdout); /* ncurses may write directly to the descriptor. */
-    }
-
     bool      viewport = app->page == SCRIPT_LIST || (app->page == KEYBINDS && !app->key_confirm);
     bool      retain   = app->count > 0 && !app->menu_focus && !app->resizing && !viewport &&
                          !app->popup.list && !app->popup.restore;
@@ -5956,6 +6666,21 @@ static void draw(App_t *app)
         frame_display_present(app);
     sync_field(app);
     draw_vim_fields(app, false);
+
+    app->redraw_pending = true;
+}
+
+
+static void present(App_t *app)
+{
+    if (!app->redraw_pending)
+        return;
+
+    app->redraw_pending = false;
+    if (app->synchronized_output) {
+        (void)fputs("\033[?2026h", stdout);
+        (void)fflush(stdout);
+    }
     if (app->command_caret_y >= 0) {
         (void)curs_set(app->field_tracking && !app->field_insert ? 2 : 1);
         (void)leaveok(stdscr, FALSE);
@@ -6114,6 +6839,286 @@ static int content_direction(const App_t *app, wint_t key, bool special)
 }
 
 
+static int interaction_pane(const App_t *app)
+{
+    if (app->content_pane >= 0)
+        return app->content_pane;
+
+    if (app->focus >= 0 && app->focus < app->count) {
+        Control_t control = app->controls[app->focus];
+        if (control.kind == TAB || control.kind == MENU || control.kind == BODY ||
+            control.kind == MEMORY_FIELD || control.kind == COMMAND_FIELD)
+            return control.pane;
+        if (control.kind == FOCUS_PANE)
+            return control.value;
+    }
+
+    return app->demo.pane;
+}
+
+
+static void enter_content(App_t *app, int pane)
+{
+    if (pane < 0 || pane >= TB_MAX_PANES || !tb_layout_has_pane(&app->layout, pane))
+        return;
+
+    select_pane(app, pane);
+    app->content_pane = pane;
+    for (int i = 0; i < app->count; ++i) {
+        if (app->controls[i].kind == BODY && app->controls[i].pane == pane) {
+            app->focus = i;
+            break;
+        }
+    }
+}
+
+
+static void directional_pane(App_t *app, int direction)
+{
+    bool content = app->content_pane >= 0;
+    int  origin  = interaction_pane(app);
+    app->content_pane = origin;
+    int next = spatial_target(app, direction, true);
+    app->content_pane = content ? origin : -1;
+
+    if (next < 0 || next >= app->count || app->controls[next].kind != BODY)
+        return;
+
+    int pane = app->controls[next].pane;
+    if (pane < 0 || pane >= TB_MAX_PANES)
+        return;
+
+    if (content) {
+        spatial_content(app, direction);
+        return;
+    }
+
+    select_pane(app, pane);
+    for (int i = 0; i < app->count; ++i) {
+        Control_t control = app->controls[i];
+        if (control.kind == TAB && control.pane == pane &&
+            control.value == app->demo.panes[pane].active) {
+            app->focus = i;
+            break;
+        }
+    }
+}
+
+
+static bool restore_peek(App_t *app)
+{
+    if (!app->peek.active)
+        return false;
+
+    app->peek.active = false;
+    if (app->layout.serial != app->peek.layout.serial ||
+        !tb_layout_has_pane(&app->layout, app->peek.pane)) {
+        status(app, "Pane structure changed; temporary view retained as an ordinary expansion.");
+        return true;
+    }
+
+    app->layout            = app->peek.layout;
+    app->demo.pane         = app->peek.pane;
+    app->content_pane      = app->peek.content;
+    app->fullscreen_source = app->peek.fullscreen;
+    app->execution_pane    = app->peek.execution_pane;
+    app->instruction_mode  = app->peek.instruction_mode;
+    app->last_control      = app->peek.control;
+    app->popup.base        = WORKSPACE;
+    app->popup.trigger     = app->peek.control;
+    app->popup.content     = app->peek.content;
+    app->popup.restore     = true;
+    status(app, "Peek dismissed; previous layout and focus restored.");
+
+    return true;
+}
+
+
+static void interaction(App_t *app, Control_t control)
+{
+    int action = control.value;
+    int pane   = control.pane;
+
+    if (app->page == ROW_MENU && action == TB_BIND_COUNT) {
+        int content = app->popup.content;
+        page_result(app, WORKSPACE);
+        app->popup.restore = false;
+        app->content_pane = content;
+    }
+    if (app->page != WORKSPACE)
+        return;
+
+    if (pane < 0)
+        pane = interaction_pane(app);
+    if (pane < 0 || pane >= TB_MAX_PANES || !tb_layout_has_pane(&app->layout, pane))
+        return;
+
+    if (action == TB_BIND_CONTENT) {
+        if (app->content_pane >= 0)
+            leave_content(app);
+        else
+            enter_content(app, pane);
+        return;
+    }
+
+    if (action == TB_BIND_PEEK) {
+        int lower = tb_layout_root(&app->layout, pane) % 3;
+        if (app->peek.active && lower == app->peek.lower) {
+            (void)restore_peek(app);
+            return;
+        }
+        if (app->peek.active)
+            (void)restore_peek(app);
+        if (app->layout.lower_open[lower]) {
+            enter_content(app, app->layout.root_focus[lower + 3]);
+            status(app, "Lower partner is already expanded; Escape returns to controls.");
+            return;
+        }
+
+        app->peek.active           = true;
+        app->peek.layout           = app->layout;
+        app->peek.pane             = app->demo.pane;
+        app->peek.content          = app->content_pane;
+        app->peek.fullscreen       = app->fullscreen_source;
+        app->peek.control          = app->content_pane >= 0 ? app->last_control : app->controls[app->focus];
+        app->peek.lower            = lower;
+        app->peek.execution_pane   = app->execution_pane;
+        app->peek.instruction_mode = app->instruction_mode;
+        app->fullscreen_source = -1;
+        app->layout.lower_open[lower] = true;
+        enter_content(app, app->layout.root_focus[lower + 3]);
+        status(app, "PEEK | Escape or the same peek key restores the previous layout and focus.");
+        return;
+    }
+
+    app->popup.trigger = (Control_t) {
+        .kind = BODY,
+        .pane = pane,
+        .rect = app->panes[pane]
+    };
+    app->popup.content = app->content_pane;
+    app->popup.trigger.rect.h = 1;
+    if (action == TB_BIND_HELP) {
+        page(app, HELP_MENU);
+        return;
+    }
+    if (action == TB_BIND_COUNT) {
+        select_pane(app, pane);
+        app->popup.base   = WORKSPACE;
+        app->menu         = pane;
+        app->menu_focus   = true;
+        app->menu_actions = true;
+        return;
+    }
+    if (action == TB_BIND_COUNT + 1) {
+        int root = tb_layout_root(&app->layout, pane);
+        toggle_lower(app, root % 3);
+        return;
+    }
+
+    TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+    TbScroll_t scroll = workspace_scroll(app, &app->demo.panes[pane], app->panes[pane].h - 3);
+    int row = app->demo.panes[pane].row[view] - scroll.offset;
+    int top = body_top(app, pane);
+    if (row < 0)
+        row = 0;
+    if (row >= scroll.visible)
+        row = scroll.visible > 0 ? scroll.visible - 1 : 0;
+    app->popup.trigger.rect.y += top + row;
+    app->row_pane = pane;
+    app->row_context.identity = app->layout.identities[pane];
+    app->row_context.revision = row_revision(app, view);
+    app->row_context.view = view;
+    app->row_context.row = app->demo.panes[pane].row[view];
+    app->row_context.state = app->live ? tb_session_state(app->debugger) : TB_SESSION_CLOSED;
+    app->row_context.generation = app->live
+        ? tb_context_snapshot(tb_session_context(app->debugger))->generation : (TbGdbGeneration_t) {0};
+    page(app, ROW_MENU);
+}
+
+
+static void transfer_action(App_t *app, Control_t control)
+{
+    int action = control.value;
+    int pane   = control.pane;
+
+    if (action < 3) {
+        char expression[FIELD_SIZE];
+        if (!transfer_expression(app, pane, expression, sizeof(expression))) {
+            status(app, "No transferable root expression or fresh numeric address. "
+                   "Child display names are not paths.");
+            return;
+        }
+
+        app->transfer.view = action == 0 ? TB_MEMORY : action == 1 ? TB_WATCHES : TB_DISASSEMBLY;
+        app->transfer.source = pane;
+        app->transfer.generation = tb_context_snapshot(tb_session_context(app->debugger))->generation;
+        app->transfer.source_view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+        app->transfer.row = app->demo.panes[pane].row[app->transfer.source_view];
+        app->transfer.identity = app->layout.identities[pane];
+        memcpy(app->transfer.expression, expression, strlen(expression) + 1);
+        page(app, TRANSFER_REVIEW);
+        return;
+    }
+
+    int source = app->transfer.source;
+    TbGdbGeneration_t now = tb_context_snapshot(tb_session_context(app->debugger))->generation;
+    TbGdbGeneration_t captured = app->transfer.generation;
+    char expression[FIELD_SIZE];
+    if (source < 0 || source >= TB_MAX_PANES || pane < 0 || pane >= TB_MAX_PANES ||
+        !tb_layout_has_pane(&app->layout, source) || !tb_layout_has_pane(&app->layout, pane) ||
+        app->layout.identities[source] != app->transfer.identity ||
+        app->demo.panes[source].tabs[app->demo.panes[source].active] != app->transfer.source_view ||
+        app->demo.panes[source].row[app->transfer.source_view] != app->transfer.row ||
+        now.session != captured.session || now.stop != captured.stop || now.context != captured.context ||
+        !transfer_expression(app, source, expression, sizeof(expression)) ||
+        strcmp(expression, app->transfer.expression) != 0) {
+        status(app, "Transfer selection changed; cancel and prepare a fresh draft.");
+        return;
+    }
+
+    app->peek.active = false;
+    select_pane(app, pane);
+    if (!tb_demo_has_view(&app->demo.panes[pane], app->transfer.view)) {
+        if (!tb_demo_toggle_view(&app->demo, app->transfer.view)) {
+            status(app, "Destination tab capacity exhausted; no draft changed.");
+            return;
+        }
+    }
+    tb_demo_view(&app->demo, app->transfer.view);
+    app->popup.content = -1;
+    app->popup.restore = false;
+    if (app->transfer.view == TB_MEMORY) {
+        size_t length = strlen(expression);
+        for (size_t i = 0; i <= length; ++i)
+            app->memory_input[pane][i] = (unsigned char)expression[i];
+        app->memory_cursor[pane] = length;
+        app->popup.trigger = (Control_t) {
+            .kind = MEMORY_FIELD,
+            .pane = pane
+        };
+        page_result(app, WORKSPACE);
+        app->popup.restore = true;
+        status(app, "Memory draft prepared; Go is a separate explicit read. No value was evaluated or read.");
+    } else {
+        size_t length = strlen(expression);
+        for (size_t i = 0; i <= length; ++i)
+            app->input[i] = (unsigned char)expression[i];
+        if (app->transfer.view == TB_WATCHES) {
+            app->variable_pane = pane;
+            page(app, WATCH_INPUT);
+        } else {
+            app->code_pane = pane;
+            app->code_action = CODE_ADDRESS;
+            page(app, CODE_INPUT);
+        }
+        app->cursor = length;
+        status(app, "Draft prepared only; submit explicitly. "
+               "No evaluation, target read or execution occurred.");
+    }
+}
+
+
 static void cycle_pane(App_t *app, int direction)
 {
     if (app->fullscreen_source >= 0)
@@ -6151,6 +7156,7 @@ static void toggle_source_fullscreen(App_t *app, int pane)
 
 static void pane_action(App_t *app, int action, int pane)
 {
+    app->peek.active = false;
     if (action == 5) {
         toggle_source_fullscreen(app, pane);
         return;
@@ -8440,6 +9446,7 @@ static void stack_activate(App_t *app, Control_t control)
         okay = tb_stack_remove_point(stack, id, (size_t)control.pane);
         break;
     case ST_PERMISSIONS:
+        app->memory_return_workspace = app->page == WORKSPACE || app->page == ROW_MENU;
         app->memory_pane = tb_memory_stack_client(id);
         app->memory_range_page = 0;
         page(app, MEMORY_RANGES);
@@ -8509,6 +9516,7 @@ static void activate(App_t *app, Control_t control)
     case FRAME_DETAILS:
     case CONTEXT_PAGE:
     case BREAK_OPEN:
+    case BREAK_ACTION:
     case CODE_ACTIONS:
     case CODE_ACTION:
     case CODE_PAGE:
@@ -8532,7 +9540,30 @@ static void activate(App_t *app, Control_t control)
     if (app->frame_display.active && control.kind == TOOL && control.value == 5)
         return;
 
+    const char *unavailable = action_unavailable(app, control);
+    if (unavailable) {
+        status(app, unavailable);
+        return;
+    }
+
     switch (control.kind) {
+    case INTERACTION:
+        interaction(app, control);
+        break;
+    case TRANSFER_ACTION:
+        transfer_action(app, control);
+        break;
+    case MENU_NOTE:
+        break;
+    case DETAILS_ACTION:
+        if (!control.value) {
+            row_details(app, control.pane);
+        } else {
+            app->details.offset += control.value * (menu_card(app, 100, LINES - 4).h - 5);
+            if (app->details.offset < 0)
+                app->details.offset = 0;
+        }
+        break;
     case RAM_ACTION:
         if (control.value == 0) {
             if (!tb_session_ram_review(app->debugger, &app->ram_review)) {
@@ -8559,6 +9590,8 @@ static void activate(App_t *app, Control_t control)
         }
         break;
     case SETUP_ACTION:
+        if (!control.value)
+            (void)restore_peek(app);
         setup_activate(app, control.value, control.pane);
         break;
     case CONFIG_OPEN:
@@ -8760,6 +9793,12 @@ static void activate(App_t *app, Control_t control)
         page_result(app, WORKSPACE);
         break;
     case BACK:
+        if (app->page == ROW_MENU || app->page == HELP_MENU || app->page == TRANSFER_REVIEW ||
+            app->page == ROW_DETAILS) {
+            page(app, WORKSPACE);
+            break;
+        }
+
         if (app->page == RESET_CONFIRM || app->page == CLOSE_CONFIRM) {
             page(app, WORKSPACE);
             break;
@@ -8806,7 +9845,8 @@ static void activate(App_t *app, Control_t control)
         }
 
         if (app->page == MEMORY_RANGES) {
-            page(app, app->memory_pane >= TB_MEMORY_VIEWS ? STACK_MENU : MEMORY_MENU);
+            page(app, app->memory_return_workspace ? WORKSPACE
+                : app->memory_pane >= TB_MEMORY_VIEWS ? STACK_MENU : MEMORY_MENU);
             break;
         }
 
@@ -8942,6 +9982,8 @@ static void activate(App_t *app, Control_t control)
             }
 
             if (control.value == TB_BREAKPOINT) {
+                if (app->page == ROW_MENU && control.pane >= 0)
+                    select_pane(app, control.pane);
                 (void)toggle_breakpoint(app);
                 break;
             }
@@ -8989,6 +10031,7 @@ static void activate(App_t *app, Control_t control)
 
         break;
     case MENU:
+        app->popup.base = WORKSPACE;
         app->popup.list = false;
         select_pane(app, control.pane);
         app->menu         = app->menu == control.pane ? -1 : control.pane;
@@ -9066,7 +10109,8 @@ static void activate(App_t *app, Control_t control)
         }
         break;
     case VARIABLE_ACTION: {
-        app->variable_pane = control.pane;
+        if (app->page != VARIABLE_EDIT)
+            app->variable_pane = control.pane;
         if (app->page == VARIABLE_EDIT) {
             TbVariables_t *v = tb_session_variables(app->debugger);
             if (control.value == 9) {
@@ -9213,6 +10257,7 @@ static void activate(App_t *app, Control_t control)
         }
 
         if (control.value == 8) {
+            app->memory_return_workspace = app->page == WORKSPACE || app->page == ROW_MENU;
             app->memory_range_page = 0;
             page(app, MEMORY_RANGES);
             break;
@@ -9679,6 +10724,11 @@ static void activate(App_t *app, Control_t control)
         page(app, BREAK_MENU);
         break;
     case BREAK_ACTION: {
+        if (app->page == ROW_MENU || app->page == WORKSPACE)
+            app->break_pane = control.pane;
+        if (app->break_pane < 0 || app->break_pane >= TB_MAX_PANES)
+            return;
+
         TbBreakpoints_t      *b    = tb_session_breakpoints(app->debugger);
         TbDemoPane_t         *pane = &app->demo.panes[app->break_pane];
         const TbBreakpoint_t *bp   = tb_break_row(b, (size_t)pane->row[TB_BREAKPOINTS]);
@@ -10256,6 +11306,52 @@ static void activate(App_t *app, Control_t control)
 }
 
 
+static bool content_accelerator(App_t *app, wint_t key, bool special)
+{
+    if (special || key < 33 || key > 126)
+        return false;
+
+    for (int i = 0; i < TB_BIND_COUNT; ++i) {
+        if (tb_keybind_matches(app->preferences.keys[i], key, false))
+            return false;
+    }
+
+    int pane = app->content_pane;
+    TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+    app->row_pane = pane;
+    app->popup.count = 0;
+    row_choices(app);
+    for (int i = 0; i < app->popup.count; ++i) {
+        PopupItem_t item = app->popup.items[i];
+        if (!tb_keybind_matches(item.shortcut, key, false))
+            continue;
+
+        Control_t control = {
+            .kind  = item.kind,
+            .value = item.value,
+            .pane  = item.pane,
+            .rect  = app->panes[pane]
+        };
+        app->popup.trigger = (Control_t) {
+            .kind = BODY,
+            .pane = pane,
+            .rect = app->panes[pane]
+        };
+        app->popup.trigger.rect.h = 1;
+        app->popup.content = pane;
+        activate(app, control);
+        if (app->page == WORKSPACE && app->demo.pane == pane &&
+            tb_layout_has_pane(&app->layout, pane) &&
+            app->demo.panes[pane].tabs[app->demo.panes[pane].active] == view) {
+            enter_content(app, pane);
+        }
+        return true;
+    }
+
+    return false;
+}
+
+
 static void popup_dismiss(App_t *app)
 {
     app->popup.list = false;
@@ -10276,6 +11372,17 @@ static void popup_choose(App_t *app)
         return;
 
     PopupItem_t item = app->popup.items[index];
+    const char *unavailable = action_unavailable(app, (Control_t) {
+        .kind  = item.kind,
+        .value = item.value,
+        .pane  = item.pane
+    });
+    if (unavailable) {
+        status(app, unavailable);
+        return;
+    }
+    if (item.kind == MENU_NOTE)
+        return;
     if (item.kind == BACK) {
         popup_dismiss(app);
         return;
@@ -10474,6 +11581,11 @@ static void scroll_body(App_t *app, Control_t control, int amount)
 
 static void mouse_event(App_t *app, MEVENT event)
 {
+    if (app->page == ROW_DETAILS && (event.bstate & (BUTTON4_PRESSED | BUTTON5_PRESSED))) {
+        app->details.offset += event.bstate & BUTTON4_PRESSED ? -3 : 3;
+        return;
+    }
+
     if (COLS < 80 || LINES < 20 || event.x < 0 || event.x >= COLS || event.y < 0 || event.y >= LINES)
         return;
 
@@ -10650,7 +11762,7 @@ static void mouse_event(App_t *app, MEVENT event)
                 continue;
 
             TbScroll_t scroll = tb_scrollbar_layout(
-                axis_scroll((COLS >= 112 ? 15 : TB_BIND_COUNT) * 3,
+                axis_scroll((COLS >= 112 ? KEYBIND_HALF : TB_BIND_COUNT) * 3,
                             keybind_rows() * 3, app->key_scroll * 3), bar.rect.h);
             int position = event.y - bar.rect.y;
 
@@ -10856,6 +11968,21 @@ static void mouse_event(App_t *app, MEVENT event)
             }
 
             scroll_body(app, control, event.bstate & BUTTON4_PRESSED ? -3 : 3);
+            return;
+        }
+
+        if (control.kind == BODY && (event.bstate & BUTTON3_PRESSED)) {
+            TbDemoPane_t *pane = &app->demo.panes[control.pane];
+            TbView_e view = pane->tabs[pane->active];
+            TbScroll_t scroll = workspace_scroll(app, pane, app->panes[control.pane].h - 3);
+            int row = scroll.offset + event.y - app->panes[control.pane].y - body_top(app, control.pane);
+            if (row >= 0 && row < scroll.total)
+                pane->row[view] = row;
+            enter_content(app, control.pane);
+            interaction(app, (Control_t) {
+                .value = TB_BIND_ROW_MENU,
+                .pane  = control.pane
+            });
             return;
         }
 
@@ -11112,7 +12239,7 @@ static bool paste_event(App_t *app, wint_t key, bool special)
         app->paste_control   = app->controls[app->focus];
         app->paste_target    = app->count > 0 && text_control(app, app->paste_control);
         /* Read payload literally: escape sequences must not become UI events. */
-        (void)keypad(stdscr, FALSE);
+        (void)keypad(app->input_window, FALSE);
         return true;
     }
 
@@ -11122,7 +12249,7 @@ static bool paste_event(App_t *app, wint_t key, bool special)
     if (key == (wint_t)end[app->paste_end]) {
         if (++app->paste_end == sizeof(end) / sizeof(*end) - 1) {
             app->paste_active = false;
-            (void)keypad(stdscr, TRUE);
+            (void)keypad(app->input_window, TRUE);
             if (app->paste_truncated) {
                 char message[80];
                 (void)snprintf(message, sizeof(message),
@@ -11200,7 +12327,7 @@ static void key_event(App_t *app, wint_t key, bool special)
         return;
 
     /* Saved Ctrl assignments win over fallback navigation and field editing.
-     * Content-transfer aliases retain their existing content-focus scope. */
+     * Pane-transfer aliases apply outside text fields. */
     int bound_action = -1;
     if (!special && key > 0 && key <= 26) {
         for (int i = 0; i < TB_BIND_COUNT; ++i) {
@@ -11212,7 +12339,8 @@ static void key_event(App_t *app, wint_t key, bool special)
     }
 
     bool content_binding   = bound_action >= TB_BIND_CONTENT_LEFT && bound_action <= TB_BIND_CONTENT_RIGHT;
-    bool content_transfer  = content_binding && app->page == WORKSPACE && app->content_pane >= 0 &&
+    bool content_transfer  = content_binding && app->page == WORKSPACE && app->count > 0 &&
+                             !text_control(app, app->controls[app->focus]) &&
                              app->menu < 0 && !app->resizing;
     bool direction_binding = bound_action >= TB_BIND_LEFT && bound_action <= TB_BIND_RIGHT;
     bool bound_control     = bound_action >= 0 && !content_binding && !direction_binding;
@@ -11271,9 +12399,19 @@ static void key_event(App_t *app, wint_t key, bool special)
             if (tb_keybind_matches(app->preferences.keys[action], key, special)) {
                 activate(app, (Control_t) {
                     .kind  = TOOL,
-                    .value = action
+                    .value = action,
+                    .pane  = -1
                 });
                 return;
+            }
+        }
+        if (!special && key >= 33 && key <= 126) {
+            for (int i = 0; i < app->popup.count; ++i) {
+                if (tb_keybind_matches(app->popup.items[i].shortcut, key, false)) {
+                    app->popup.selected = i;
+                    popup_choose(app);
+                    return;
+                }
             }
         }
         int visible = app->popup.rect.h - 3;
@@ -11305,6 +12443,14 @@ static void key_event(App_t *app, wint_t key, bool special)
         return;
     }
 
+    if (app->page == ROW_DETAILS && special &&
+        (key == KEY_UP || key == KEY_DOWN || key == KEY_PPAGE || key == KEY_NPAGE)) {
+        int amount = key == KEY_UP ? -1 : key == KEY_DOWN ? 1
+            : key == KEY_PPAGE ? -(LINES - 14) : LINES - 14;
+        app->details.offset += amount;
+        return;
+    }
+
     if (app->count == 0)
         return;
 
@@ -11323,9 +12469,9 @@ static void key_event(App_t *app, wint_t key, bool special)
     Control_t control        = app->controls[app->focus];
     int       pane_direction = content_direction(app, key, special);
 
-    if (pane_direction && app->page == WORKSPACE && app->content_pane >= 0 && app->menu < 0 &&
+    if (pane_direction && app->page == WORKSPACE && !text_control(app, control) && app->menu < 0 &&
         !app->resizing) {
-        spatial_content(app, pane_direction);
+        directional_pane(app, pane_direction);
         return;
     }
 
@@ -11520,17 +12666,17 @@ static void key_event(App_t *app, wint_t key, bool special)
             } else if (previous && action > 0) {
                 target = action - 1;
             } else if (special) {
-                int local = COLS >= 112 ? action % 15 : action;
-                int total = COLS >= 112 ? 15 : TB_BIND_COUNT;
+                int local = COLS >= 112 ? action % KEYBIND_HALF : action;
+                int total = COLS >= 112 ? KEYBIND_HALF : TB_BIND_COUNT;
 
                 if (key == KEY_UP && local > 0) {
                     target = action - 1;
                 } else if (key == KEY_DOWN && local + 1 < total) {
                     target = action + 1;
-                } else if (key == KEY_LEFT && COLS >= 112 && action >= 15) {
-                    target = action - 15;
-                } else if (key == KEY_RIGHT && COLS >= 112 && action < 15) {
-                    target = action + 15;
+                } else if (key == KEY_LEFT && COLS >= 112 && action >= KEYBIND_HALF) {
+                    target = action - KEYBIND_HALF;
+                } else if (key == KEY_RIGHT && COLS >= 112 && action < KEYBIND_HALF) {
+                    target = action + KEYBIND_HALF;
                 } else if (key == KEY_HOME) {
                     target = 0;
                 } else if (key == KEY_END) {
@@ -11591,6 +12737,9 @@ static void key_event(App_t *app, wint_t key, bool special)
             activate(app, (Control_t) {.kind = BACK});
             return;
         }
+
+        if (app->page == WORKSPACE && restore_peek(app))
+            return;
 
         if (app->content_pane >= 0) {
             leave_content(app);
@@ -11718,6 +12867,29 @@ static void key_event(App_t *app, wint_t key, bool special)
         return;
     }
 
+    if (!text_entry && app->page == WORKSPACE && app->menu < 0 && !app->resizing) {
+        for (int i = TB_BIND_HELP; i < TB_BIND_COUNT; ++i) {
+            if (tb_keybind_matches(app->preferences.keys[i], key, special)) {
+                interaction(app, (Control_t) {
+                    .value = i,
+                    .pane  = -1
+                });
+                return;
+            }
+        }
+        if (special && key >= PEEK_FIRST && key <= PEEK_THIRD) {
+            interaction(app, (Control_t) {
+                .value = TB_BIND_PEEK,
+                .pane  = app->layout.root_focus[key - PEEK_FIRST]
+            });
+            return;
+        }
+    }
+
+    if (!text_entry && app->page == WORKSPACE && app->content_pane >= 0 && app->menu < 0 &&
+        content_accelerator(app, key, special))
+        return;
+
     if (!text_entry && app->page == WORKSPACE && app->fullscreen_source < 0) {
         for (int i = 0; i < 9; ++i) {
             if (!tb_keybind_matches(app->preferences.keys[TB_BIND_PANE_1 + i], key, special))
@@ -11727,6 +12899,14 @@ static void key_event(App_t *app, wint_t key, bool special)
                 leave_content(app);
 
             select_pane(app, i);
+            app->popup.base = WORKSPACE;
+            app->popup.content = -1;
+            app->popup.trigger = (Control_t) {
+                .kind = TAB,
+                .value = app->demo.panes[app->demo.pane].active,
+                .pane = app->demo.pane
+            };
+            app->popup.restore = true;
             app->menu = -1;
             return;
         }
@@ -11738,6 +12918,14 @@ static void key_event(App_t *app, wint_t key, bool special)
 
             cycle_pane(
                 app, tb_keybind_matches(app->preferences.keys[TB_BIND_PREVIOUS_PANE], key, special) ? -1 : 1);
+            app->popup.base = WORKSPACE;
+            app->popup.content = -1;
+            app->popup.trigger = (Control_t) {
+                .kind = TAB,
+                .value = app->demo.panes[app->demo.pane].active,
+                .pane = app->demo.pane
+            };
+            app->popup.restore = true;
             return;
         }
     }
@@ -11823,12 +13011,18 @@ static void key_event(App_t *app, wint_t key, bool special)
             }
 
             if (app->live && (view == TB_CALL_STACK || view == TB_THREADS || view == TB_LOCALS ||
-                              view == TB_WATCHES || view == TB_STACK || view == TB_REGISTERS)) {
+                              view == TB_WATCHES || view == TB_STACK || view == TB_REGISTERS ||
+                              view == TB_MEMORY)) {
                 TbScroll_t scroll = workspace_scroll(app, pane, app->panes[control.pane].h - 3);
                 int row = pane->row[view] + (key == KEY_UP ? -1
                     : key == KEY_DOWN ? 1
                     : key == KEY_PPAGE ? -scroll.visible
                     : scroll.visible);
+
+                if (view == TB_MEMORY && (row < 0 || row >= scroll.total)) {
+                    scroll_body(app, control, row < 0 ? -1 : 1);
+                    return;
+                }
 
                 if (view == TB_STACK) {
                     tb_stack_manual(tb_session_stack(app->debugger), control.pane);
@@ -12001,13 +13195,25 @@ int tb_tui_run(bool demo)
         /* Keep Enter (CR) distinct from Ctrl+J (LF) in get_wch as well as termios. */
         (void)nonl();
         (void)noecho();
-        (void)keypad(stdscr, TRUE);
+        WINDOW *input_window = newwin(1, 1, 0, 0);
+        bool input_failed = !input_window;
+        if (input_failed) {
+            app.quit = true;
+            input_window = stdscr;
+        }
+        app.input_window = input_window;
+        (void)keypad(input_window, TRUE);
+        (void)leaveok(input_window, TRUE);
+        (void)wnoutrefresh(input_window);
         (void)define_key("\033[1;5D", CONTENT_LEFT);
         (void)define_key("\033[1;5B", CONTENT_DOWN);
         (void)define_key("\033[1;5A", CONTENT_UP);
         (void)define_key("\033[1;5C", CONTENT_RIGHT);
         (void)define_key("\033b", WORD_BACK);
         (void)define_key("\033f", WORD_FORWARD);
+        (void)define_key("\0331", PEEK_FIRST);
+        (void)define_key("\0332", PEEK_SECOND);
+        (void)define_key("\0333", PEEK_THIRD);
         bool bracketed_paste = define_key("\033[200~", PASTE_BEGIN) != ERR;
         if (bracketed_paste) {
             (void)fputs("\033[?2004h", stdout);
@@ -12016,8 +13222,8 @@ int tb_tui_run(bool demo)
         (void)set_escdelay(25);
         (void)mouseinterval(0);
 
-        mmask_t supported = mousemask(BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON4_PRESSED | BUTTON5_PRESSED |
-                                          REPORT_MOUSE_POSITION,
+        mmask_t supported = mousemask(BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON3_PRESSED |
+                                          BUTTON4_PRESSED | BUTTON5_PRESSED | REPORT_MOUSE_POSITION,
                                       NULL);
         /* ncurses' XM commonly enables click mode 1000 only, even when its
          * event mask accepts REPORT_MOUSE_POSITION. Ask xterm-compatible
@@ -12043,10 +13249,17 @@ int tb_tui_run(bool demo)
         if (supported == 0)
             status(&app, "Mouse unavailable: use Tab, arrows and Enter.");
 
-        (void)wtimeout(stdscr, 0);
+        (void)wtimeout(input_window, 0);
         draw(&app);
+        present(&app);
 
         uint64_t revision = app.debugger ? tb_session_revision(app.debugger) : 0;
+        TbSessionState_e previous_state = app.debugger ? tb_session_state(app.debugger) : TB_SESSION_CLOSED;
+        char previous_message[sizeof(app.status)] = "";
+        if (app.debugger)
+            (void)snprintf(previous_message, sizeof(previous_message), "%s",
+                           tb_session_message(app.debugger));
+
         while (!app.quit) {
             TbSymbolHelperState_e symbol_state = tb_symbol_helper_state(app.symbols.helper);
             tb_symbol_helper_pump(app.symbols.helper, NULL, NULL);
@@ -12090,9 +13303,14 @@ int tb_tui_run(bool demo)
                 uint64_t next = tb_session_revision(app.debugger);
                 if (next != revision) {
                     revision = next;
+                    TbSessionState_e state = tb_session_state(app.debugger);
+                    const char *message = tb_session_message(app.debugger);
+                    bool session_changed = state != previous_state || strcmp(message, previous_message) != 0;
+                    previous_state = state;
+                    (void)snprintf(previous_message, sizeof(previous_message), "%s", message);
                     if (app.live) {
-                        if (app.page == WORKSPACE)
-                            status(&app, tb_session_message(app.debugger));
+                        if (app.page == WORKSPACE && session_changed)
+                            status(&app, message);
 
                         draw(&app);
                     }
@@ -12113,16 +13331,26 @@ int tb_tui_run(bool demo)
                 }
             }
 
-            wint_t key;
-            int    type = get_wch(&key);
+            unsigned events = 0;
+            uint64_t slice = tb_gdb_now_ms();
+            while (!app.quit && interrupted == 0 && events < 32) {
+                wint_t key;
+                (void)untouchwin(input_window);
+                int type = wget_wch(input_window, &key);
+                if (type == ERR)
+                    break;
 
-            if (type != ERR && interrupted == 0) {
                 key_event(&app, key, type == KEY_CODE_YES);
                 if (!app.quit && interrupted == 0 && !app.paste_active)
                     draw(&app);
-
-                continue;
+                ++events;
+                if (tb_gdb_now_ms() - slice >= 5)
+                    break;
             }
+            if (!app.quit && !app.paste_active)
+                present(&app);
+            if (events)
+                continue;
 
             struct pollfd fds[8] = {
                 {
@@ -12173,11 +13401,14 @@ int tb_tui_run(bool demo)
         if (drag_reporting)
             (void)fputs("\033[?1002l\033[?1006l", stdout);
 
+        if (input_window != stdscr)
+            (void)delwin(input_window);
         (void)mousemask(0, NULL);
         (void)curs_set(1);
         (void)endwin();
         delscreen(screen);
-        result = !app.profile || !app.profiles || !app.debugger || !app.session_profile ? EXIT_FAILURE
+        result = input_failed || !app.profile || !app.profiles || !app.debugger || !app.session_profile
+            ? EXIT_FAILURE
             : interrupted == 0 ? EXIT_SUCCESS
             : 128 + interrupted;
         free(app.server_plan);

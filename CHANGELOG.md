@@ -4,12 +4,23 @@
 
 ### Added
 
+- Keyboard content entry (F2), selected-row menus (Shift+F10/right-click),
+  interaction help (F1) and temporary lower-pane peek (F4 or Alt+1/2/3).
+- Contextual action shortcuts, cached safety details and reviewed inert transfers
+  to Memory, Watches and Disassembly drafts.
+
 - Terminal-style Ctrl+B/F/P/N navigation, Ctrl+K deletion through the line's end
   and Meta+B/F word movement without requiring Vim mode.
 - Vim Normal `dd` to clear a field and `D` to delete through its end, with pending
   deletion canceled by other input, focus changes and terminal resizing.
 
 ### Fixed
+
+- Ctrl+arrow pane movement works from controls as well as content. Menus retain
+  their action/row context and report unavailable actions without bypassing checks.
+- Input decoding no longer implicitly refreshes a partially composed screen;
+  bounded event bursts share one frame presentation. Session and stepping status
+  use a consistent hierarchy, including while menus cover the workspace.
 
 - Responsive workspace columns now adapt through three, two and one columns,
   with associated lower docks and state-synchronized, fully clickable navigation.

@@ -123,3 +123,19 @@ Changed ELF identity, target/image lifecycle changes and accepted Console comman
 Stop the code fixture at `main`. Enable Mixed, choose Disassembly and step Into repeatedly. Observe that several instructions can belong to the same source line. Pan horizontally to inspect a long operand, then return left. Choose Source to resume line stepping. Finally browse another function and use **Return to Stop (this view)** to orient the assembly pane without changing other inspectors.
 
 For more room, use [Source fullscreen](02-interface_and_navigation.md#use-source-fullscreen). For a stop at a browsed line rather than just a visit to it, use [breakpoints or Run to Selected](08-breakpoints_and_watchpoints.md).
+
+## Keyboard row actions and stepping ownership
+
+The code tab controlling stepping carries `[step]`; this is distinct from `*`
+Content Focus and from PC/frame gutters. If the owner is hidden or too narrow,
+the session description supplies the stepping-mode fallback. Inspecting a
+non-code pane does not silently select another stepping mode.
+
+F2 enters code content. Shift+F10/right-click opens relevant location actions,
+including breakpoint, Run to Selected, Return to Stop and cached details; direct
+shortcuts are shown in that menu. A current selected instruction address can be
+copied to a Memory draft. Call Stack offers frame selection, cached details,
+explicit arguments and a frame-address Disassembly draft; arguments require
+selecting that inspection frame first. Disassembly draft submission requests code
+through the existing bounded path and never changes the program counter. Exact
+native compiled Source/symbol transfers remain the F07 consumer contract.

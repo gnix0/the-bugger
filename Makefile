@@ -2148,3 +2148,18 @@ test-symbol-policy: $(BUILD_DIR)/test-symbol-policy
 
 test: test-symbol-policy
 -include $(BUILD_DIR)/tests/unit/test_symbol_policy.d
+
+$(BUILD_DIR)/test-interactions-tui: $(BUILD_DIR)/tests/integration/test_interactions_tui.o $(BUILD_DIR)/tests/support/terminal.o
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+.PHONY: test-interactions test-interactions-tmux
+test-interactions: all $(BUILD_DIR)/test-interactions-tui $(BUILD_DIR)/debug-fixture
+	$(BUILD_DIR)/test-interactions-tui $(abspath $(BINARY)) $(abspath $(BUILD_DIR)/debug-fixture)
+
+test-interactions-tmux: all $(BUILD_DIR)/test-interactions-tui $(BUILD_DIR)/debug-fixture
+	TB_INTERACTIONS_TMUX=1 $(BUILD_DIR)/test-interactions-tui $(abspath $(BINARY)) $(abspath $(BUILD_DIR)/debug-fixture)
+
+test-native: test-interactions
+test-tmux: test-interactions-tmux
+
+-include $(BUILD_DIR)/tests/integration/test_interactions_tui.d

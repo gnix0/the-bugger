@@ -1922,8 +1922,8 @@ existing bounded disambiguation delay. Word motions use wide-character indices;
 alphanumeric/underscore runs are words, punctuation/whitespace are separators.
 Saved directional Ctrl assignments become the corresponding arrow events; other
 saved Ctrl actions bypass ordinary editing and the Vim editor. Printable aliases
-remain literal in ordinary/Insert fields. Content-transfer assignments retain
-their existing workspace content-focus scope. These changes add neither Console
+remain literal in ordinary/Insert fields. Pane-transfer assignments apply
+outside workspace text fields. These changes add neither Console
 history nor a kill/yank buffer.
 
 Bracketed paste is handled before shortcut, mouse and modal-editor dispatch.
@@ -1944,15 +1944,15 @@ within a visual row. Directions do not wrap; Tab/Shift+Tab retain sequential
 control traversal. Scrollable menus/forms reveal adjacent items before painting
 focus. No second layout tree or cached focus graph is maintained.
 
-Content focus is separate from the last control identity. Only a deliberate body
-or scrollbar click acquires it; arrows then use that view's existing navigation.
+Content focus is separate from the last control identity. F2 from a pane control or a deliberate body/scrollbar click acquires it;
+arrows then use that view's existing navigation.
 Escape/Tab or a click outside the pane returns to controls. A header `*` and
 CONTENT FOCUS help text identify it without relying on color. Resizing and
 fullscreen redraws preserve identity when visible, otherwise fall back to a
 visible control. Opening a page resets content focus; value-read actions do not
 implicitly acquire it.
 
-While content is focused, Ctrl+arrows and optional Ctrl+h/j/k/l aliases transfer focus between
+In either workspace focus mode, Ctrl+arrows and optional Ctrl+h/j/k/l aliases move between
 rendered BODY controls using the panes' outer rectangles. The shared directional
 scoring requires perpendicular overlap for pane movement, prefers nearby aligned
 panes and does not wrap. Only visible bodies participate, including nested splits;
@@ -1960,11 +1960,12 @@ fullscreen/compact rendering cannot focus a hidden pane. Transfer preserves
 viewports, active view tabs and the last control identity, updating the execution
 mode when Source or Disassembly receives focus. ncurses decodes the standard
 `CSI 1;5 A/B/C/D` Ctrl+arrow sequences through application key definitions.
-Legacy Ctrl+H/J/K/L bytes are intercepted only during workspace content focus,
-before text editing or Enter dispatch; terminfo-decoded Backspace also acts as
-Ctrl+H there. Outside content focus, existing handling applies.
+Legacy Ctrl+H/J/K/L aliases apply only outside text fields, before Enter
+dispatch; terminfo-decoded Backspace also acts as Ctrl+H there when configured.
+Text editing retains its own controls. Configured execution/control bindings
+precede local action accelerators; fields never dispatch printable accelerators.
 Startup explicitly calls `nonl()` after `raw()` so curses preserves Enter's
-carriage return separately from Ctrl+J's line feed, including in `get_wch`.
+carriage return separately from Ctrl+J's line feed, including in `wget_wch`.
 
 ### Terminal capabilities
 
@@ -2120,7 +2121,7 @@ succeeds. Theme operations do not modify workspace geometry or session profiles.
 
 `src/tui/preferences.c` and `include/tui/preferences.h`
 own global version-1 `preferences.json`, independently
-of `profiles.json`. It stores theme/variant identifiers and an optional 30-integer
+of `profiles.json`. It stores theme/variant identifiers and an optional 34-integer
 `keys` array and optional `vim` boolean, not runtime color data or debugger state.
 A missing boolean defaults false; saves include it. A theme-only file loads
 factory bindings. `src/tui/keybinds.c` and `include/tui/keybinds.h` define the action catalog, defaults,
@@ -3089,10 +3090,17 @@ Ctrl assignments retain precedence there. Printable aliases stay local to fields
 Capture, modal confirmations and resize retain their own input
 handling. Fixed Tab/Shift+Tab traverses controls without optional Next/Previous
 control bindings. Fresh defaults add F6 Pause/Halt independently of Continue.
-Saved key arrays retain every slot, including None, without migration or schema
-changes. No existing debugging key is reassigned.
+Saved key arrays retain every old slot, including None. Thirty-entry maps
+acquire the four new defaults unless a saved binding conflicts, in which case
+that new slot remains unbound. Existing assignments are never reassigned.
 
-Drawing composes the complete curses virtual screen and presents once through
+Drawing composes the curses virtual screen without presenting. Model revisions
+and bounded input bursts can update that composition before one presentation.
+A burst handles at most 32 events and checks a five-millisecond elapsed budget
+between events; individual event handling is not a hard real-time operation.
+Rebuilding controls between events keeps hit-testing synchronized with the next input. A separate, nonvisual curses input
+window prevents `wget_wch` from implicitly refreshing a half-composed `stdscr`;
+its touched state is cleared before reading. Presentation runs once through
 `wnoutrefresh`/`doupdate`, with typeahead interruption and insert/delete-line or
 character optimizations disabled. Cursor placement/visibility is decided once
 after composition. Xterm-compatible mouse terminals additionally bracket each
@@ -3125,6 +3133,86 @@ cells are displayed. Resume, unrelated invalidation, layout changes or context
 failure discard the retained presentation. After 150 ms, the existing footer
 shows the destination frame; this threshold delays feedback only, never requests.
 Errors use the existing error presentation.
+
+### Shared interaction and presentation contracts
+
+F1/toolbar `?` uses the existing dropdown for interaction help; F2 toggles pane
+contents/controls, Shift+F10 opens selected-row actions, and F4 peeks at a minimized
+lower partner. All four are configurable without renumbering old action IDs.
+Alt+1/2/3 selects the logical lower column using explicit terminal key definitions.
+Control Focus spatial pane movement preserves Control Focus; Content Focus keeps
+the selected row/viewport. Fixed pane IDs/cycling reveal hidden columns.
+
+Selected-row dropdowns capture pane lifetime, view, row, relevant model revision
+and debugger generation. Changed content disables their data actions until the
+menu is reopened. Rebuilding a menu retains the selected action's kind/value/pane,
+not its old ordinal. Row anchors remain one row; an underlying BODY rectangle
+must not replace them on redraw. Right-click selects UI content and opens the
+same menu without selecting a debugger frame or triggering a gutter breakpoint.
+
+Action labels, local letter hints and the shared availability gate feed keyboard,
+mouse and direct dispatch. Configured bindings suppress conflicting local hints.
+Temporarily unavailable actions remain focusable, dimmed and textually marked,
+with an explanation in the existing footer. Inapplicable actions, such as MMIO
+byte editing, are omitted. Model validation is still the final authority for
+footprints, capabilities, pending operations and generations. Disabled controls
+cannot bypass that validation through another input path. Cached Details uses
+bounded frontend text, no requests; it preserves full retained errors and safety
+explanations while keeping the variable legend out of every pane header.
+
+Quick peek retains the prior layout, focus identity and stepping context. Escape
+or the same peek restores them; local dialogs/editing consume Escape first.
+Explicit layout mutations end peek, and pane-lifetime checks prevent restoring a
+snapshot over changed structure. Existing expanded partners receive ordinary
+focus. Draft buffers are not copied into another model or evaluated. Model-driven
+staleness and resize redistribution still apply, rather than restoring obsolete
+values or overriding a significant real terminal resize.
+
+Revealing a code column reuses a fresh selected-frame snapshot; visibility alone
+does not invalidate a prepared edit. The context model still invalidates real
+execution/selection changes. Model-only revisions do not replace an explicit
+operation notice with an unchanged session message. Narrow variable panes retain
+acknowledgment/verification warnings in their header even if the Value column is
+outside the viewport.
+
+The session description owns connection kind; the global footer owns execution
+state and operation feedback, including a state fallback in contextual overlays.
+The actual execution-owner code tab carries `[step]`; the description supplies a
+fallback when that tab is hidden or too narrow. Inspector-specific stale/unread,
+MMIO and uncertain-write states retain their distinct meaning. Minimized docks
+show bounded cached Memory pending/error/stale or variable unread indicators
+when they fit; no severity is inferred from Console text and no polling is added.
+
+The information audit retains the following scopes:
+
+| Information | Retained location and reason |
+|---|---|
+| Connection kind | Session description; the repeated LIVE connection label is removed. |
+| Execution state and last operation | Global footer; contextual overlays retain state rather than creating another permanent header. |
+| Stepping behavior | Execution-owner code tab, with hidden/narrow fallback in the description; it is independent of keyboard focus. |
+| Unread/stale samples, MMIO and uncertain writes | Relevant inspector/review; these describe data or access, not global execution state. |
+| Full safety explanation and provenance | Cached Details and existing access/edit reviews; the repeated variable legend is removed from ordinary pane chrome. |
+| Available keys | F1, configurable keymap and relevant menu hints; the footer keeps only the current interaction hints. |
+| Hidden inspector attention | A bounded dock badge only while that pane is minimized, when space permits. |
+
+Transfers first extract an exact supported root expression or a complete current
+numeric address, then review an explicit destination. Child display names are
+not expressions; truncated/vector/non-numeric register values are unavailable.
+Pane identity, selected view/row, context generation and extracted text are
+revalidated before delivery. Memory receives only its existing frontend input
+buffer; `tb_memory_address()` is not invoked. Watches and Disassembly receive
+existing input dialogs, followed by separate Add or Submit actions. Choosing an
+occupied Memory destination explicitly reviews draft replacement. Revealing the
+destination ends peek. No transfer evaluates, reads, authorizes or moves the PC.
+These ordinary expression/address drafts do not implement native symbol-bound
+SE12–SE16 intent. Source compiled-location and symbol transfers remain under F07.
+
+Memory's Access control and Content Focus `a` shortcut enter the existing range
+review directly. Returning restores the invoking focus; confirmation remains
+separate from Read, with the same exact range, lifetime and final dispatch checks.
+There is no combined authorization/read, batch read or new native access policy.
+The [post-Symbols roadmap](roadmap.md#native-workflow-follow-up-after-symbols-explorer)
+contains those investigations and their existing feature dependencies.
 
 ## Locals and Watches
 

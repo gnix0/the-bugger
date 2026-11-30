@@ -96,6 +96,14 @@ static void run_case(const char *binary, const char *mode)
                 CHECK(!snapshot->frames[0].arguments_read);
             }
         }
+        /* Reopening a code column requires no new selected-frame evidence. */
+        uint64_t demand_revision = tb_context_revision(context);
+        unsigned demand_completions = completions;
+        tb_context_require(context, false);
+        tb_context_require(context, true);
+        for (int i = 0; i < 20; ++i) { pump(gdb); }
+        CHECK(tb_context_revision(context) == demand_revision && !snapshot->stale);
+        CHECK(completions == demand_completions);
         /* Selecting the current context preserves values and freshness. */
         uint64_t revision = tb_context_revision(context);
         TbGdbGeneration_t generation = tb_gdb_generation(gdb);

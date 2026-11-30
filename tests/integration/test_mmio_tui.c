@@ -70,7 +70,7 @@ int main(int argc, char **argv)
     test_terminal_click(&t, "Connect to GDB server"); test_terminal_expect(&t, "GDB endpoint");
     test_terminal_send(&t, "\t\025localhost:3333\t\t\025"); test_terminal_send(&t, argv[2]);
     test_terminal_click(&t, "Review session"); test_terminal_click(&t, "[ Connect ]");
-    test_terminal_expect(&t, "LIVE REMOTE"); test_terminal_expect(&t, "LIVE | Stopped");
+    test_terminal_expect(&t, "Connect to GDB server"); test_terminal_expect(&t, "LIVE | Stopped");
     test_terminal_lower(&t, 0, true);
     test_terminal_click(&t, "Options"); test_terminal_expect(&t, "Memory inspection options");
     test_terminal_menu_click(&t, "Memory inspection options", "Temporary ranges"); test_terminal_click(&t, "[ Add ]");

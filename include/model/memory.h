@@ -113,6 +113,8 @@ bool tb_memory_backend_confirmed(const TbMemory_t *memory);
 /* Explicit one-register operation, authorized again immediately at dispatch.
  * Cache inspection never schedules a read. Values are samples, not a promise
  * that autonomous peripheral state is unchanged while halted. */
+/* Pure readiness for the same admission checks; no reservation, consent or read. */
+bool tb_memory_register_ready(const TbMemory_t *memory, int view, uint64_t address, unsigned width);
 bool tb_memory_read_register(TbMemory_t *memory, int view, uint64_t address, unsigned width);
 bool tb_memory_register_sample(const TbMemory_t *memory, int view, uint64_t address, unsigned width,
                                TbMemoryRegister_t *sample);

@@ -233,7 +233,10 @@ static void render_stress(const char *binary, const char *fixture, const char *d
         int command_x, command_y, save_x, save_y;
         CHECK(test_terminal_input(&term, "Send", &command_x, &command_y));
         CHECK(test_terminal_find(&term, "Save Log", &save_x, &save_y));
-        CHECK(save_y == command_y + 2);
+        int log_y;
+        CHECK(test_terminal_find(&term, "LIVE | GDB / program log", NULL, &log_y));
+        int pane_height = save_y - log_y + 2;
+        CHECK(save_y == command_y + (pane_height >= 9 ? 2 : 1));
         CHECK(strstr(term.output, "\033]52") == NULL);
         ++rounds;
     }

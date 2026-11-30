@@ -151,10 +151,10 @@ static bool toolbar_spacing(void)
 }
 static bool workspace_geometry(int notice_row, int pane_row, bool tiled)
 {
-    return text_at_row("LIVE NATIVE", notice_row) &&
-        text_at_row("Source  Symbols", pane_row) &&
-        (!tiled || (text_at_row("Disassembly  Call Stack", pane_row) &&
-                    text_at_row("Registers  Peripherals", pane_row))) &&
+    return text_at_row("Linux application", notice_row) &&
+        (text_at_row("Source [step]", pane_row) && text_at_row("Symbols", pane_row)) &&
+        (!tiled || ((text_at_row("Disassembly", pane_row) && text_at_row("Call Stack", pane_row)) &&
+                    (text_at_row("Registers", pane_row) && text_at_row("Peripherals", pane_row)))) &&
         text_at_row("Setup", 1) && text_at_row("Close Session", 1) && text_at_row("Quit", 1) &&
         toolbar_spacing() && strspn(term.cells[0], " ") == (size_t)term.cols;
 }
@@ -164,6 +164,7 @@ static void live_setup(const char *binary, const char *fixture, TbProfiles_t *st
     (void)snprintf(source_directory, sizeof source_directory, "%s/source lookup", root); CHECK(mkdir(source_directory, 0700) == 0);
     (void)snprintf(preference, sizeof preference, "%s/the-bugger/preferences.json", root);
     int keys[TB_BIND_COUNT]; tb_keybind_defaults(keys); for (int i = 0; i < 7; ++i) { keys[i] = 18 + i; }
+    keys[TB_BIND_ROW_MENU] = 0; /* Reassign Shift+F10 deliberately to execution. */
     CHECK(tb_keybinds_valid(keys));
     json_object *prefs = json_object_new_object(), *bindings = json_object_new_array(); CHECK(prefs && bindings);
     for (int i = 0; i < TB_BIND_COUNT; ++i) { CHECK(json_object_array_add(bindings, json_object_new_int(keys[i])) == 0); }
@@ -186,26 +187,28 @@ static void live_setup(const char *binary, const char *fixture, TbProfiles_t *st
             if (x + length > cols - (y == 0 ? 18 : 1)) { ++y; x = 1; } x += length + 1;
             CHECK(test_terminal_find(&term, names[i], NULL, NULL));
         }
+        /* Shortcut hints may shrink to preserve this original toolbar row budget. */
         int actual = -1;
-        int notice_row = y + 2 + (cols >= 124 ? 1 : 0);
+        int notice_row = y + 2 + (cols >= 130 ? 1 : 0);
         /* The outer tmux redraw can deliver the notice before the pane
          * headers. Wait for the complete asserted geometry, not one label. */
         for (int wait = 0; wait < 500; ++wait) {
-            if (workspace_geometry(notice_row, y + 6, cols >= 124)) { break; }
+            if (workspace_geometry(notice_row, y + 5, cols >= 130)) { break; }
             test_terminal_pump(&term, 10);
         }
-        if (!workspace_geometry(notice_row, y + 6, cols >= 124)) {
-            fprintf(stderr, "Toolbar width %d: expected notice row %d and pane row %d\n", cols, notice_row, y + 6);
+        if (!workspace_geometry(notice_row, y + 5, cols >= 130)) {
+            fprintf(stderr, "Toolbar width %d: expected notice row %d and pane row %d\n",
+                    cols, notice_row, y + 5);
             for (int row = 0; row < term.rows; ++row) { fprintf(stderr, "%s\n", term.cells[row]); }
         }
-        CHECK(workspace_geometry(notice_row, y + 6, cols >= 124));
-        CHECK(test_terminal_find(&term, "LIVE NATIVE", NULL, &actual) && actual == notice_row);
+        CHECK(workspace_geometry(notice_row, y + 5, cols >= 130));
+        CHECK(test_terminal_find(&term, "Linux application", NULL, &actual) && actual == notice_row);
         CHECK(strspn(term.cells[0], " ") == (size_t)cols);
         /* Keep a reserved frame row between the status/selector and pane chrome. */
-        CHECK(test_terminal_find(&term, "Source  Symbols", NULL, &actual) && actual == y + 6);
-        if (cols >= 124) {
-            CHECK(test_terminal_find(&term, "Disassembly  Call Stack", NULL, &actual) && actual == y + 6);
-            CHECK(test_terminal_find(&term, "Registers  Peripherals", NULL, &actual) && actual == y + 6);
+        CHECK(test_terminal_find(&term, "Source [step]", NULL, &actual) && actual == y + 5);
+        if (cols >= 130) {
+            CHECK(test_terminal_find(&term, "Disassembly  Call Stack", NULL, &actual) && actual == y + 5);
+            CHECK(test_terminal_find(&term, "Registers  Peripherals", NULL, &actual) && actual == y + 5);
         }
         CHECK(test_terminal_find(&term, "Setup", NULL, &actual) && actual == 1);
         CHECK(test_terminal_find(&term, "Close Session", NULL, &actual) && actual == 1);

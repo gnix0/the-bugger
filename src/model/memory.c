@@ -615,6 +615,13 @@ void tb_memory_transport(TbMemory_t *m)
 }
 
 
+bool tb_memory_register_ready(const TbMemory_t *m, int id, uint64_t address, unsigned width)
+{
+    return m && !tb_memory_register_busy(m) && tb_mmio_result(m->mmio)->status != TB_MMIO_UNCERTAIN &&
+           register_allowed(m, id, address, width);
+}
+
+
 bool tb_memory_read_register(TbMemory_t *m, int id, uint64_t address, unsigned width)
 {
     if (!valid_view(id))
@@ -622,8 +629,7 @@ bool tb_memory_read_register(TbMemory_t *m, int id, uint64_t address, unsigned w
 
     View_t *v = &m->views[id];
 
-    if (tb_memory_register_busy(m) || tb_mmio_result(m->mmio)->status == TB_MMIO_UNCERTAIN ||
-        !register_allowed(m, id, address, width)) {
+    if (!tb_memory_register_ready(m, id, address, width)) {
         (void)snprintf(
             v->data.register_error, sizeof(v->data.register_error), "%s",
             tb_mmio_result(m->mmio)->status == TB_MMIO_UNCERTAIN

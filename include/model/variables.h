@@ -117,6 +117,9 @@ void tb_variables_begin(TbVariables_t *variables);
 void tb_variables_want(TbVariables_t *variables, TbVariableView_e view, size_t first, size_t count);
 size_t tb_variables_count(const TbVariables_t *variables, TbVariableView_e view);
 const TbVariable_t *tb_variables_row(const TbVariables_t *variables, TbVariableView_e view, size_t row);
+/* Inert root expression only. Backend child display names are never C paths. */
+bool tb_variables_expression(TbVariableView_e view, const TbVariables_t *variables, size_t row,
+                              char *expression, size_t capacity);
 
 /* Explicit actions grant this operation in the current stopped context only. */
 bool tb_variables_read(TbVariables_t *variables, TbVariableView_e view, size_t row);

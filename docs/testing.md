@@ -346,7 +346,7 @@ literal field entry.
    Focus follows visible control identity; viewports and PC remain independent.
    Repeat Ctrl+direction transfer with nested splits. In fullscreen or compact
    rendering, hidden panes must remain unreachable. Check Backspace and Enter in
-   text fields: legacy Ctrl+H/J bytes act as pane movement only in content focus.
+   text fields: configured legacy Ctrl+H/J bytes act as pane movement only outside fields.
 
 ## Letter-key navigation
 
@@ -576,7 +576,7 @@ bindings are preserved and the expected factory keys apply.
 
 1. Open Config → Keybinds. At ≥112 columns expect two Action/Key tables;
    at 111 columns expect one. Scroll or use Tab/Home/End/Page Up/Down to reach
-   all 30 actions; repeat at 80×20 without inaccessible bottom controls.
+   all 34 actions; repeat at 80×20 without inaccessible bottom controls.
 2. Click Continue's Key cell or press Enter on it. Its old value disappears;
    only its border has capture emphasis. Press F11: a conflict keeps capture
    active. Ctrl+Q is reserved during capture, not a quit request. Escape restores
@@ -4774,3 +4774,46 @@ make BUILD_DIR=build/se10-focused CPPFLAGS=-D_FORTIFY_SOURCE=3 \
 These checks qualify the bounded metadata profile. Full UI responsiveness,
 remote protocols, runtime consumers and physical ARM/Xtensa/RISC-V acceptance
 remain separate requirements.
+
+## Keyboard interaction and contextual inspection
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/interaction-check CPPFLAGS=-D_FORTIFY_SOURCE=3 test-interactions
+TERM=xterm-256color make BUILD_DIR=build/interaction-check CPPFLAGS=-D_FORTIFY_SOURCE=3 test-interactions-tmux
+```
+
+The PTY regressions exercise keyboard content entry, Ctrl+arrow routing from both
+focus modes, row menus/dismissal, temporary dock restoration through 3/2/1 column
+and short/tall transitions, and a keyboard-only native launch/Watch/Memory path.
+Transfers preserve unread intent and literal fields. Existing keybind, navigation,
+popup, Memory, variables, registers, context and terminal-cleanup harnesses cover
+the shared dispatch and safety contracts. The variables fake-MI test checks that
+root-expression extraction changes no revision and issues no read/children calls;
+child display names cannot become transferred expressions. Preference tests cover
+legacy thirty-entry maps, conflict-preserving extension and new-key round trips.
+
+For interactive review:
+
+1. Use F2, Ctrl+arrows, pane IDs and cycling at wide, intermediate and narrow
+   widths, with tall and short heights. Repeat with nested/manual splits and Vim
+   mode. Active pane, control/content mode and stepping-owner `[step]` must agree.
+2. Open Shift+F10 and right-click on selected content. Dismiss with Escape or run
+   a non-navigating action; row/scroll/focus must survive. Change execution context
+   while a row menu is open: stale actions must require reopening. Temporarily
+   unavailable actions must show a reason and reject every dispatch route.
+3. Peek using F4 and Alt+1/2/3, including hidden columns, and dismiss. Proportions,
+   focus and drafts must return; explicit layout changes remain intentional.
+4. Transfer a root expression or fresh numeric register/instruction/frame address
+   to a selected destination, including a minimized/hidden pane and an occupied
+   Memory draft. No read/evaluation occurs before explicit destination submission.
+5. Use `i` for cached safety details and `a`/Access for Memory range review. Cancel
+   and confirm separately; consent must not trigger Read. Keep MMIO and uncertain
+   write warnings visible and preserve independent verification.
+6. Repeat rapid keyboard/wheel scrolling, stepping, refresh and menu/resize
+   transitions in color, monochrome and tmux. Check retained borders/content,
+   unchanged unrelated scroll positions and terminal restoration. PTY synchronized
+   output counters complement visual inspection; they do not qualify every
+   emulator/font or physical target.
+
+The existing every-release native/three-SoC matrix remains required before a
+release. Host PTY and fake-MI tests do not establish physical memory-access safety.

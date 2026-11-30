@@ -61,7 +61,7 @@ int main(int argc, char **argv)
     test_terminal_send(&t, "\t\025localhost:3333\t\025"); test_terminal_send(&t, image);
     test_terminal_send(&t, "\t\025"); test_terminal_send(&t, argv[2]);
     test_terminal_click(&t, "Review session"); test_terminal_click(&t, "[ Connect ]");
-    test_terminal_expect(&t, "LIVE REMOTE"); test_terminal_expect(&t, "LIVE | Stopped");
+    test_terminal_expect(&t, "Connect to GDB server"); test_terminal_expect(&t, "LIVE | Stopped");
     actions(&t); test_terminal_menu_click(&t, "Code view actions", "Review ELF/load address mapping");
     test_terminal_expect(&t, "Additive load bias"); test_terminal_send(&t, "\r");
     test_terminal_expect(&t, "Current mapping: UNVERIFIED"); test_terminal_expect(&t, "target image.elf");
