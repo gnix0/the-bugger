@@ -1303,9 +1303,8 @@ queries borrow an index without changing its order or one another's state.
 Partial and cancelled plans expose no hits. There is no presentation ceiling on
 total matches; the fixed window ceilings apply to the later window builder.
 All reserved match capacity, including unused slots, stays charged until destroy.
-Invalidation, captured multi-artifact scope, shared helper construction, helper
-result dispatch, frontend publication and supervised reconstruction remain SE09
-integration work. The native ELF and DWARF providers below populate this core. The bounded window/codec foundation
+Captured scope/evidence, shared helper dispatch and the publication/reconstruction
+owners below compose this core without changing its single-inventory contract. The native ELF and DWARF providers below populate this core. The bounded window/codec foundation
 below consumes these complete plans. These components activate no UI discovery,
 helper submission, expression evaluation or target access.
 
@@ -1376,8 +1375,8 @@ uniqueness, coverage or current scope. The enclosing owner must still validate
 expected identity, captured revisions, consumer interest and all dependency
 evidence before atomic publication. Closing, stale evidence, historical display
 and withdrawal remain separate lifecycle decisions. Unit reconstruction proves
-this schema's deterministic intervals after rebuilding an index; worker restart,
-cache eviction and combined-scope reconstruction remain integration obligations.
+this schema's deterministic intervals after rebuilding an index. The combined
+publication owner below validates explicit worker/cache reconstruction.
 
 
 ### Explicit ELF discovery provider (SE09, partial)
@@ -1435,9 +1434,8 @@ ownership can then transfer once to its own account owner. No independent
 frontend validation evidence or action authority transfers with that cache.
 
 This provider is composed with queries and window encoding in maintained native
-tests. Production helper dispatch, DWARF multi-unit providers, combined captured
-scopes, shared construction, evidence retention/invalidation, atomic frontend
-publication and supervised reconstruction remain unfinished. Existing Symbols
+tests and the helper/publication owners below. Full combined failure acceptance
+remains open. Existing Symbols
 UI behavior is unchanged.
 
 ### Retained DWARF sources and exact lookup (SE09, partial)
@@ -1489,9 +1487,8 @@ reads no files and exposes a target only after complete resolution. A physical D
 boundary does not prove semantic type agreement or authorize an action.
 
 This foundation supplies retained inputs for the semantic DWARF producers and
-catalog below. Combined scopes, independent frontend evidence, shared helper
-construction/dispatch, publication and supervised reconstruction remain SE09
-integration work. No Symbols UI or live action follows from this source cache.
+catalog below. The scope, evidence, helper and publication owners below integrate
+these retained inputs. No Symbols UI or live action follows from this source cache.
 
 ### Composed DWARF semantic context (SE09, partial)
 
@@ -1539,8 +1536,8 @@ malformed and invalid outcomes expose no successful prefix. Outer jobs retain
 request/consumer identity, captured revisions, deadlines and progress supervision.
 This composition performs no file I/O, discovery, target access or recursion.
 The name/signature and catalog producers below consume these semantic contexts.
-Independent evidence, helper dispatch and frontend publication remain subsequent
-SE09 work. No Symbols UI or live action becomes available through this metadata
+Independent evidence, helper dispatch and frontend publication belong to their
+separate owners below. No Symbols UI or live action becomes available through this metadata
 foundation.
 
 ### Composed DWARF names and complete bytes (SE09, partial)
@@ -1591,8 +1588,8 @@ Outer jobs retain identity/revision checks, interest, absolute deadlines and
 supervision. Interrupted reads without advancement do not manufacture progress.
 The producer creates no independent frontend evidence or runtime/access authority.
 Callable signatures and declaration provenance are composed by the producers below.
-The DWARF catalog below populates the index. Shared helper work and frontend
-publication remain subsequent SE09 integration work. Existing
+The DWARF catalog below populates the index; the helper and frontend publication
+owners below consume its complete output. Existing
 Symbols UI behavior and live GDB operations are unchanged.
 
 ### Composed DWARF parameter sources (SE09, partial)
@@ -1692,7 +1689,7 @@ The completed result is a descriptive metadata recipe with complete named-leaf
 bytes. It is not a rendered function signature, an ABI/layout proof, a valid GDB
 expression or runtime/access authority. The callable producer below consumes
 these recipes. The catalog below uses independently scoped discovery metadata;
-captured-scope/helper/frontend integration remains subsequent SE09 work.
+captured-scope/helper/frontend integration belongs to the separate owners below.
 
 ### Composed callable signatures (SE09, partial)
 
@@ -1754,8 +1751,8 @@ candidate and valid pinned captures. Cleanup revokes getters and retires callabl
 borrowers before at most one child owner per call. Reclaiming this helper cache
 creates no independent frontend evidence and grants no runtime/access authority.
 The declaration-provenance producer below resolves recorded source metadata.
-Combined evidence/scopes, shared helper work, publication and supervised
-reconstruction remain SE09 integration work.
+The separate scope/evidence, helper and publication owners below compose this
+producer without transferring action authority.
 
 ### Composed declaration provenance (SE09, partial)
 
@@ -1878,10 +1875,9 @@ invalidation. Cancellation/failure retires index borrowers before child and reco
 ownership. No independent frontend evidence or action authority transfers with
 this helper-local cache.
 
-The following sections define implemented captured scopes, independent evidence
-and shared helper dispatch. Atomic frontend publication and supervised
-reconstruction remain SE09 integration work. The existing Symbols tab and live
-consumers do not use this provider yet.
+The following sections define implemented captured scopes, independent evidence,
+shared helper dispatch and atomic publication/reconstruction. The existing Symbols
+tab and live consumers do not use this provider yet.
 
 ### Captured query scopes and owned evidence (SE09, partial)
 
@@ -1935,8 +1931,8 @@ A matching completion consumes the candidate, publishes only after complete
 construction and current dependency/inventory checks, and otherwise returns an
 explicit failure. Cancellation exposes no fact prefix. Process generation records
 provenance; replacing a helper does not invalidate an independently owned group.
-Actual helper result schemas and release integration remain the next dispatch
-step, rather than an implicit operation of these components.
+The dispatch/publication owners below validate actual helper schemas and exact
+release correlation; neither operation is implicit in this evidence component.
 
 Content validity and query eligibility are separate. Unchanged content facts
 survive an inventory-only revision change, while old query captures become stale.
@@ -1953,7 +1949,7 @@ Having a group for every member means only that independent evidence is retained
 the query coordinator must still check every claim required by its selected
 provenance/profile. It cannot infer whole-artifact completeness or permission to
 prepare or dispatch actions. Withdrawing bound evidence makes the capture
-unavailable. Historical display ownership remains the later publication layer.
+unavailable. The separate publication owner below retains historical display.
 
 All allocations, retained dependency capacity and concurrent candidates are
 charged. Evidence/construction accounts belong within the frontend aggregate.
@@ -2031,8 +2027,7 @@ eligibility after context closure, attachment changes or evidence withdrawal.
 QUERY has a 112-byte fixed prefix and complete counted pattern bytes. Its
 committed query identity remains unchanged across navigation; the enclosing
 asynchronous operation has its own request identity. Both boundaries check the
-consumer/revision/generation fields, and the future publication coordinator must
-check the exact committed query and pending interest before accepting results.
+consumer/revision/generation fields, and the publication coordinator checks the exact committed query and pending interest before accepting results.
 Each QUERY currently reconstructs a complete match plan from its retained index,
 so it uses the heavy query/reconstruction deadline, with interactive scheduling.
 No ready-plan-only fast window operation is claimed. Search-plan caching and
@@ -2060,9 +2055,109 @@ facts; it performs no hidden retry or rescan.
 The [helper sizing policy](#limits-awaiting-production-measurement) defines the
 explicit startup allowances and composed-producer checkpoint constraints. There
 are no production decoder/cache defaults before SE10. These internal operations
-supply per-inventory metadata results, not combined-scope frontend publication,
-supervised reconstruction, a functional Symbols view or native live actions.
-Those remain the subsequent integration/consumer gates.
+supply per-inventory metadata results. The combined operation and frontend owner
+below add publication and explicit reconstruction. A functional Symbols view and
+native live actions remain subsequent consumer gates.
+
+
+### Atomic combined publication and reconstruction (SE09, partial)
+
+`order` supplies one bounded full-field comparator to both index sorting and the
+`merged` query core. The latter constructs complete filtered match plans for
+all captured inventories before merging their sorted records. Qualified/display
+names and every recorded source alternative participate in their original full
+byte lengths. Identical physical ordering keys use captured member order as the
+final tie-breaker, preserving independently opened contexts rather than merging
+them by apparent identity. Unsupported coverage remains attached to its original
+inventory receipt. A failed required member prevents a combined publication.
+
+`DISCOVERY_MERGED` is an explicit heavy query/reconstruction operation. It wraps
+a complete version-1 QUERY body with its length and the exact ordered handle
+inventory; all integers are big-endian. Each handle is pinned independently and
+must belong to the captured helper generation. No index is admitted, discovered,
+built or replaced by this operation. An empty captured set produces an explicit
+empty result. Construction/cache capacity must accommodate the complete selected
+scope; exhaustion never silently narrows it.
+
+The private version-1 `TBMW` result has a 104-byte header: complete length,
+committed query identity, total, canonical begin/end and a sequence witness.
+Each row contains a member ordinal and one counted version-2 singleton window,
+retaining exact content/open-context coordinates, metadata origin and bounded
+provenance/name summaries. Singleton totals describe only that enclosed row;
+the combined header defines the actual query total and interval. Fixed 256-row,
+256-byte summary and 1 MiB owned-window/wire ceilings remain unchanged. Schema
+bounds prove every eligible record representable before publication. Matching and
+ordering never use these summaries. Decoding checks complete framing, canonical
+intervals, inner identities, field shapes and member-local physical uniqueness
+before exposing any row.
+
+The helper hashes the complete ordered member/context/physical-record sequence
+and matched-field flags, including records outside the requested window. This is
+a reconstruction consistency witness, not artifact identity, metadata validation
+or cryptographic proof of source coherence. Exact frozen captures, complete saved
+recipes, original coverage evidence and current scope remain required. Canonical
+boundaries are fixed by the complete total and 256-row schema. Reproducing the
+currently displayed interval also requires byte-for-byte equality of its complete
+encoded window; comparison yields between bounded chunks.
+
+`results` owns one pane's committed plan, pending candidate, displayed snapshot
+and bounded retirement slot. Search transfers an already completed fixed query
+scope and supplies one exact encoded native BUILD recipe per member. It copies
+recipes and complete patterns in bounded service steps before borrowing ends.
+The plan retains explicit section roles, capacities, origin bytes, protected root
+and exact backing coordinates. There is no path-based reassociation, automatic
+companion admission or origin reopen. New accepted searches supersede only that
+pane's interest; another pending retirement causes explicit resource rejection.
+The old valid snapshot remains readable while its replacement is pending.
+
+For each member, the coordinator verifies the BUILD receipt's exact request,
+helper generation, capture, origin and provenance and waits for actual release
+or confirmed reap before importing an independently owned discovery-inventory
+claim. The claim's selector uses the nonreused committed-query identity to name the exact
+retained inventory recipe, rather than every inventory sharing DWARF/ELF provenance.
+It establishes no unexamined attributes. Complete/absent/partial/unsupported
+coverage follows the producer's scoped inventory and limitations and remains
+available separately. Receipt shape checks alone cannot
+establish native truth: these claims are accepted only from the exact correlated
+supervised native producer. Scope binding remains strict; no result or permission
+from unrelated records is inferred.
+
+The candidate then submits the complete combined query, copies its borrowed
+reply in bounded chunks, validates the owned combined window and checks every
+row against its exact captured member. It rechecks query identity, current
+membership, bound evidence and current pane interest immediately before one
+pointer replacement publishes the complete snapshot. No helper callback publishes
+or reenters the helper. Raw replies, simultaneous old/candidate windows, recipes,
+evidence, references and delayed retirement all retain their allocation charges.
+Failure, cancellation or stale completion cannot replace an independently valid
+snapshot. Resource failure does not shrink a window or hide a required member.
+
+Navigation retains the original plan and committed identity; asynchronous job
+identities come from a separate shared request domain. A lost handle or different
+worker generation fails explicitly without hidden retry. Explicit reconstruction
+requires an already explicitly started helper and rebuilds only the retained
+frozen scope. It compares every original coverage receipt, ignoring only
+replaceable cache handle/process fields, then checks complete sequence/total and
+any reproduced displayed bytes. Inconsistent supporting reconstruction withdraws
+that plan's eligibility. Valid independent evidence survives ordinary helper
+restart; failed unfinished operations remain failures.
+
+Closing retains historical display only through an explicit close transition
+while support is valid. Pending work is cancelled, cache handles are retired and
+scope/backing leases and recipes are released through bounded cleanup. Historical
+rows retain display bytes independently and cannot navigate or authorize actions;
+reopening cannot reactivate them. Known invalid supporting metadata is withdrawn,
+not converted to trustworthy historical information. This internal owner does not
+connect Symbols UI, Source/live actions, automatic refresh or target access.
+Complete combined fault/concurrency acceptance remains the final SE09 batch.
+
+Per-pane member and retained-recipe capacities are explicit positive construction
+inputs, without production defaults before SE10. Member arrays use checked actual
+captured counts. Recipe bytes, including patterns, count within the frontend
+aggregate; temporary request/reply storage uses its construction child account.
+The constructor checks that child relationship. The coordinator enforces capacities
+before allocation/publication and reports resource failure while retaining valid
+old results. It never reserves an entire configured ceiling in advance.
 
 ## Helper, scheduling and IPC
 

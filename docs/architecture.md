@@ -159,8 +159,8 @@ startup settings and failure policy are authoritative in the
 
 The [helper tests](testing.md#supervised-symbol-engine-helper-se02) distinguish
 component, real-process and real-GDB isolation evidence. Artifact storage and scoped ELF validation
-integration are described below; search publication and live consumers remain
-later foundations. This
+and frontend publication integration are described below; native UI/live consumers
+remain later foundations. This
 execution boundary does not complete F07 or qualify physical targets.
 
 ### Artifact admission accounting (SE03, partial)
@@ -1762,8 +1762,8 @@ declaration provenance reads native line tables and complete recorded path text.
 These producers submit no helper request or GDB operation themselves. The following
 owners retain captured multi-artifact scopes and evidence independently; the
 native dispatcher now drives per-inventory catalog/query work in the supervised
-helper. Atomic frontend publication and supervised reconstruction remain separate
-SE09 integration work.
+helper. The publication owner below adds atomic frontend results and explicit
+supervised reconstruction. Complete combined fault acceptance remains SE09 work.
 Existing Symbols UI behavior remains unchanged.
 
 ### Captured discovery scopes and evidence (SE09, partial)
@@ -1780,9 +1780,8 @@ claim withdrawal does. Content facts can survive an inventory revision while
 query membership cannot. Binding a discovery group to a member preserves its
 specific scope and coverage, without validating unrelated attributes or granting
 runtime/action authority. The [detailed contract](native-symbol-engine.md#captured-query-scopes-and-owned-evidence-se09-partial)
-defines correlation, failure, ownership and bounded retirement. Importing actual
-helper receipts into these frontend owners and publishing immutable combined
-results remain subsequent integration work.
+defines correlation, failure, ownership and bounded retirement. The publication owner below imports exact
+helper receipts and publishes immutable combined results.
 
 ### Supervised native discovery jobs (SE09, partial)
 
@@ -1799,8 +1798,33 @@ cleanup yields between child ownership groups and sends release proof only after
 arguments, decoders and outgoing frames retire. Explicit decoder/cache allowances
 remain disabled by default pending SE10 production sizing. The
 [dispatch contract](native-symbol-engine.md#supervised-discovery-dispatch-se09-partial)
-defines schemas, scope, timing and failure behavior. No native Symbols UI, combined
-frontend publication or target operation is introduced here.
+defines schemas, scope, timing and failure behavior. Combined frontend publication
+is owned separately below; native Symbols UI and target operations remain unavailable.
+
+
+### Native result publication and reconstruction (SE09, partial)
+
+`order` shares full-field comparison between index sorting and the bounded
+`merged` query core. `DISCOVERY_MERGED` queries an exact generation-bound inventory
+set and returns a complete canonical window with per-row context provenance.
+Truncated display text never participates in matching or ordering. The result
+retains a witness of the entire ordered physical sequence, not merely its current
+window; that witness grants no validation or access authority.
+
+`results` owns pane-local plans, correlated helper work, independent inventory
+evidence, immutable displayed windows and delayed retirement. It copies exact
+recipes/patterns in bounded steps, imports scoped receipts only after helper
+release proof, validates all required members and performs one final publication
+replacement after checking current scope and interest. Old valid results survive
+candidate failures. Explicit reconstruction over retained frozen backing compares
+original coverage, sequence, total, canonical boundaries and reproduced displayed
+bytes; it never rescans after restart automatically. Historical display can release
+all backing/recipe ownership and cannot regain eligibility through reopen.
+
+The [authoritative contract](native-symbol-engine.md#atomic-combined-publication-and-reconstruction-se09-partial)
+defines wire composition, ownership, failure and resource policies. The existing
+event loop supplies helper pumping and explicit work service; no Symbols UI,
+GDB operation, target access or production-sizing result follows from this core.
 
 ### Event loop and text rendering
 

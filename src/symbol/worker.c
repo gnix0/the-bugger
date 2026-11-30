@@ -471,18 +471,21 @@ static bool request(Worker_t *worker, const TbSymbolMessage_t *message)
     uint32_t operation = (uint32_t)tb_symbol_protocol_get(message->payload, 4);
     if ((operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
          (message->payload[4] != TB_SYMBOL_CONSTRUCTION || message->payload[5] != 1)) ||
-        (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY &&
+        ((operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY ||
+          operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED) &&
          (message->payload[4] != TB_SYMBOL_INTERACTIVE || message->payload[5] != 1)) ||
         (operation == TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
          (message->payload[4] != TB_SYMBOL_INTERACTIVE || message->payload[5] != 0))) {
         return false;
     }
-    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY) {
-        if (message->length - TB_SYMBOL_REQUEST_BYTES < TB_SYMBOL_DISCOVERY_WINDOW_BYTES)
+    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY ||
+        operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED) {
+        size_t prefix = operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED ? 16 : 0;
+        if (message->length - TB_SYMBOL_REQUEST_BYTES < prefix + TB_SYMBOL_DISCOVERY_WINDOW_BYTES)
             return false;
 
         const unsigned char *query = message->payload + TB_SYMBOL_REQUEST_BYTES +
-                                     TB_SYMBOL_DISCOVERY_WINDOW_IDENTITY;
+                                     prefix + TB_SYMBOL_DISCOVERY_WINDOW_IDENTITY;
         if (tb_symbol_protocol_get(query + 8, 8) != identity.consumer ||
             tb_symbol_protocol_get(query + 16, 8) != identity.revision ||
             tb_symbol_protocol_get(query + 24, 8) != identity.generation) {

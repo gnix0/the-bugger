@@ -567,3 +567,34 @@ bool tb_symbol_discovery_receipt_decode(const void *input, size_t bytes, TbSymbo
 
     return true;
 }
+
+
+size_t tb_symbol_discovery_combined_size(TbSymbolDiscoveryWindow_t query, size_t count)
+{
+    size_t bytes = tb_symbol_discovery_window_size(query);
+    size_t ceiling = TB_SYMBOL_WIRE_MAX_PAYLOAD - TB_SYMBOL_REQUEST_BYTES;
+    if (!bytes || bytes > ceiling - 16 || count > (ceiling - 16 - bytes) / 8)
+        return 0;
+
+    return 16 + bytes + count * 8;
+}
+
+
+bool tb_symbol_discovery_combined_encode(TbSymbolDiscoveryWindow_t query, const uint64_t *handles,
+    size_t count, void *output, size_t bytes)
+{
+    size_t expected = tb_symbol_discovery_combined_size(query, count);
+    if (!expected || bytes != expected || !output || (count && !handles))
+        return false;
+
+    unsigned char *data = output;
+    size_t nested = tb_symbol_discovery_window_size(query);
+    tb_symbol_protocol_put(data, nested, 8);
+    tb_symbol_protocol_put(data + 8, count, 8);
+    if (!tb_symbol_discovery_window_encode(query, data + 16, nested))
+        return false;
+    for (size_t i = 0; i < count; ++i)
+        tb_symbol_protocol_put(data + 16 + nested + i * 8, handles[i], 8);
+
+    return true;
+}

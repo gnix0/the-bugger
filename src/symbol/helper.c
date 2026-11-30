@@ -479,18 +479,21 @@ TbSymbolAdmission_e tb_symbol_helper_submit(TbSymbolHelper_t *helper, const TbSy
 
     if ((operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
          (priority != TB_SYMBOL_CONSTRUCTION || !heavy)) ||
-        (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY &&
+        ((operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY ||
+          operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED) &&
          (priority != TB_SYMBOL_INTERACTIVE || !heavy)) ||
         (operation == TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
          (priority != TB_SYMBOL_INTERACTIVE || heavy))) {
         return TB_SYMBOL_INVALID;
     }
-    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY) {
+    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY ||
+        operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED) {
         const unsigned char *payload = arguments;
-        if (!payload || length < TB_SYMBOL_DISCOVERY_WINDOW_BYTES)
+        size_t prefix = operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED ? 16 : 0;
+        if (!payload || length < prefix + TB_SYMBOL_DISCOVERY_WINDOW_BYTES)
             return TB_SYMBOL_INVALID;
 
-        const unsigned char *query = payload + TB_SYMBOL_DISCOVERY_WINDOW_IDENTITY;
+        const unsigned char *query = payload + prefix + TB_SYMBOL_DISCOVERY_WINDOW_IDENTITY;
         if (tb_symbol_protocol_get(query + 8, 8) != identity.consumer ||
             tb_symbol_protocol_get(query + 16, 8) != identity.revision ||
             tb_symbol_protocol_get(query + 24, 8) != identity.generation) {

@@ -33,6 +33,7 @@ struct tb_symbol_window {
     size_t                     allocation;
     size_t                     offset;
     size_t                     row;
+    size_t                     source_begin;
     size_t                     checked;
     size_t                     count;
     uint64_t                   progress;
@@ -125,11 +126,31 @@ TbSymbolWindow_t *tb_symbol_window_build(const TbSymbolSearch_t *search, TbSymbo
     if (!window)
         return NULL;
 
+    window->source_begin = (size_t)begin;
     window->search      = search;
     window->origin_path = origin_path;
     window->view.cursor = cursor;
     window->count       = (size_t)(cursor.end - cursor.begin);
     window->bytes       = TB_SYMBOL_WINDOW_HEADER_BYTES + summary_bytes(origin_path.bytes);
+
+    return window;
+}
+
+
+TbSymbolWindow_t *tb_symbol_window_build_singleton(const TbSymbolSearch_t *search,
+    TbSymbolWorkIdentity_t query, size_t ordinal, TbSymbolBudget_t *account)
+{
+    if (!tb_symbol_search_ready(search) || ordinal >= tb_symbol_search_count(search))
+        return NULL;
+
+    TbSymbolWindow_t *window = tb_symbol_window_build(search, query, 0, account);
+    if (!window)
+        return NULL;
+
+    window->source_begin = ordinal;
+    window->view.cursor.total = 1;
+    window->view.cursor.end = 1;
+    window->count = 1;
 
     return window;
 }
@@ -162,7 +183,7 @@ static void plan_row(TbSymbolWindow_t *window)
 
     TbSymbolIndexRecord_t record;
     unsigned             matched;
-    if (!tb_symbol_search_record(window->search, (size_t)window->view.cursor.begin + window->row,
+    if (!tb_symbol_search_record(window->search, window->source_begin + window->row,
                                  &record, &matched)) {
         window->outcome = TB_SYMBOL_MALFORMED;
         return;
@@ -397,11 +418,40 @@ static bool read_row(const TbSymbolWindow_t *window, const unsigned char *input,
 }
 
 
+bool tb_symbol_window_singleton(const void *payload, size_t bytes, TbSymbolWindowView_t *view,
+    TbSymbolWindowRow_t *row)
+{
+    if (!payload || !view || !row || bytes < TB_SYMBOL_WINDOW_HEADER_BYTES ||
+        bytes > TB_SYMBOL_WINDOW_HEADER_BYTES + TB_SYMBOL_WINDOW_ROW_BYTES +
+            (TB_SYMBOL_INDEX_FIELDS + 1) * TB_SYMBOL_WINDOW_SUMMARY_BYTES) {
+        return false;
+    }
+
+    TbSymbolWindow_t window = {
+        .input = payload,
+        .bytes = bytes
+    };
+    read_header(&window);
+    size_t consumed;
+    TbSymbolWindowRow_t candidate;
+    if (window.outcome != TB_SYMBOL_PENDING || window.view.cursor.total != 1 || window.count != 1 ||
+        !read_row(&window, window.input + window.offset, bytes - window.offset, &candidate, &consumed) ||
+        consumed != bytes - window.offset) {
+        return false;
+    }
+
+    *view = window.view;
+    *row = candidate;
+
+    return true;
+}
+
+
 static void write_row(TbSymbolWindow_t *window)
 {
     TbSymbolIndexRecord_t record;
     unsigned             matched;
-    if (!tb_symbol_search_record(window->search, (size_t)window->view.cursor.begin + window->row,
+    if (!tb_symbol_search_record(window->search, window->source_begin + window->row,
                                  &record, &matched)) {
         window->outcome = TB_SYMBOL_MALFORMED;
         return;

@@ -73,6 +73,13 @@ struct tb_symbol_discovery_work {
     TbSymbolPattern_t              *path;
     TbSymbolSearch_t               *search;
     TbSymbolWindow_t               *window;
+    TbSymbolMerged_t               *merged;
+    DiscoveryEntry_t              **entries;
+    const TbSymbolIndex_t         **indexes;
+    size_t                          member_count;
+    size_t                          member_cursor;
+    size_t                          member_bytes;
+    size_t                          handles_at;
     TbSymbolDiscoveryReceipt_t      receipt;
     TbSymbolDiscoveryFailure_t      failure;
 };
@@ -177,7 +184,8 @@ TbSymbolDiscoveryWork_t *tb_symbol_discovery_work_create(TbSymbolDiscovery_t *ow
         bytes > TB_SYMBOL_WIRE_MAX_PAYLOAD - TB_SYMBOL_REQUEST_BYTES ||
         (operation != TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
          operation != TB_SYMBOL_OPERATION_DISCOVERY_QUERY &&
-         operation != TB_SYMBOL_OPERATION_DISCOVERY_DROP)) {
+         operation != TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
+         operation != TB_SYMBOL_OPERATION_DISCOVERY_MERGED)) {
         return NULL;
     }
 
@@ -256,6 +264,44 @@ static void parse(TbSymbolDiscoveryWork_t *work)
         }
         entry_remove(entry);
         finish(work, TB_SYMBOL_SUCCESS);
+        return;
+    }
+    if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED) {
+        if (work->bytes < 16) {
+            finish(work, TB_SYMBOL_MALFORMED);
+            return;
+        }
+        uint64_t nested = tb_symbol_protocol_get(work->arguments, 8);
+        uint64_t count = tb_symbol_protocol_get(work->arguments + 8, 8);
+        if (nested > work->bytes - 16 || count > (work->bytes - 16 - nested) / 8 ||
+            count * 8 != work->bytes - 16 - nested || count > work->owner->limit ||
+            count > SIZE_MAX / (sizeof(*work->entries) + sizeof(*work->indexes))) {
+            finish(work, TB_SYMBOL_MALFORMED);
+            return;
+        }
+        TbSymbolOutcome_e outcome = tb_symbol_discovery_window_decode(work->arguments + 16,
+            (size_t)nested, &work->query);
+        if (outcome != TB_SYMBOL_SUCCESS) {
+            finish(work, outcome);
+            return;
+        }
+        if (work->query.process_generation != work->owner->generation) {
+            finish(work, TB_SYMBOL_STALE);
+            return;
+        }
+        work->member_count = (size_t)count;
+        work->handles_at = 16 + (size_t)nested;
+        if (count) {
+            work->member_bytes = (size_t)count * (sizeof(*work->entries) + sizeof(*work->indexes));
+            work->entries = (DiscoveryEntry_t **)allocate(work->owner->account, work->member_bytes);
+            if (!work->entries) {
+                work->member_bytes = 0;
+                finish(work, TB_SYMBOL_RESOURCE_FAILURE);
+                return;
+            }
+            work->indexes = (const TbSymbolIndex_t **)(work->entries + work->member_count);
+        }
+        work->phase = DISCOVERY_SELECTIONS;
         return;
     }
     if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY) {
@@ -353,6 +399,33 @@ static void parse(TbSymbolDiscoveryWork_t *work)
 
 static void selections(TbSymbolDiscoveryWork_t *work)
 {
+    if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED) {
+        if (work->member_cursor == work->member_count) {
+            work->name = tb_symbol_pattern_create(work->query.name, work->owner->account);
+            if (!work->name)
+                finish(work, TB_SYMBOL_RESOURCE_FAILURE);
+            else
+                work->phase = DISCOVERY_NAME;
+            return;
+        }
+        size_t i = work->member_cursor;
+        uint64_t handle = tb_symbol_protocol_get(work->arguments + work->handles_at + i * 8, 8);
+        DiscoveryEntry_t *entry = find(work->owner, handle);
+        if (!entry || !tb_symbol_index_ready(entry->index)) {
+            finish(work, TB_SYMBOL_STALE);
+            return;
+        }
+        if (entry->references == SIZE_MAX) {
+            finish(work, TB_SYMBOL_RESOURCE_FAILURE);
+            return;
+        }
+        ++entry->references;
+        work->entries[i] = entry;
+        work->indexes[i] = entry->index;
+        ++work->member_cursor;
+        return;
+    }
+
     if (work->cursor == work->build.selection_count) {
         work->cursor = 0;
         work->phase  = DISCOVERY_ASSOCIATIONS;
@@ -570,7 +643,8 @@ static bool retire_build(TbSymbolDiscoveryWork_t *work)
 
 static void query_step(TbSymbolDiscoveryWork_t *work)
 {
-    if (!work->entry || !work->entry->index) {
+    if (work->operation != TB_SYMBOL_OPERATION_DISCOVERY_MERGED &&
+        (!work->entry || !work->entry->index)) {
         finish(work, TB_SYMBOL_OPERATIONAL_FAILURE);
         return;
     }
@@ -596,6 +670,27 @@ static void query_step(TbSymbolDiscoveryWork_t *work)
             return;
         }
 
+        if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_MERGED) {
+            work->merged = tb_symbol_merged_build((TbSymbolMergedRequest_t) {
+                .indexes = work->indexes,
+                .count   = work->member_count,
+                .search = {
+                    .name        = work->name,
+                    .source_path = work->path,
+                    .kinds       = work->query.kinds,
+                    .roles       = work->query.roles,
+                    .provenance  = work->query.provenance,
+                    .origins     = work->query.origins
+                },
+                .query = work->query.query,
+                .begin = work->query.begin
+            }, work->owner->account);
+            if (!work->merged)
+                finish(work, TB_SYMBOL_RESOURCE_FAILURE);
+            else
+                work->phase = DISCOVERY_WINDOW;
+            return;
+        }
         work->search = tb_symbol_search_create(work->entry->index, (TbSymbolSearchRequest_t) {
             .name        = work->name,
             .source_path = work->path,
@@ -638,6 +733,16 @@ static void query_step(TbSymbolDiscoveryWork_t *work)
         return;
     }
 
+    if (work->merged) {
+        uint64_t before = tb_symbol_merged_progress(work->merged);
+        TbSymbolOutcome_e outcome = tb_symbol_merged_step(work->merged);
+        if (before != tb_symbol_merged_progress(work->merged))
+            ++work->progress;
+        if (outcome != TB_SYMBOL_PENDING)
+            finish(work, outcome);
+        return;
+    }
+
     uint64_t before = tb_symbol_window_progress(work->window);
     TbSymbolOutcome_e outcome = tb_symbol_window_step(work->window);
     if (before != tb_symbol_window_progress(work->window))
@@ -667,7 +772,8 @@ TbSymbolWorkResult_t tb_symbol_discovery_work_step(TbSymbolDiscoveryWork_t *work
         };
     }
 
-    if (work->phase != DISCOVERY_PARSE && !work->entry) {
+    if (work->phase != DISCOVERY_PARSE && !work->entry &&
+        work->operation != TB_SYMBOL_OPERATION_DISCOVERY_MERGED) {
         finish(work, TB_SYMBOL_OPERATIONAL_FAILURE);
         return (TbSymbolWorkResult_t) {
             .outcome  = work->outcome,
@@ -837,9 +943,10 @@ bool tb_symbol_discovery_work_result(const TbSymbolDiscoveryWork_t *work,
     if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD) {
         *payload = work->entry->receipt;
         *bytes   = sizeof(work->entry->receipt);
-    } else if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY) {
+    } else if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY || work->merged) {
         TbSymbolMatchText_t view;
-        if (!tb_symbol_window_payload(work->window, &view))
+        if (work->merged ? !tb_symbol_merged_payload(work->merged, &view) :
+            !tb_symbol_window_payload(work->window, &view))
             return false;
         *payload = view.data;
         *bytes   = view.bytes;
@@ -860,6 +967,22 @@ bool tb_symbol_discovery_work_discard(TbSymbolDiscoveryWork_t *work)
     work->outcome = TB_SYMBOL_CANCELLED;
     if (!retire_build(work))
         return false;
+    if (work->merged) {
+        if (tb_symbol_merged_discard(work->merged))
+            work->merged = NULL;
+        return false;
+    }
+    if (work->entries) {
+        if (work->member_cursor) {
+            entry_release(work->entries[--work->member_cursor], 1);
+            return false;
+        }
+        free((void *)work->entries);
+        work->entries = NULL;
+        work->indexes = NULL;
+        (void)tb_symbol_budget_release(work->owner->account, work->member_bytes);
+        return false;
+    }
     if (work->window) {
         tb_symbol_window_destroy(work->window);
         work->window = NULL;

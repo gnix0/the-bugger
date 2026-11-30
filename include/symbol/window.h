@@ -60,6 +60,15 @@ typedef struct {
  * candidates until destroy. Old/candidate/IPC ownership must all stay charged. */
 TbSymbolWindow_t *tb_symbol_window_build(const TbSymbolSearch_t *search, TbSymbolWorkIdentity_t query,
     uint64_t begin, TbSymbolBudget_t *account);
+/* Internal combined-window composition: singleton totals are local to this
+ * envelope, never a whole-query completeness claim. Ordinal selects one exact
+ * match from a complete search. The combined owner supplies global intervals. */
+TbSymbolWindow_t *tb_symbol_window_build_singleton(const TbSymbolSearch_t *search,
+    TbSymbolWorkIdentity_t query, size_t ordinal, TbSymbolBudget_t *account);
+/* Validate one complete singleton without allocation. Views borrow payload;
+ * framing/shape only, never scope truth, ordering or publication eligibility. */
+bool tb_symbol_window_singleton(const void *payload, size_t bytes, TbSymbolWindowView_t *view,
+    TbSymbolWindowRow_t *row);
 /* Private version-2 display payload; explicit big-endian integers, no pointers
  * or C ABI. Borrows a complete immutable input frame through completion/discard.
  * Validates framing, canonical intervals, field/ID shape and within-window ID

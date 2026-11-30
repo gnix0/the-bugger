@@ -259,11 +259,65 @@ static void query_frames(void)
 }
 
 
+static void combined_frames(void)
+{
+    TbSymbolDiscoveryWindow_t request = {
+        .handle             = 1,
+        .process_generation = 1,
+        .query = {
+            .request    = 1,
+            .consumer   = 2,
+            .revision   = 3,
+            .generation = 4
+        },
+        .kinds      = 3,
+        .roles      = 1,
+        .provenance = 1,
+        .origins    = 3
+    };
+    CHECK(!tb_symbol_discovery_combined_size(request, SIZE_MAX));
+    for (unsigned mode = 0; mode < 8; ++mode) {
+        uint64_t handles[] = {1};
+        size_t count = mode ? 1 : 0;
+        size_t bytes = tb_symbol_discovery_combined_size(request, count);
+        unsigned char input[256];
+        CHECK(bytes && tb_symbol_discovery_combined_encode(request, handles, count, input, bytes));
+        switch (mode) {
+        case 0: break;
+        case 1: break;
+        case 2: tb_symbol_protocol_put(input, UINT64_MAX, 8); break;
+        case 3: tb_symbol_protocol_put(input + 8, UINT64_MAX, 8); break;
+        case 4: input[16 + 7] = 2; break;
+        case 5: --bytes; break;
+        case 6: bytes = 15; break;
+        case 7: tb_symbol_protocol_put(input + 16 + 92, UINT32_MAX, 4); break;
+        }
+        TbSymbolBudget_t account;
+        CHECK(tb_symbol_budget_init(&account, 65536));
+        TbSymbolDiscovery_t *owner = tb_symbol_discovery_create(&account, (TbSymbolDiscoveryConfig_t) {
+            .entries            = 2,
+            .process_generation = 1
+        });
+        CHECK(owner);
+        TbSymbolDiscoveryWork_t *work = tb_symbol_discovery_work_create(owner,
+            TB_SYMBOL_OPERATION_DISCOVERY_MERGED, input, bytes);
+        CHECK(work);
+        TbSymbolOutcome_e expected = mode == 0 ? TB_SYMBOL_SUCCESS : mode == 1 ? TB_SYMBOL_STALE :
+            mode == 4 ? TB_SYMBOL_UNSUPPORTED : TB_SYMBOL_MALFORMED;
+        CHECK(run(work) == expected);
+        discard(work);
+        while (!tb_symbol_discovery_discard(owner)) {}
+        CHECK(!account.used);
+    }
+}
+
+
 int main(void)
 {
     malformed_builds();
     allocation_and_cancellation();
     query_frames();
+    combined_frames();
     puts("PASS discovery schemas, malformed profiles, cancellation and allocation ownership");
 
     return 0;

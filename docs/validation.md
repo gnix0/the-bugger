@@ -10297,3 +10297,86 @@ Frontend receipt import, atomic combined-scope publication and supervised
 reconstruction remain the next integration work. Complete combined cancellation,
 resource and failure verification also remains open. No Symbols UI, runtime
 binding, new target operation or production sizing result is claimed here.
+
+
+## SE09 dispatch baseline closeout — 2026-11-30
+
+The maintainer reported the shared-helper dispatch baseline passing. Retained
+records in `build/se09-dispatch-owner-20261129/` confirm all 205 individual test
+commands returned zero, complete analysis of 123 production translation units
+passed, and fortified test/support-source compilation passed. All 546 recorded
+input hashes matched before subsequent implementation; the tested tree had no
+local changes. No project analyzer diagnostic was emitted. This accepts the
+shared-helper dispatch batch within its recorded scope, not SE09 completion,
+F07, hosted CI or physical qualification.
+
+
+## SE09 combined publication and reconstruction — 2026-11-30
+
+Implemented complete full-field merging across captured native inventories,
+private combined query/window transport, pane-local immutable frontend result
+publication, scoped native receipt import after exact helper release and explicit
+supervised reconstruction over retained frozen recipes. Index sorting and merge
+comparison share one implementation; summaries never determine order.
+
+Focused verification passed with:
+
+```sh
+make BUILD_DIR=build/se09-publication-focused-20261130 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-merged test-symbol-results-native \
+  test-symbol-discovery test-symbol-discovery-native \
+  test-symbol-query-scope test-symbol-window test-symbol-search
+```
+
+Additional focused checks passed for combined request framing and the existing
+`test-symbol-source-index` provenance/filter/order regression.
+
+The combined-core fixture uses two 300-record inventories with 306-byte names
+whose 256-byte display summaries are identical. All 600 records remain reachable
+in three canonical windows, with exact interleaving by the complete names and the
+same complete-sequence witness on every page. Known-invalid framing, unsupported
+versions, cancellation at multiple service positions and selected allocation
+failures expose no prefix and return allocation accounts to their prior usage.
+Empty captured scopes produce explicit empty results.
+
+The native frontend harness uses protected frozen copies of the maintained
+DWARF4/5 fixtures, real artifact/scope/evidence owners and a real private helper.
+A search for `duplicate_counter` returns four physical records across the two
+contexts. Exact coverage receipts are imported only after matching helper release;
+helper shutdown preserves independently owned displayed results and evidence.
+Navigation after restart rejects stale handles. Explicit reconstruction reproduces
+the original complete sequence, total and displayed bytes. It does not reopen an
+origin or automatically rescan after failure.
+
+Injected failure in the second required catalog, a malformed receipt, cancellation
+during active construction, rejection at the frontend allocation ceiling and a
+superseding Search preserve the prior valid snapshot. A structurally valid reply
+with an inconsistent reconstruction witness makes the affected established plan
+unavailable rather than silently changing its sequence. A fresh explicit Search
+can establish a new result. Direct destruction of an open result, explicit closure,
+historical display, subsequent withdrawal and final cleanup return all frontend,
+evidence, construction and fixture-storage accounts to zero. The checks attach no
+target and issue no runtime evaluation, target read, write or execution request.
+
+Clang 23.1.5 ASan/UBSan checks passed for both new harnesses with
+`-O1 -g -fsanitize=address,undefined`, `-fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The native sanitizer check instruments the frontend/helper and uses ordinary
+focused-build fixture binaries. Focused clang-analyzer/bugprone checks passed for
+nine affected production translation units without project diagnostics. An initial native composition failure exposed a single-inventory ownership guard
+that incorrectly rejected combined queries; the guard now checks the relevant
+ownership profile. Initial preflight findings concerned binary magic representation and explicit typed
+pointer-array conversions; they were corrected without suppressing those checks.
+
+Exact commands, earlier diagnostic logs, source snapshots and final focused,
+sanitizer and analyzer logs are retained in
+`build/se09-publication-work-20261130/`, including `focused-delivery.log`,
+`analysis-final.log`, `analysis-results-final.log`, `results-final.log`,
+`focused-framing-source.log`, `sanitize-merged.log`, `sanitize-framing.log` and
+`sanitize-native-final.log`.
+The ordinary application build, 422 internal documentation links and
+`git diff --check` passed. Full fortified baseline, complete project analysis,
+fortified test/support-source compilation and maintainer acceptance of this batch
+remain pending. The final SE09 combined cancellation/resource/failure matrix, SE10 production measurements,
+Symbols UI/live consumer integration, hosted CI, physical qualification and F07
+acceptance remain separate work.

@@ -28,6 +28,7 @@ SOURCES += src/symbol/crc32.c src/symbol/companion_metadata.c
 SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/companion_receipt.c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
+SOURCES += src/symbol/order.c src/symbol/merged.c src/symbol/results.c
 SOURCES += src/symbol/discovery.c src/symbol/discovery_wire.c
 SOURCES += src/symbol/window.c src/symbol/evidence.c src/symbol/query_scope.c
 SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c src/symbol/dwarf_names.c
@@ -1839,7 +1840,7 @@ test-symbol-companion-attach: $(BUILD_DIR)/test-symbol-companion-attach $(BINARY
 test: test-symbol-companion-attach
 -include $(BUILD_DIR)/tests/integration/test_symbol_companion_attach.d
 
-$(BUILD_DIR)/test-symbol-search: $(BUILD_DIR)/tests/unit/test_symbol_search.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o
+$(BUILD_DIR)/test-symbol-search: $(BUILD_DIR)/tests/unit/test_symbol_search.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/order.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o
 	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-search
@@ -1853,7 +1854,7 @@ $(BUILD_DIR)/search-fixture: tests/fixtures/native/companion.c
 	mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(PROJECT_CPPFLAGS) -O0 -g $(PROJECT_CFLAGS) -rdynamic -o $@ $<
 
-$(BUILD_DIR)/test-symbol-search-native: $(BUILD_DIR)/tests/integration/test_symbol_search_native.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/elf_catalog.o $(BUILD_DIR)/src/symbol/window.o
+$(BUILD_DIR)/test-symbol-search-native: $(BUILD_DIR)/tests/integration/test_symbol_search_native.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/order.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/elf_catalog.o $(BUILD_DIR)/src/symbol/window.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 .PHONY: test-symbol-search-native
@@ -1863,7 +1864,7 @@ test-symbol-search-native: $(BUILD_DIR)/test-symbol-search-native $(BUILD_DIR)/s
 test: test-symbol-search-native
 -include $(BUILD_DIR)/tests/integration/test_symbol_search_native.d
 
-$(BUILD_DIR)/test-symbol-window: $(BUILD_DIR)/tests/unit/test_symbol_window.o $(BUILD_DIR)/src/symbol/window.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o
+$(BUILD_DIR)/test-symbol-window: $(BUILD_DIR)/tests/unit/test_symbol_window.o $(BUILD_DIR)/src/symbol/window.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/order.o $(BUILD_DIR)/src/symbol/search.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o
 	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-window
@@ -1873,7 +1874,7 @@ test-symbol-window: $(BUILD_DIR)/test-symbol-window
 test: test-symbol-window
 -include $(BUILD_DIR)/tests/unit/test_symbol_window.d
 
-$(BUILD_DIR)/test-symbol-elf-catalog: $(BUILD_DIR)/tests/unit/test_symbol_elf_catalog.o $(BUILD_DIR)/src/symbol/elf_catalog.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o
+$(BUILD_DIR)/test-symbol-elf-catalog: $(BUILD_DIR)/tests/unit/test_symbol_elf_catalog.o $(BUILD_DIR)/src/symbol/elf_catalog.o $(BUILD_DIR)/src/symbol/index.o $(BUILD_DIR)/src/symbol/order.o $(BUILD_DIR)/src/symbol/match.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/budget.o
 	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc,--wrap=pread -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-elf-catalog
@@ -2037,9 +2038,9 @@ test-symbol-dwarf-provenance: $(BUILD_DIR)/test-symbol-dwarf-provenance
 test: test-symbol-dwarf-provenance
 -include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_provenance.d
 
-SYMBOL_DWARF_CATALOG_OBJECTS := $(SYMBOL_DWARF_PROVENANCE_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_catalog.o index.o identity.o match.o search.o window.o)
+SYMBOL_DWARF_CATALOG_OBJECTS := $(SYMBOL_DWARF_PROVENANCE_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_catalog.o index.o order.o identity.o match.o search.o window.o)
 
-$(BUILD_DIR)/test-symbol-source-index: $(BUILD_DIR)/tests/unit/test_symbol_source_index.o $(addprefix $(BUILD_DIR)/src/symbol/,index.o identity.o match.o search.o window.o budget.o)
+$(BUILD_DIR)/test-symbol-source-index: $(BUILD_DIR)/tests/unit/test_symbol_source_index.o $(addprefix $(BUILD_DIR)/src/symbol/,index.o order.o identity.o match.o search.o window.o budget.o)
 	$(CC) $(LDFLAGS) -Wl,--wrap=malloc -Wl,--wrap=calloc -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-source-index
@@ -2081,7 +2082,7 @@ test-symbol-query-scope: $(BUILD_DIR)/test-symbol-query-scope
 test: test-symbol-query-scope
 -include $(BUILD_DIR)/tests/unit/test_symbol_query_scope.d
 
-SYMBOL_DISCOVERY_OBJECTS := $(sort $(SYMBOL_DWARF_CATALOG_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,discovery.o discovery_wire.o elf_catalog.o storage.o symbols.o))
+SYMBOL_DISCOVERY_OBJECTS := $(sort $(SYMBOL_DWARF_CATALOG_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,discovery.o discovery_wire.o merged.o sha256.o elf_catalog.o storage.o symbols.o))
 SYMBOL_OPERATION_TESTS := test-symbol-helper test-symbol-helper-native test-symbol-operation \
   test-symbol-resource test-symbol-inspect test-symbol-companion-discovery test-symbol-companion-attach
 $(addprefix $(BUILD_DIR)/,$(SYMBOL_OPERATION_TESTS)): $(SYMBOL_DISCOVERY_OBJECTS)
@@ -2105,3 +2106,27 @@ test-symbol-discovery: $(BUILD_DIR)/test-symbol-discovery
 
 test: test-symbol-discovery
 -include $(BUILD_DIR)/tests/unit/test_symbol_discovery.d
+
+# Both index sorting and combined queries use the same full-field ordering.
+
+SYMBOL_MERGED_OBJECTS := $(addprefix $(BUILD_DIR)/src/symbol/,merged.o order.o window.o search.o index.o match.o identity.o sha256.o budget.o)
+$(BUILD_DIR)/test-symbol-merged: $(BUILD_DIR)/tests/unit/test_symbol_merged.o $(SYMBOL_MERGED_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=malloc,--wrap=calloc -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-merged
+test-symbol-merged: $(BUILD_DIR)/test-symbol-merged
+	$(BUILD_DIR)/test-symbol-merged
+
+test: test-symbol-merged
+-include $(BUILD_DIR)/tests/unit/test_symbol_merged.d
+
+SYMBOL_RESULTS_OBJECTS := $(SYMBOL_DISCOVERY_OBJECTS) $(SYMBOL_QUERY_SCOPE_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,results.o helper.o worker.o process.o schedule.o wire.o operation.o acquire.o equal.o sha256.o companion_scan.o crc32.o)
+$(BUILD_DIR)/test-symbol-results-native: $(BUILD_DIR)/tests/integration/test_symbol_results_native.o $(sort $(SYMBOL_RESULTS_OBJECTS))
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-results-native
+test-symbol-results-native: $(BUILD_DIR)/test-symbol-results-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5
+	$(BUILD_DIR)/test-symbol-results-native $(BUILD_DIR)/symbol-fixture-dwarf4 $(BUILD_DIR)/symbol-fixture-dwarf5
+
+test: test-symbol-results-native
+-include $(BUILD_DIR)/tests/integration/test_symbol_results_native.d

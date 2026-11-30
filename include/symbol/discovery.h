@@ -4,6 +4,7 @@
 #include "symbol/dwarf_catalog.h"
 #include "symbol/elf_catalog.h"
 #include "symbol/window.h"
+#include "symbol/merged.h"
 
 typedef struct tb_symbol_discovery TbSymbolDiscovery_t;
 typedef struct tb_symbol_discovery_work TbSymbolDiscoveryWork_t;
@@ -70,6 +71,13 @@ size_t tb_symbol_discovery_build_size(TbSymbolDiscoveryBuild_t request);
 bool tb_symbol_discovery_build_encode(TbSymbolDiscoveryBuild_t request, void *output, size_t bytes);
 size_t tb_symbol_discovery_window_size(TbSymbolDiscoveryWindow_t request);
 bool tb_symbol_discovery_window_encode(TbSymbolDiscoveryWindow_t request, void *output, size_t bytes);
+
+/* Combined QUERY wraps a complete window request in two u64 lengths followed
+ * by the exact ordered handle inventory. query.handle is an unused nonzero
+ * envelope field. Empty captured scopes are supported. No implicit file work. */
+size_t tb_symbol_discovery_combined_size(TbSymbolDiscoveryWindow_t query, size_t count);
+bool tb_symbol_discovery_combined_encode(TbSymbolDiscoveryWindow_t query, const uint64_t *handles,
+    size_t count, void *output, size_t bytes);
 
 /* Coverage fields retain their producer's meaning; neither full artifact
  * completeness nor independent frontend evidence follows from this receipt.

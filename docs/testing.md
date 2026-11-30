@@ -4611,3 +4611,26 @@ process survives helper failure and answers structured MI without a target. Thes
 checks establish host metadata/ownership behavior, not frontend publication,
 physical validation, production sizing or F07 acceptance. See the
 [dispatch contract](native-symbol-engine.md#supervised-discovery-dispatch-se09-partial).
+
+
+### Atomic native result publication
+
+```sh
+make BUILD_DIR=build/symbol-publication CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-merged test-symbol-results-native \
+  test-symbol-discovery test-symbol-discovery-native \
+  test-symbol-query-scope test-symbol-window test-symbol-search test-symbol-source-index
+```
+
+The combined core checks full names beyond summary limits, 600 interleaved
+physical records, all canonical windows, stable complete sequence witnesses,
+invalid frames, cancellation and allocation failure with complete cleanup.
+The native frontend harness drives a real private helper over two protected
+DWARF fixtures. It checks independent evidence import, combined publication,
+helper restart, explicit reconstruction, failed replacements, active cancellation,
+resource rejection, superseding searches, inconsistent reconstruction and inert
+historical display after closure. No target is attached or accessed.
+
+These are internal metadata/publication checks. The final SE09 combined fault
+matrix, production sizing, Symbols UI, live actions and physical qualification
+remain separate gates. See the [publication contract](native-symbol-engine.md#atomic-combined-publication-and-reconstruction-se09-partial).

@@ -1,4 +1,5 @@
 #include "symbol/index.h"
+#include "symbol/order.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -26,7 +27,6 @@ struct tb_symbol_index {
     size_t                 source_count;
     size_t                 source_used;
     size_t                 source_cursor;
-    size_t                 comparing_source;
     size_t                 allocation;
     size_t                 text_bytes;
     size_t                 cursor;
@@ -39,8 +39,7 @@ struct tb_symbol_index {
     size_t                 heap_child;
     size_t                 comparing_left;
     size_t                 comparing_right;
-    size_t                 comparing_offset;
-    unsigned               comparing_field;
+    TbSymbolOrder_t         comparison;
     unsigned               sift_phase;
     bool                   sifting;
     bool                   comparing;
@@ -297,59 +296,19 @@ static void copy_source(TbSymbolIndex_t *index, size_t allowance)
 }
 
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- Ordered physical identity operands.
-static int compare_id(TbSymbolRecordId_t left, TbSymbolRecordId_t right)
-{
-    uint64_t a[] = {
-        left.content_id, left.kind, left.section_index, left.unit_offset, left.record_offset
-    };
-    uint64_t b[] = {
-        right.content_id, right.kind, right.section_index, right.unit_offset, right.record_offset
-    };
-    for (unsigned i = 0; i < 5; ++i) {
-        if (a[i] != b[i])
-            return a[i] < b[i] ? -1 : 1;
-    }
-
-    return 0;
-}
-
-
-static TbSymbolIndexText_t display(const TbSymbolIndexRecord_t *record)
-{
-    if (record->fields[TB_SYMBOL_INDEX_QUALIFIED].available)
-        return record->fields[TB_SYMBOL_INDEX_QUALIFIED];
-    if (record->fields[TB_SYMBOL_INDEX_NAME].available)
-        return record->fields[TB_SYMBOL_INDEX_NAME];
-
-    return record->fields[TB_SYMBOL_INDEX_LINKAGE];
-}
-
-
-static int compare_coordinate(uint64_t left, uint64_t right, bool has_left, bool has_right)
-{
-    if (has_left != has_right)
-        return has_left ? -1 : 1;
-
-    return left == right ? 0 : left < right ? -1 : 1;
-}
-
-
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- Heap operands and byte allowance.
 static bool compare(TbSymbolIndex_t *index, size_t left, size_t right, size_t allowance, int *order)
 {
     const TbSymbolIndexRecord_t *a = &index->records[index->order[left]];
     const TbSymbolIndexRecord_t *b = &index->records[index->order[right]];
     if (index->phase == INDEX_SORT_IDENTITIES) {
-        *order = compare_id(a->identity, b->identity);
+        *order = tb_symbol_order_identity(a->identity, b->identity);
         return true;
     }
     if (!index->comparing) {
         index->comparing_left   = left;
         index->comparing_right  = right;
-        index->comparing_offset = 0;
-        index->comparing_field  = 0;
-        index->comparing_source = 0;
+        index->comparison      = (TbSymbolOrder_t) {0};
         index->comparing        = true;
     }
 
@@ -358,67 +317,8 @@ static bool compare(TbSymbolIndex_t *index, size_t left, size_t right, size_t al
         index->outcome = TB_SYMBOL_OPERATIONAL_FAILURE;
         return false;
     }
-    if (index->comparing_field < 2) {
-        TbSymbolIndexText_t x = display(a);
-        TbSymbolIndexText_t y = display(b);
-        if (index->comparing_field) {
-            size_t left_count = a->source_count ? a->source_count :
-                a->fields[TB_SYMBOL_INDEX_SOURCE_PATH].available ? 1 : 0;
-            size_t right_count = b->source_count ? b->source_count :
-                b->fields[TB_SYMBOL_INDEX_SOURCE_PATH].available ? 1 : 0;
-            if (index->comparing_source >= left_count || index->comparing_source >= right_count) {
-                if (left_count != right_count) {
-                    *order = !left_count ? 1 : !right_count ? -1 : left_count < right_count ? -1 : 1;
-                    return true;
-                }
-                ++index->comparing_field;
-                return false;
-            }
-            x = a->source_count ? a->sources[index->comparing_source].path :
-                a->fields[TB_SYMBOL_INDEX_SOURCE_PATH];
-            y = b->source_count ? b->sources[index->comparing_source].path :
-                b->fields[TB_SYMBOL_INDEX_SOURCE_PATH];
-        }
-        if (x.available != y.available) {
-            *order = x.available ? -1 : 1;
-            return true;
-        }
-        size_t common = x.text.bytes < y.text.bytes ? x.text.bytes : y.text.bytes;
-        size_t count = common - index->comparing_offset;
-        if (count > allowance / 2)
-            count = allowance / 2;
-        if (count) {
-            int value = memcmp(x.text.data + index->comparing_offset,
-                y.text.data + index->comparing_offset, count);
-            if (value) {
-                *order = value < 0 ? -1 : 1;
-                return true;
-            }
-        }
-        index->comparing_offset += count;
-        if (index->comparing_offset < common)
-            return false;
-        if (x.text.bytes != y.text.bytes) {
-            *order = x.text.bytes < y.text.bytes ? -1 : 1;
-            return true;
-        }
-        if (index->comparing_field)
-            ++index->comparing_source;
-        else
-            ++index->comparing_field;
-        index->comparing_offset = 0;
-        return false;
-    }
 
-    *order = compare_coordinate(a->line, b->line, a->has_line, b->has_line);
-    if (!*order)
-        *order = compare_coordinate(a->column, b->column, a->has_column, b->has_column);
-    if (!*order && a->kind != b->kind)
-        *order = a->kind < b->kind ? -1 : 1;
-    if (!*order)
-        *order = compare_id(a->identity, b->identity);
-
-    return true;
+    return tb_symbol_order_step(&index->comparison, a, b, allowance, order);
 }
 
 
@@ -532,7 +432,7 @@ TbSymbolOutcome_e tb_symbol_index_step(TbSymbolIndex_t *index, size_t max_bytes)
     case INDEX_CHECK_IDENTITIES:
         if (index->cursor >= index->request.count) {
             begin_sort(index, INDEX_SORT_DISPLAY);
-        } else if (!compare_id(index->records[index->order[index->cursor - 1]].identity,
+        } else if (!tb_symbol_order_identity(index->records[index->order[index->cursor - 1]].identity,
                                index->records[index->order[index->cursor]].identity)) {
             index->outcome = TB_SYMBOL_MALFORMED;
         } else {
