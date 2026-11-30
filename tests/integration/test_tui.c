@@ -181,8 +181,9 @@ int main(int argc, char *argv[])
     test_terminal_click(&term, "Peripherals");
     test_terminal_expect(&term, "NOT IMPLEMENTED");
     test_terminal_resize(&term, 24, 80);
-    test_terminal_expect(&term, "1 Source");
-    test_terminal_click(&term, "4 Mem");
+    test_terminal_expect(&term, "1. Watches");
+    test_terminal_click(&term, "1. Watches");
+    test_terminal_lower(&term, 0, true);
     test_terminal_expect(&term, "HEX bytes / ASCII");
     test_terminal_resize(&term, 5, 15);
     test_terminal_expect(&term, "Terminal too");
@@ -195,7 +196,7 @@ int main(int argc, char *argv[])
     test_terminal_resize(&term, 19, 80);
     test_terminal_expect(&term, "Current: 80x19");
     test_terminal_resize(&term, 20, 80);
-    test_terminal_expect(&term, "1 Source");
+    test_terminal_expect(&term, "1. Watches");
     CHECK(!test_terminal_find(&term, "Terminal too small", NULL, NULL));
     test_terminal_resize(&term, 44, 140);
     test_terminal_expect(&term, "Watches");

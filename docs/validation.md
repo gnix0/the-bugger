@@ -10671,3 +10671,66 @@ results. The normal application build, 395 internal documentation links and
 `git diff --check` passed. Full fortified baseline, complete project analysis, fortified test-source
 compilation and maintainer acceptance of SE10 remain pending. SE11 is the next
 offline consumer gate; live consumers and physical qualification remain separate.
+
+## Responsive workspace and input rendering — 2026-11-30
+
+The correction retains the six root groups and existing split trees. The previous
+layout coupled horizontal and vertical fallback, admitted only one or three
+columns and rendered all three lower docks even when their columns were hidden.
+Compact selectors used label-dependent content inside fixed hit regions, with
+selection inherited from control focus. The corrected layout admits three, two
+or one columns independently of height, renders only associated visible docks
+and uses equal, fully clickable selectors styled from actual pane selection.
+
+Automatic column admission uses 42 usable cells per primary subtree, or its
+larger minimum, plus one-cell gutters. Deliberate divider resizing retains the
+20-cell leaf minimum. Manual adjustments capture independent width/height
+references. A cumulative 25% change resets only the affected proportions equally;
+minor resizing retains them. Clearing the adjustment flag after redistribution
+prevents repeated redraws from overwriting new user choices.
+
+Memory headers and rows now share the actual grouping width and horizontal
+viewport. The fixed hexadecimal padding previously kept ASCII at the same column
+for every grouping. Memory and Console instead share inline input geometry with
+inert placeholders. The disappearing field border under menus was a shared
+painting-order defect: Vim field decoration ran after popup controls had replaced
+underlying controls. Base fields are now fully painted before overlays, while
+dialog fields retain their own final rendering and Vim status.
+
+Focused checks used GCC 16.2.1, GDB 18.1, clang-tidy 23.1.5 and tmux 3.8 on Linux
+7.3.4 x86-64. Builds used `BUILD_DIR=build/ui-focused-20261130` and
+`CPPFLAGS=-D_FORTIFY_SOURCE=3`. The [responsive verification procedure](testing.md#responsive-columns-inputs-and-memory-alignment)
+covers the manual matrix. Recorded focused passes include:
+
+- `test-layout`: exact automatic boundaries, repeated one/two/three-column
+  transitions, independent vertical fallback, hidden-group ownership, two-column
+  divider rounding and cumulative per-axis redistribution.
+- `test-render` and `test-workspace`: frame composition, full selector styling
+  and padding hit areas in color/monochrome, nested panes, docking, mouse/keyboard
+  resizing, tab focus, scrolling and compact restoration.
+- `test-navigation`, `test-tui` and `test-keybinds-tui`: spatial transfer, literal
+  entry, Backspace/Enter, custom bindings, Vim editing, bracketed paste, resize
+  and terminal restoration. Keybind checks also passed through isolated tmux.
+- `test-memory` and `test-memory-tui`: grouping/header alignment, existing read
+  policies, drafts, explicit Go, partial/error behavior and pane independence.
+  The terminal suite also passed through isolated tmux.
+- `test-native-tui`: ordinary Console editing, accepted/rejected drafts,
+  keyboard access, caret and cleanup; isolated tmux additionally covered empty,
+  populated and cleared placeholders. `test-popups-tui` passed directly and
+  through tmux, retaining adaptive menus, dialogs and focus.
+- Focused clang-analyzer/bugprone checks passed for `src/layout/layout.c`,
+  `src/model/memory.c` and `src/tui/app.c`, without project diagnostics.
+
+Logs remain under `build/ui-layout-work-20261130/`. Initial failures are retained:
+legacy assertions expected manual ratios after substantial resizing or fixed
+input labels; new assertions also exposed incomplete-frame waits and misplaced
+placeholder checks in the terminal harness. Corrected checks wait for the
+relevant rendered state and retain editing, safety and geometry assertions.
+The Vim regression found during iteration required distinguishing base painting
+from the dialog's final field/status pass; both normal and Vim dialog paths
+subsequently passed.
+
+This is host UI evidence. Complete fresh fortified baseline, full project
+analysis, fortified test-source compilation, maintainer visual acceptance and
+new physical regressions remain separate requirements. No hardware read-width,
+MMIO behavior, SE11 consumer implementation or release acceptance is established.

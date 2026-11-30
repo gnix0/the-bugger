@@ -17,11 +17,13 @@ Memory shows bytes at a chosen address, alongside an ASCII rendering. It is usef
 ## Read a known object
 
 1. Stop the target and expand **Memory**, initially in the lower-left group.
-2. Click its inline **Address** field.
+2. Click its inline input, showing **Enter memory address...** when empty.
 3. Enter a known numeric address or supported address/pointer expression.
 4. Press Enter or click **Go**. Wait for the read result.
 
 Examples include `&memory_buffer`, a pointer variable, `$sp` when GDB provides that register name, a member/index expression, or `0x20001000` on a target where that location is deliberately appropriate. These are not interchangeable defaults. Calls, assignments and user casts are rejected; the field is not a general GDB command interpreter.
+
+The dimmed placeholder disappears while typing and returns when the field is cleared. It is never part of the address or saved draft.
 
 Go reads the byte count shown in the header. Check that this extent is appropriate for the object before submitting; choosing an address does not make every byte after it harmless to read. For a declared MMIO region, use the separate width-specific workflow below instead of ordinary byte reads.
 
@@ -31,7 +33,7 @@ Rows contain an address, hexadecimal bytes/groups and ASCII. Printable bytes app
 
 The header reports the requested byte count, grouping and target byte order: **LE** is little-endian, **BE** big-endian. Byte order matters when interpreting several bytes as one number. The frontend uses target information, not the host's architecture. Unknown order permits individual bytes but blocks multi-byte grouping; the pane does not provide a general manual endian chooser.
 
-**Options → Cycle grouping: 1/2/4/8 bytes** changes presentation, not physical bus-access width. **Byte count: 1 to 1024** changes the requested range without reading it; Go or Refresh requests bytes afterward. Left/Right or the horizontal scrollbar reveals long rows.
+**Options → Cycle grouping: 1/2/4/8 bytes** changes presentation, not physical bus-access width. **Byte count: 1 to 1024** changes the requested range without reading it; Go or Refresh requests bytes afterward. The ASCII column and its header move with the actual grouped hexadecimal width, retaining the same gap. Left/Right or the horizontal scrollbar reveals long rows.
 
 ## Browse and refresh
 

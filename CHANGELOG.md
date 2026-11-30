@@ -11,6 +11,12 @@
 
 ### Fixed
 
+- Responsive workspace columns now adapt through three, two and one columns,
+  with associated lower docks and state-synchronized, fully clickable navigation.
+  Substantial cumulative resizing redistributes manually adjusted proportions.
+- Memory ASCII columns and headers follow the selected hexadecimal grouping.
+- Menus preserve underlying input borders and positioning in Vim mode. Memory
+  and Console inputs use dimmed placeholders instead of fixed label prefixes.
 - Pure black in truecolor themes uses explicit RGB output rather than the
   terminal's configurable ANSI-black palette slot, including through tmux.
 - Saved Ctrl assignments take precedence over ordinary field editing and fallback

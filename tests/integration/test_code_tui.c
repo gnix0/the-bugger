@@ -133,15 +133,15 @@ static void scrolling(TestTerminal *term)
     test_terminal_expect(term, "CODE_FIND_MARKER");
     horizontal_drag(term, "Actions", 46, false);
     test_terminal_lower(term, 2, true);
-    test_terminal_click(term, "Command"); test_terminal_expect(term, "LIVE | GDB / program log");
+    test_terminal_click_input(term, "Send"); test_terminal_expect(term, "LIVE | GDB / program log");
     input(term, "echo HORIZONTAL_BEGIN_abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_HORIZONTAL_END\\n");
     test_terminal_expect(term, "HORIZONTAL_BEGIN");
     CHECK(!test_terminal_find(term, "HORIZONTAL_END", NULL, NULL));
-    horizontal_drag(term, "Command", term->cols - 1, true);
+    horizontal_drag(term, "Send", term->cols - 1, true);
     test_terminal_expect(term, "HORIZONTAL_END");
     CHECK(!test_terminal_find(term, "HORIZONTAL_BEGIN", NULL, NULL));
     test_terminal_expect(term, "volatile int code_counter");
-    horizontal_drag(term, "Command", term->cols - 1, false);
+    horizontal_drag(term, "Send", term->cols - 1, false);
     test_terminal_expect(term, "HORIZONTAL_BEGIN");
     CHECK(assembly_pc(term) == pc);
     test_terminal_resize(term, 60, 200);
@@ -330,7 +330,7 @@ static void direct_start(const char *binary, const char *fixture)
      * Other inspectors may correctly report stale/unread register data;
      * searching the entire workspace for STALE confuses their lifecycles. */
     test_terminal_lower(&term, 2, true);
-    test_terminal_click(&term, "Command"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
     test_terminal_expect(&term, "LIVE | C/C++ | code.c");
     test_terminal_expect(&term, "LIVE | assembly: selected frame | code.c");
     test_terminal_expect(&term, "ELF:native");
@@ -352,7 +352,7 @@ static void wheel_up_listing(const char *binary, const char *fixture)
     test_terminal_click(&term, "Review session"); test_terminal_click(&term, "Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_lower(&term, 2, true);
-    test_terminal_click(&term, "Command"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
     test_terminal_expect(&term, "LIVE | assembly: selected frame | session.c");
     test_terminal_expect(&term, "ELF:native");
     unsigned long long pc = assembly_pc(&term); CHECK(pc);
@@ -423,7 +423,7 @@ int main(int argc, char *argv[])
     test_terminal_expect(&term, "#define _POSIX_C_SOURCE");
     CHECK(assembly_pc(&term) == 0); /* Browsing a loaded ELF invents no PC. */
     test_terminal_lower(&term, 2, true);
-    test_terminal_click(&term, "Command"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
     long long first_stop = now() + 5000;
     while (!source_pc_line(&term) && now() < first_stop) { test_terminal_pump(&term, 50); }
     CHECK(source_pc_line(&term) == 13 || source_pc_line(&term) == 14);

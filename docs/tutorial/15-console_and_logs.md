@@ -2,7 +2,7 @@
 
 [Guide index](README.md) · Previous: [Editing values](14-editing_values.md) · Next: [Profiles and saved setups](16-profiles_and_saved_setups.md)
 
-Console combines session/debugger messages and captured native-program output. Its inline **Command** field sends one command to **GDB**. It is not a shell, program stdin, UART console or full terminal emulator.
+Console combines session/debugger messages and captured native-program output. Its inline command field sends one command to **GDB**. It is not a shell, program stdin, UART console or full terminal emulator.
 
 **On this page**
 
@@ -15,9 +15,11 @@ Console combines session/debugger messages and captured native-program output. I
 ## Send a GDB command
 
 1. Expand Console using its dock title or `^`.
-2. Click **Command**, or reach it with Tab.
+2. Click the input showing **Enter GDB command...**, or reach it with Tab.
 3. Type the command and press Enter or click **Send**.
 4. Read the resulting output/status. An accepted command can still fail later inside GDB.
+
+The dimmed placeholder is display text only; typing hides it, and clearing the buffer restores it. It is never submitted to GDB.
 
 The field clears when the session accepts the command to send to GDB. If submission is rejected, the text stays available for correction. Escape leaves the field without sending or discarding it. Each Console pane retains its own draft through tab changes, dialogs and terminal resizing; a new session or reused split starts empty.
 

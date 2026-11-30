@@ -187,28 +187,80 @@ static void arrange_root(TbLayout_t *layout, int root, TbRect_t area)
 }
 
 
+/* A useful column leaves room for field labels, controls and data. Leaf splits
+ * keep their independent hard minimum; retained trees may fall back to one leaf. */
+enum {
+    COLUMN_WIDTH         = 42,
+    REDISTRIBUTE_PERCENT = 25
+};
+
+
+static bool significant_resize(int current, int reference)
+{
+    int64_t difference = (int64_t)current - reference;
+    if (difference < 0)
+        difference = -difference;
+
+    return reference > 0 && difference * 100 >= (int64_t)reference * REDISTRIBUTE_PERCENT;
+}
+
+
+static void adapt_proportions(TbLayout_t *layout, TbRect_t area)
+{
+    bool width  = layout->width_adjusted && significant_resize(area.w, layout->width_reference);
+    bool height = layout->height_adjusted && significant_resize(area.h, layout->height_reference);
+
+    if (width) {
+        layout->columns[0]     = 3333;
+        layout->columns[1]     = 3333;
+        layout->columns[2]     = 3334;
+        layout->width_adjusted = false;
+    }
+    if (height) {
+        memset(layout->lower_height, 0, sizeof(layout->lower_height));
+        layout->row_ratio       = 5000;
+        layout->equal_heights   = true;
+        layout->height_adjusted = false;
+    }
+
+    for (int i = 0; i < TB_LAYOUT_NODES; ++i) {
+        TbLayoutNode_t *node = &layout->nodes[i];
+        if (node->used && node->pane < 0 &&
+            ((width && node->direction == TB_SPLIT_RIGHT) ||
+             (height && node->direction == TB_SPLIT_BELOW))) {
+            node->ratio = 5000;
+        }
+    }
+}
+
+
 static void arrange_column(TbLayout_t *layout, int column, TbRect_t area, int focused_root)
 {
     TbRect_t upper = minimum(layout, layout->roots[column]);
     TbRect_t lower = minimum(layout, layout->roots[column + 3]);
+    if (upper.w > area.w)
+        upper.h = TB_MIN_PANE_HEIGHT;
     if (lower.w > area.w)
         lower.h = TB_MIN_PANE_HEIGHT;
+
     bool open = layout->lower_open[column];
-
     if (open && area.h >= upper.h + lower.h + 1) {
-        int maximum = area.h - upper.h - 1;
-        if (!layout->lower_height[column])
-            layout->lower_height[column] = clamp(area.h * 3800 / 10000, lower.h, maximum);
+        int maximum   = area.h - upper.h - 1;
+        int preferred = layout->equal_heights ? (area.h - 1) / 2 : area.h * 3800 / 10000;
+        int height    = clamp(layout->lower_height[column] ? layout->lower_height[column] : preferred,
+                              lower.h, maximum);
 
-        int height = clamp(layout->lower_height[column], lower.h, maximum);
         TbRect_t top = area;
         top.h -= height + 1;
+
         TbRect_t bottom = area;
         bottom.y += top.h + 1;
         bottom.h = height;
+
         TbRect_t grip = area;
         grip.y += top.h;
         grip.h = 1;
+
         layout->lower_areas[column] = bottom;
         layout->dividers[layout->divider_count++] = (TbDivider_t) {
             .rect           = grip,
@@ -221,11 +273,16 @@ static void arrange_column(TbLayout_t *layout, int column, TbRect_t area, int fo
         arrange_root(layout, column, top);
         arrange_root(layout, column + 3, bottom);
     } else {
-        /* Too few rows for two usable panes: show the selected root without
-         * changing expansion preferences or losing access to the other root. */
         int root = open && focused_root == column + 3 ? column + 3 : column;
-        if (layout->tiled && root == column)
-            area.h -= 2; /* Dock and its separating gutter. */
+        if (root == column && area.h >= TB_MIN_PANE_HEIGHT + 2) {
+            layout->lower_bars[column] = (TbRect_t) {
+                .x = area.x,
+                .y = area.y + area.h - 1,
+                .w = area.w,
+                .h = 1
+            };
+            area.h -= 2;
+        }
         arrange_root(layout, root, area);
         if (root >= 3)
             layout->lower_areas[column] = area;
@@ -248,74 +305,109 @@ static bool arrange_columns(TbLayout_t *layout, TbRect_t area, int focused)
         layout->primary_focus = layout->root_focus[0];
     }
 
-    memset(layout->minimum_columns, 0, sizeof(layout->minimum_columns));
-    memset(layout->minimum_rows, 0, sizeof(layout->minimum_rows));
+    if (area.w < TB_MIN_PANE_WIDTH || area.h < TB_MIN_PANE_HEIGHT)
+        return false;
+
+    adapt_proportions(layout, area);
+    memset(layout->widths, 0, sizeof(layout->widths));
     for (int i = 0; i < 3; ++i) {
         TbRect_t upper = minimum(layout, layout->roots[i]);
         layout->minimum_columns[i] = upper.w;
-        if (upper.h > layout->minimum_rows[0])
-            layout->minimum_rows[0] = upper.h;
     }
 
-    int available = area.w - 2;
-    int *widths = layout->widths;
-    int *columns = layout->minimum_columns;
-    layout->tiled = area.w >= 110 && area.h - 2 >= layout->minimum_rows[0] &&
-                    available >= columns[0] + columns[1] + columns[2];
-    if (area.w < 8 || area.h < TB_MIN_PANE_HEIGHT)
+    int selected = root % 3;
+    int first    = selected;
+    int count    = 1;
+    int required = 2;
+
+    for (int i = 0; i < 3; ++i)
+        required += layout->minimum_columns[i] > COLUMN_WIDTH ? layout->minimum_columns[i] : COLUMN_WIDTH;
+
+    if (area.w >= required) {
+        first = 0;
+        count = 3;
+    } else {
+        /* Keep the selected column in a stable adjacent pair. */
+        int pair = selected == 2 || (selected == 1 && layout->visible_columns[0] == 1) ? 1 : 0;
+        int pair_widths[2];
+        for (int i = 0; i < 2; ++i) {
+            int left  = layout->minimum_columns[i];
+            int right = layout->minimum_columns[i + 1];
+
+            pair_widths[i] = (left > COLUMN_WIDTH ? left : COLUMN_WIDTH) +
+                             (right > COLUMN_WIDTH ? right : COLUMN_WIDTH) + 1;
+        }
+        if (selected == 1 && area.w < pair_widths[pair])
+            pair = 1 - pair;
+        if (area.w >= pair_widths[pair]) {
+            first = pair;
+            count = 2;
+        }
+    }
+
+    layout->visible_count = count;
+    layout->tiled         = count == 3;
+
+    int available         = area.w - (count - 1);
+    int weight            = 0;
+    int remaining_minimum = 0;
+    for (int i = first; i < first + count; ++i) {
+        weight += layout->columns[i];
+
+        int minimum_width = layout->minimum_columns[i];
+        if (!layout->width_adjusted && count > 1 && minimum_width < COLUMN_WIDTH)
+            minimum_width = COLUMN_WIDTH;
+        remaining_minimum += minimum_width;
+    }
+
+    if (weight <= 0)
         return false;
 
-    widths[0] = available * layout->columns[0] / 10000;
-    widths[1] = available * layout->columns[1] / 10000;
-    if (layout->tiled) {
-        widths[0] = clamp(widths[0], columns[0], available - columns[1] - columns[2]);
-        widths[1] = clamp(widths[1], columns[1], available - widths[0] - columns[2]);
-    }
-    widths[2] = available - widths[0] - widths[1];
+    int remaining = available;
+    int x         = area.x;
+    for (int slot = 0; slot < count; ++slot) {
+        int column        = first + slot;
+        int minimum_width = layout->minimum_columns[column];
+        if (count == 1)
+            minimum_width = TB_MIN_PANE_WIDTH;
+        else if (!layout->width_adjusted && minimum_width < COLUMN_WIDTH)
+            minimum_width = COLUMN_WIDTH;
+        remaining_minimum -= minimum_width;
 
-    int x = area.x;
-    for (int i = 0; i < 3; ++i) {
-        layout->lower_bars[i] = (TbRect_t) {
-            .x = x,
-            .y = area.y + area.h - 1,
-            .w = widths[i],
-            .h = 1
-        };
-        if (layout->tiled) {
-            TbRect_t column = area;
-            column.x = x;
-            column.w = widths[i];
-            arrange_column(layout, i, column, root);
+        int width = remaining;
+        if (slot < count - 1) {
+            if (weight <= 0)
+                return false;
+
+            width = clamp((int)((int64_t)remaining * layout->columns[column] / weight), minimum_width,
+                          remaining - remaining_minimum);
         }
-        x += widths[i] + 1;
-    }
 
-    if (!layout->tiled) {
-        /* Compact terminals retain one column's upper/lower pair when it fits.
-         * All other groups remain reachable through the dock and pane selector. */
-        TbRect_t column = area;
-        column.h -= 2;
-        int selected = root % 3;
-        if (column.h >= TB_MIN_PANE_HEIGHT)
-            arrange_column(layout, selected, column, root);
-        else
-            arrange_root(layout, root, area);
-    } else {
-        x = area.x + widths[0];
-        for (int i = 0; i < 2; ++i) {
+        layout->visible_columns[slot] = column;
+        layout->widths[column]        = width;
+        arrange_column(layout, column, (TbRect_t) {
+            .x = x,
+            .y = area.y,
+            .w = width,
+            .h = area.h
+        }, root);
+
+        if (slot < count - 1) {
             layout->dividers[layout->divider_count++] = (TbDivider_t) {
                 .rect = {
-                    .x = x,
+                    .x = x + width,
                     .y = area.y,
                     .w = 1,
                     .h = area.h
                 },
                 .area      = area,
-                .node      = -1 - i,
+                .node      = -1 - column,
                 .direction = TB_SPLIT_RIGHT
             };
-            x += widths[1] + 1;
         }
+        remaining -= width;
+        weight    -= layout->columns[column];
+        x         += width + 1;
     }
 
     return layout->tiled;
@@ -329,6 +421,7 @@ bool tb_layout_arrange(TbLayout_t *layout, TbRect_t area, int focused)
     layout->divider_count = 0;
     layout->count         = 0;
     layout->tiled         = false;
+    layout->visible_count = 0;
     memset(layout->lower_bars, 0, sizeof(layout->lower_bars));
     memset(layout->lower_areas, 0, sizeof(layout->lower_areas));
     for (int i = 0; i < TB_DEFAULT_PANES; ++i)
@@ -419,7 +512,7 @@ bool tb_layout_arrange(TbLayout_t *layout, TbRect_t area, int focused)
 int tb_layout_split(TbLayout_t *layout, int pane, TbSplit_e direction)
 {
     int node = find_pane(layout, pane);
-    if (node < 0 || !layout->tiled || layout->count == TB_MAX_PANES ||
+    if (node < 0 || (!layout->tiled && !layout->overlays) || layout->count == TB_MAX_PANES ||
         (direction != TB_SPLIT_RIGHT && direction != TB_SPLIT_BELOW)) {
         return -1;
     }
@@ -522,9 +615,12 @@ bool tb_layout_move_divider(TbLayout_t *layout, int divider, int position)
         int total = d.area.h - 1;
         int first = clamp(position - d.area.y, d.minimum_first, total - d.minimum_second);
         layout->lower_height[-d.node - 4] = total - first;
+        layout->height_reference         = layout->area.h;
+        layout->height_adjusted          = true;
+
         return true;
     }
-    if (!layout->tiled || d.node < -3 || d.node >= TB_LAYOUT_NODES)
+    if ((!layout->tiled && !layout->overlays) || d.node < -3 || d.node >= TB_LAYOUT_NODES)
         return false;
 
     bool right = d.direction == TB_SPLIT_RIGHT;
@@ -533,20 +629,29 @@ bool tb_layout_move_divider(TbLayout_t *layout, int divider, int position)
 
     if (d.node == -1 || d.node == -2) {
         int col       = -d.node - 1;
-        int available = layout->area.w - 2;
-        int start     = layout->area.x + (col == 0 ? 0 : layout->widths[0] + 1);
+        int start     = d.rect.x - layout->widths[col];
         int combined  = layout->widths[col] + layout->widths[col + 1];
+        if (combined <= 0)
+            return false;
+
         first = clamp(position - start, layout->minimum_columns[col],
-                              combined - layout->minimum_columns[col + 1]);
+                      combined - layout->minimum_columns[col + 1]);
         int widths[3];
         memcpy(widths, layout->widths, sizeof(widths));
         widths[col] = first;
         widths[col + 1] = combined - first;
 
-        /* Ceiling prevents a one-cell jump from fixed-point truncation. */
-        layout->columns[0] = (widths[0] * 10000 + available - 1) / available;
-        layout->columns[1] = (widths[1] * 10000 + available - 1) / available;
-        layout->columns[2] = 10000 - layout->columns[0] - layout->columns[1];
+        if (layout->overlays) {
+            int combined_weight = layout->columns[col] + layout->columns[col + 1];
+            layout->columns[col] =
+                (int)(((int64_t)widths[col] * combined_weight + combined - 1) / combined);
+            layout->columns[col + 1] = combined_weight - layout->columns[col];
+        } else {
+            int available = layout->area.w - 2;
+            layout->columns[0] = (widths[0] * 10000 + available - 1) / available;
+            layout->columns[1] = (widths[1] * 10000 + available - 1) / available;
+            layout->columns[2] = 10000 - layout->columns[0] - layout->columns[1];
+        }
     } else {
         first = clamp(first, d.minimum_first, total - d.minimum_second);
         int ratio = (first * 10000 + total - 1) / total;
@@ -555,6 +660,14 @@ bool tb_layout_move_divider(TbLayout_t *layout, int divider, int position)
         } else {
             layout->nodes[d.node].ratio = ratio;
         }
+    }
+
+    if (right) {
+        layout->width_reference = layout->area.w;
+        layout->width_adjusted = true;
+    } else {
+        layout->height_reference = layout->area.h;
+        layout->height_adjusted = true;
     }
 
     return true;

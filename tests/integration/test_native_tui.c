@@ -76,7 +76,7 @@ static void start(TestTerminal *term, const char *binary, const char *fixture, b
 
 static void console(TestTerminal *term, const char *command)
 {
-    test_terminal_click(term, "Command");
+    test_terminal_click_input(term, "Send");
     test_terminal_expect(term, "LIVE | GDB / program log");
     test_terminal_send(term, command);
     test_terminal_send(term, "\r");
@@ -84,11 +84,17 @@ static void console(TestTerminal *term, const char *command)
 
 static void inline_console(TestTerminal *term)
 {
-    test_terminal_click(term, "Command");
+    test_terminal_click_input(term, "Send");
     test_terminal_expect(term, "Send");
     test_terminal_expect(term, "PID not started");
+    test_terminal_expect(term, "Enter GDB command...");
+    test_terminal_send(term, "PLACEHOLDER_DRAFT");
+    test_terminal_expect(term, "PLACEHOLDER_DRAFT");
+    CHECK(!test_terminal_find(term, "Enter GDB command...", NULL, NULL));
+    test_terminal_send(term, "\025");
+    test_terminal_expect(term, "Enter GDB command...");
     int command_x, command_y, send_x, send_y, save_x, save_y;
-    CHECK(test_terminal_find(term, "Command", &command_x, &command_y));
+    CHECK(test_terminal_input(term, "Send", &command_x, &command_y));
     CHECK(test_terminal_find(term, "Send", &send_x, &send_y));
     CHECK(test_terminal_find(term, "Save Log", &save_x, &save_y));
     CHECK(send_y == command_y && save_y == command_y + 2);
@@ -98,18 +104,18 @@ static void inline_console(TestTerminal *term)
     test_terminal_expect(term, "Enter a GDB console command.");
     test_terminal_send(term, "set mi-async off\r");
     test_terminal_expect(term, "Interpreter/async mode is managed");
-    int x, y; CHECK(test_terminal_find(term, "Command", &x, &y));
+    int x, y; CHECK(test_terminal_input(term, "Send", &x, &y));
     CHECK(strstr(term->cells[y], "set mi-async off") != NULL);
 
     /* Printable navigation letters/digits remain text; Backspace edits locally. */
     test_terminal_send(term, "\025echo hjklq123[]X\177\\n");
     test_terminal_click(term, "Send");
     test_terminal_expect(term, "[gdb] hjklq123[]");
-    CHECK(test_terminal_find(term, "Command", &x, &y));
+    CHECK(test_terminal_input(term, "Send", &x, &y));
     CHECK(strstr(term->cells[y], "hjklq123") == NULL);
     test_terminal_send(term, "echo DRAFT_ONLY");
     test_terminal_expect(term, "echo DRAFT_ONLY");
-    CHECK(test_terminal_find(term, "Command", &x, &y));
+    CHECK(test_terminal_input(term, "Send", &x, &y));
     test_terminal_send(term, "\033");
     /* Wait for Escape to leave the field, including tmux's forwarding delay. */
     for (int i = 0; i < 500 && term->y == y; ++i) { test_terminal_pump(term, 10); }
@@ -128,11 +134,11 @@ static void inline_console(TestTerminal *term)
     test_terminal_click(term, "...");
     test_terminal_expect(term, "SHOW VIEW");
     test_terminal_click(term, "Console");
-    test_terminal_click(term, "Command");
-    CHECK(test_terminal_find(term, "Command", &x, &y));
+    test_terminal_click_input(term, "Send");
+    CHECK(test_terminal_input(term, "Send", &x, &y));
     /* Both bottom-anchored Console fields can share a screen row. */
     const char *draft = strstr(term->cells[y] + x, "DRAFT_ONLY");
-    const char *next_command = strstr(term->cells[y] + x + 7, "Command");
+    const char *next_command = strstr(term->cells[y] + x + 1, "Send");
     CHECK(!draft || (next_command && draft > next_command));
     test_terminal_send(term, "OTHER_DRAFT");
     test_terminal_expect(term, "OTHER_DRAFT");
@@ -141,7 +147,7 @@ static void inline_console(TestTerminal *term)
     test_terminal_click(term, "Close selected tab");
     test_terminal_expect(term, "Source");
     test_terminal_expect(term, "DRAFT_ONLY");
-    test_terminal_click(term, "Command");
+    test_terminal_click_input(term, "Send");
     test_terminal_send(term, "\025echo ");
     for (int i = 0; i < 100; ++i) { test_terminal_send(term, "x"); }
     test_terminal_send(term, "DRAFT_END");
@@ -154,12 +160,12 @@ static void inline_console(TestTerminal *term)
     CHECK(!test_terminal_find(term, "DEMO:", NULL, NULL));
     test_terminal_resize(term, 24, 80);
     test_terminal_expect(term, "DRAFT_END");
-    test_terminal_click(term, "Command"); /* Resume editing after the control-free warning. */
+    test_terminal_click_input(term, "Send"); /* Resume editing after the control-free warning. */
     test_terminal_send(term, "\001");
     test_terminal_expect(term, "echo xxx");
-    CHECK(test_terminal_find(term, "Command", &x, &y));
+    CHECK(test_terminal_input(term, "Send", &x, &y));
     CHECK(strstr(term->cells[y], "echo xxx") != NULL);
-    CHECK(term->y == y && term->x == x + 7);
+    CHECK(term->y == y && term->x == x);
     test_terminal_send(term, "\005");
     test_terminal_expect(term, "DRAFT_END");
     test_terminal_resize(term, 44, 140);
@@ -170,9 +176,9 @@ static void inline_console(TestTerminal *term)
     /* Tab reaches the inline field without acquiring content focus. */
     for (int i = 0; i < 150; ++i) {
         test_terminal_send(term, "\t");
-        test_terminal_expect(term, "Command");
-        CHECK(test_terminal_find(term, "Command", &x, &y));
-        if (term->y == y && term->x == x + 7) { break; }
+        test_terminal_expect(term, "Send");
+        CHECK(test_terminal_input(term, "Send", &x, &y));
+        if (term->y == y && term->x == x) { break; }
         CHECK(i < 149);
     }
     test_terminal_send(term, "echo KEYBOARD_ONLY\\n\r");
@@ -217,12 +223,15 @@ static void render_stress(const char *binary, const char *fixture, const char *d
             test_terminal_send(&term, "6"); /* Keep the log accessible in compact rendering. */
         }
         test_terminal_expect(&term, "Source");
-        test_terminal_expect(&term, term.cols < 124 ? "2 Asm" : "Disassembly");
-        test_terminal_expect(&term, term.cols < 124 ? "3 Regs" : "Registers");
-        test_terminal_expect(&term, term.cols < 124 ? "4 Mem" : "Memory");
+        test_terminal_expect(&term, "Disassembly");
+        test_terminal_expect(&term, "Registers");
+        if (term.cols >= 130)
+            test_terminal_expect(&term, "Memory");
+        else
+            CHECK(!test_terminal_find(&term, "Memory", NULL, NULL));
         test_terminal_expect(&term, "Locals"); test_terminal_expect(&term, "Console");
         int command_x, command_y, save_x, save_y;
-        CHECK(test_terminal_find(&term, "Command", &command_x, &command_y));
+        CHECK(test_terminal_input(&term, "Send", &command_x, &command_y));
         CHECK(test_terminal_find(&term, "Save Log", &save_x, &save_y));
         CHECK(save_y == command_y + 2);
         CHECK(strstr(term.output, "\033]52") == NULL);
@@ -245,9 +254,9 @@ int main(int argc, char *argv[])
     for (size_t i = 0; i < sizeof toggle_widths / sizeof toggle_widths[0]; ++i) {
         test_terminal_resize(&term, 24, toggle_widths[i]);
         test_terminal_lower(&term, 2, false);
-        CHECK(!test_terminal_find(&term, "Command", NULL, NULL));
+        CHECK(!test_terminal_input(&term, "Send", NULL, NULL));
         test_terminal_lower(&term, 2, true);
-        test_terminal_expect(&term, "Command");
+        test_terminal_expect(&term, "Send");
         if (toggle_widths[i] == 320) {
             int header_y; CHECK(test_terminal_find(&term, "Console  Breakpoints", NULL, &header_y));
             char packet[64];
@@ -259,17 +268,17 @@ int main(int argc, char *argv[])
             test_terminal_send(&term, packet);
             /* A pump reads one output chunk, not a completed screen update. */
             long long deadline = stress_now() + 5000;
-            while (test_terminal_find(&term, "Command", NULL, NULL) && stress_now() < deadline) {
+            while (test_terminal_input(&term, "Send", NULL, NULL) && stress_now() < deadline) {
                 test_terminal_pump(&term, 10);
             }
-            if (test_terminal_find(&term, "Command", NULL, NULL)) {
+            if (test_terminal_input(&term, "Send", NULL, NULL)) {
                 fprintf(stderr, "Fragmented minimize at %d columns, header row %d did not finish:\n", term.cols, header_y);
                 for (int row = 0; row < term.rows; ++row) { fprintf(stderr, "%s\n", term.cells[row]); }
             }
-            CHECK(!test_terminal_find(&term, "Command", NULL, NULL));
-            test_terminal_lower(&term, 2, true); test_terminal_expect(&term, "Command");
+            CHECK(!test_terminal_input(&term, "Send", NULL, NULL));
+            test_terminal_lower(&term, 2, true); test_terminal_expect(&term, "Send");
             test_terminal_send(&term, "\033[<0;999999999999999999999999999999999;1M");
-            test_terminal_expect(&term, "Command"); /* Reject malformed coordinates, preserve the pane. */
+            test_terminal_expect(&term, "Send"); /* Reject malformed coordinates, preserve the pane. */
         }
     }
     test_terminal_resize(&term, 44, 140);

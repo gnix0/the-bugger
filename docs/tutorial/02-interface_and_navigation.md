@@ -66,7 +66,7 @@ Outside fields, `[` and `]` cycle panes and `1`–`9` select retained pane IDs. 
 
 Click a lower dock title or its `^` to expand it beneath that column's primary pane. Click `_`, immediately before `...`, to minimize it again. Each column's split is independent: opening Console reduces Registers' height, not Source's or Disassembly's.
 
-Drag the horizontal separator to adjust the two partners' heights. Both remain accessible. Multiple lower groups can stay open at different heights. Preferred heights survive terminal resizing during the session; minimizing gives the space back to the primary pane. Lower expansion and heights are not restored by a saved setup.
+Drag the horizontal separator to adjust the two partners' heights. Both remain accessible. Multiple lower groups can stay open at different heights. Preferred heights survive minor terminal resizing during the session; minimizing gives the space back to the primary pane. Lower expansion and heights are not restored by a saved setup.
 
 For example, expand Locals while stepping in Source. Click Source once to establish source stepping, then inspect a local. The toolbar keeps source stepping even though an inspector now has focus. Use Ctrl+Up from lower-middle content to reach the primary pane above it; the result is based on current geometry.
 
@@ -90,13 +90,15 @@ There are no layout presets or floating debugging panes. Dialogs and menus float
 
 Drag the one-cell gutters between columns or nested panes. For keyboard resizing, choose **Pane actions → Resize dividers**, use Tab/Shift+Tab to select a divider, then arrows to move it. Enter or Escape finishes. Vim movement aliases also apply when enabled.
 
-On a narrower terminal, the interface shows the selected column's pair where it fits, otherwise one retained view. Pane cycling and dock/numbered selectors provide access to other groups. Enlarging the terminal restores the retained split arrangement. Below 80×20, a resize warning replaces normal interaction while retaining state; the target is not automatically paused or disconnected.
+The workspace displays three, two or one columns according to available width. Height independently determines whether each primary/lower pair can fit. In compact rendering, three equal navigation boxes identify the primary column groups, such as **1. Source**. The whole selected box is highlighted, including after keyboard navigation; its padding is clickable. Select a group to reach a hidden column, then use its associated lower dock. Two visible columns have two associated docks; one has one. Lower panes are not repeated in the upper navigation. Additional split panes retain **Prev/Next** and their pane ID/count.
+
+Minor resizing preserves manual proportions. A cumulative width or height change of at least **25%**, measured from the last manual adjustment in that dimension, redistributes the affected proportions equally. A series of small resize events counts too. Split trees, tabs, drafts and expansion states remain; minimum pane sizes and gutters constrain the result. You can resize manually again immediately, and ordinary redraws do not undo it. Enlarging the terminal restores retained trees as space permits. Below 80×20, a resize warning replaces normal interaction while retaining state; the target is not automatically paused or disconnected.
 
 ## Use Source fullscreen
 
 Choose **Source → Actions → Fullscreen Source**, or the same action under that Source pane's **... → Pane actions**. Source fills the working area; toolbar and status/help rows remain. Other panes and dividers are hidden.
 
-Choose **Restore** in its header or **Actions → Restore tiled workspace** to return. At control focus, Escape also restores the tiles. If you are in content focus, the first Escape leaves content and the second restores. Menus and fields handle Escape locally first. Your splits, tab membership and proportions survive fullscreen and terminal resizing. This is session presentation state, not a saved setup or terminal-emulator fullscreen command.
+Choose **Restore** in its header or **Actions → Restore tiled workspace** to return. At control focus, Escape also restores the tiles. If you are in content focus, the first Escape leaves content and the second restores. Menus and fields handle Escape locally first. Your splits and tab membership survive fullscreen; terminal resizing follows the same proportion rules described above. This is session presentation state, not a saved setup or terminal-emulator fullscreen command.
 
 ## Menus and dialogs
 

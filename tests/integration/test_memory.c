@@ -244,6 +244,20 @@ int main(int argc, char **argv)
     CHECK(tb_memory_group(memory, 0, 4)); tb_memory_line(memory, 0, 0, line, sizeof line); CHECK(strstr(line, "03020100")); idle(gdb);
     tb_memory_order(memory, TB_MEMORY_BIG); tb_memory_line(memory, 0, 0, line, sizeof line); CHECK(strstr(line, "00010203"));
     CHECK(tb_memory_group(memory, 0, 8)); tb_memory_line(memory, 0, 0, line, sizeof line); CHECK(strstr(line, "0001020304050607"));
+    size_t previous_ascii = SIZE_MAX;
+    for (unsigned group = 1; group <= 8; group *= 2) {
+        CHECK(tb_memory_group(memory, 0, group));
+        char header[160];
+        tb_memory_header(memory, 0, header, sizeof(header));
+        tb_memory_line(memory, 0, 0, line, sizeof(line));
+        const char *ascii = strchr(line, '|');
+        const char *heading = strstr(header, "ASCII");
+        CHECK(ascii && heading && (size_t)(ascii - line) == (size_t)(heading - header));
+        CHECK((size_t)(ascii - line) < previous_ascii);
+        CHECK(strcmp(ascii, "|................|") == 0);
+        previous_ascii = (size_t)(ascii - line);
+    }
+
     CHECK(tb_memory_address(memory, 1, "0x20000000")); ready(gdb, 1, true);
     CHECK(tb_memory_browse(memory, 1, 1)); ready(gdb, 1, true); CHECK(b->address == 0x20000100);
     CHECK(tb_memory_address(memory, 1, "0x40000000")); ready(gdb, 1, true);

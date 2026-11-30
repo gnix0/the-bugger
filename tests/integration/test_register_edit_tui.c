@@ -128,7 +128,7 @@ int main(int argc, char **argv)
     test_terminal_click(&term, "Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_lower(&term, 2, true);
-    test_terminal_click(&term, "Command");
+    test_terminal_click_input(&term, "Send");
     test_terminal_send(&term, vim ? "istart\r" : "start\r");
     test_terminal_lower(&term, 2, false);
     test_terminal_expect(&term, "LIVE | registers");

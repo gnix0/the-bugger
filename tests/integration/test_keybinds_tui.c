@@ -279,7 +279,7 @@ static void custom_terminal_bindings(const char *binary)
     click("Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_lower(&term, 2, true);
-    click("Command");
+    test_terminal_click_input(&term, "Send");
     test_terminal_send(&term, prefs.vim ? "istart\r" : "start\r");
     test_terminal_expect(&term, "LIVE | Stopped");
     test_terminal_send(&term, "echo unchanged_draft");
@@ -291,7 +291,7 @@ static void custom_terminal_bindings(const char *binary)
     /* Ctrl-F/B now switch panes, rather than moving the draft's cursor. */
     terminal_keys("\006\002");
     settle();
-    click("Command");
+    test_terminal_click_input(&term, "Send");
     test_terminal_send(&term, "\005");
     test_terminal_expect(&term, "echo unchanged_draft");
     test_terminal_send(&term, "\025");
@@ -321,7 +321,7 @@ static void native_bindings(const char *binary, const char *fixture)
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_expect(&term, "Continue F7"); test_terminal_expect(&term, "Pause p");
     test_terminal_lower(&term, 2, true);
-    click("Command"); test_terminal_send(&term, "echo wasdbnp\\n\r");
+    test_terminal_click_input(&term, "Send"); test_terminal_send(&term, "echo wasdbnp\\n\r");
     test_terminal_expect(&term, "[gdb] wasdbnp");
     test_terminal_send(&term, "echo wrong tail\005\033b\013right\\n\r");
     test_terminal_expect(&term, "[gdb] wrong right");
@@ -515,7 +515,7 @@ static void vim_input(const char *binary, const char *fixture)
         click("Review session"); click("Start native"); test_terminal_expect(&term, "LIVE | Loaded");
         test_terminal_lower(&term, 2, true);
         vim_stage = "native Command focus";
-        click("Command"); test_terminal_expect(&term, "VIM NORMAL");
+        test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "VIM NORMAL");
         test_terminal_send(&term, "\033[200~echo paste_pending\n\t\033[201~");
         test_terminal_expect(&term, "echo paste_pending");
         settle();
@@ -553,9 +553,9 @@ static void vim_input(const char *binary, const char *fixture)
         test_terminal_send(&term, "\033[17~"); test_terminal_expect(&term, "LIVE | Stopped");
         leave_vim_field();
         test_terminal_lower(&term, 0, true);
-        int x, y; CHECK(test_terminal_find(&term, "Address", &x, &y));
+        int x, y; CHECK(test_terminal_input(&term, "Go", &x, &y));
         vim_stage = "Memory focus";
-        mouse_at(x + 10, y); test_terminal_expect(&term, "VIM NORMAL");
+        mouse_at(x + 1, y); test_terminal_expect(&term, "VIM NORMAL");
         vim_stage = "Memory Insert";
         test_terminal_send(&term, "i\025&fixture_counter"); test_terminal_expect(&term, "VIM INSERT");
         vim_stage = "Memory Escape to Normal";
@@ -566,8 +566,14 @@ static void vim_input(const char *binary, const char *fixture)
         CHECK(!test_terminal_find(&term, "&fixture_counter", NULL, NULL));
         test_terminal_send(&term, "i&fixture_counter\033");
         leave_vim_field();
+        char memory_underlay[20];
+        CHECK(test_terminal_input(&term, "Go", &x, &y));
+        memcpy(memory_underlay, term.cells[y] + x, sizeof(memory_underlay));
         vim_stage = "Save Log focus";
         click("Save Log"); test_terminal_expect(&term, "VIM NORMAL");
+        /* The dialog begins to the right of these cells. Vim borders and the
+         * unsubmitted Memory draft keep the same positions behind the overlay. */
+        CHECK(memcmp(memory_underlay, term.cells[y] + x, sizeof(memory_underlay)) == 0);
         test_terminal_send(&term, "i\025/tmp/not-written-vim-test"); test_terminal_expect(&term, "VIM INSERT");
         test_terminal_send(&term, "\033"); test_terminal_expect(&term, "VIM NORMAL");
         test_terminal_send(&term, "\033"); test_terminal_expect(&term, "LIVE | Stopped");

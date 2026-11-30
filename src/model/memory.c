@@ -1510,6 +1510,38 @@ void tb_memory_pump(TbMemory_t *m)
 }
 
 
+static unsigned hex_columns(unsigned grouping)
+{
+    if (grouping != 1 && grouping != 2 && grouping != 4 && grouping != 8)
+        return 0;
+
+    return 32 + 16 / grouping - 1;
+}
+
+
+void tb_memory_header(const TbMemory_t *memory, int view, char *out, size_t capacity)
+{
+    if (!capacity)
+        return;
+
+    out[0] = 0;
+    if (!valid_view(view))
+        return;
+
+    const TbMemoryView_t *data = &memory->views[view].data;
+    if (data->mmio) {
+        (void)snprintf(out, capacity, "Declared address   Width  Sample (no register metadata)");
+    } else {
+        unsigned columns = hex_columns(data->grouping);
+        if (!columns)
+            return;
+
+        (void)snprintf(out, capacity, "%-18s  %-*s  %s", "Address", (int)columns,
+                       "Hex bytes", "ASCII");
+    }
+}
+
+
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- Existing pane ID/row API.
 void tb_memory_line(const TbMemory_t *m, int id, size_t row, char *out, size_t capacity)
 {
@@ -1545,8 +1577,12 @@ void tb_memory_line(const TbMemory_t *m, int id, size_t row, char *out, size_t c
 
     char digits[49], ascii[17];
 
-    memset(digits, ' ', 48);
-    digits[48]                = 0;
+    unsigned columns = hex_columns(v->grouping);
+    if (!columns)
+        return;
+
+    memset(digits, ' ', sizeof(digits) - 1);
+    digits[columns] = 0;
     static const char hexes[] = "0123456789abcdef";
     size_t            first   = row * 16, col = 0;
 
@@ -1567,7 +1603,8 @@ void tb_memory_line(const TbMemory_t *m, int id, size_t row, char *out, size_t c
                 digits[col++] = hexes[byte & 15U];
             }
         }
-        ++col;
+        if (group + v->grouping < 16)
+            ++col;
     }
 
     for (unsigned i = 0; i < 16; ++i) {
@@ -1585,7 +1622,7 @@ void tb_memory_line(const TbMemory_t *m, int id, size_t row, char *out, size_t c
         }
     }
     ascii[16] = 0;
-    (void)snprintf(out, capacity, "0x%016" PRIx64 "  %s |%s|", v->address + first, digits, ascii);
+    (void)snprintf(out, capacity, "0x%016" PRIx64 "  %s  |%s|", v->address + first, digits, ascii);
 }
 
 

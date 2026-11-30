@@ -213,11 +213,18 @@ Other characteristics already accepted:
 - **No layout presets or layout selection UI.** The six root groups above form the approved default workspace. In particular, do not implement "Source focus", "Memory focus", or alternate named layouts.
 - **Dynamic split** of any pane horizontally or vertically, so more than six views can be shown; six is the **default**, not a limit. Resizing, tabs, and splitting modify the current workspace; they do **not** select predefined layout modes.
 - The primary workspace and each pane group use tiled split trees. Lower groups
-  start minimized as three title bars above the footer. `^` expands a group below
+  start minimized as associated title bars above the footer, one per displayed column. `^` expands a group below
   its primary partner; `_` minimizes it. Each column has an independent vertical
   split and height grip. Persistent panes share space and never overlap; all
   visible headers, controls and bodies remain accessible. Heights and expansion
-  states last for the session and survive temporary size clamping. No detached
+  states last for the session and survive minor size clamping. Horizontal layout
+  admits three, two or one columns independently of vertical pairing. Compact
+  navigation uses equal, fully clickable primary-column selectors with centered,
+  numbered labels and a full-region active style derived from the selected pane.
+  Hidden columns remain accessible without duplicating lower panes in navigation.
+  A cumulative relative dimension change of at least 25% after manual resizing
+  redistributes the affected proportions equally; subsequent manual resizing
+  remains available. No detached
   debugging panes or layout presets. Transient menus and dialogs may overlay the
   workspace without resizing it.
 - When the terminal becomes too small, maintain a usable focused view with accessible tabs or a controlled compact mode. Never write outside the terminal, crash, or silently discard pane state.
@@ -226,7 +233,8 @@ Other characteristics already accepted:
 
 - Source supports a temporary fullscreen rendering toggle while retaining the
   application toolbar/session header and status/help footer. Restore must retain
-  the tiled split tree, pane proportions and tabs across terminal resizing.
+  the tiled split tree and tabs; pane proportions follow the same minor-resize
+  preservation and significant-resize redistribution rules as the tiled workspace.
   Hidden panes cannot receive focus or divider hit tests. Existing visibility,
   stale-state and read-authorization rules still apply. This is not a layout preset.
 

@@ -517,6 +517,7 @@ typedef struct {
     bool                  restore_confirmed;
 } App_t;
 
+static void draw_vim_fields(App_t *app, bool underlay);
 static bool start_session(App_t *app);
 static bool profile_capture(App_t *app);
 static bool profile_load(App_t *app, const TbProfile_t *profile);
@@ -1243,6 +1244,43 @@ static void wide_text(int y, int x, int width, const wchar_t *text, size_t start
         wchar_t character[2] = {text[i], L'\0'};
         (void)addnwstr(character, 1);
         used += cells;
+    }
+}
+
+
+/* The control, fill, placeholder and caret use exactly the same field rectangle. */
+static void inline_field(App_t *app, TbRect_t rect, ControlKind_e kind, int pane,
+                         const wchar_t *value, size_t cursor, const char *placeholder)
+{
+    int  control = add_control(app, rect, kind, 0, pane);
+    bool focused = control >= 0 && control == app->focus;
+    tb_fill(rect, focused ? TB_SELECTED : TB_SURFACE);
+
+    size_t start = 0;
+    int    cells = 0;
+    for (size_t at = cursor; at > 0; --at) {
+        int width = wcwidth(value[at - 1]);
+        cells += width > 0 ? width : 1;
+        if (cells >= rect.w) {
+            start = at;
+            break;
+        }
+    }
+    if (*value) {
+        wide_text(rect.y, rect.x, rect.w, value, start, focused);
+    } else {
+        TbStyle_e style = focused ? TB_SELECTED : TB_SURFACE;
+        tb_text(rect.y, rect.x, rect.w, style, A_DIM, placeholder);
+    }
+
+    if (focused) {
+        int x = rect.x;
+        for (size_t at = start; at < cursor; ++at) {
+            int width = wcwidth(value[at]);
+            x += width > 0 ? width : 1;
+        }
+        app->command_caret_y = rect.y;
+        app->command_caret_x = x;
     }
 }
 
@@ -2643,6 +2681,9 @@ static void reset_lower(App_t *app)
     memset(app->assembly_columns, 0, sizeof(app->assembly_columns));
     memset(app->layout.lower_open, 0, sizeof(app->layout.lower_open));
     memset(app->layout.lower_height, 0, sizeof(app->layout.lower_height));
+    app->layout.height_adjusted = false;
+    app->layout.height_reference = 0;
+    app->layout.equal_heights = false;
     for (int i = 0; i < 3; ++i)
         app->layout.lower_order[i] = i;
 
@@ -3507,52 +3548,14 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
     if (view == TB_MEMORY) {
         TbMemory_t           *memory      = tb_session_memory(app->debugger);
         const TbMemoryView_t *data        = tb_memory_view(memory, index);
-        int                   label       = rect.w >= 25 ? 8 : 1;
-        int                   field_x     = rect.x + label;
-        int                   field_width = rect.w - label - 5;
-
-        tb_text(rect.y + 1, rect.x + 1, label - 1, TB_CYAN, 0, "Address");
-
-        int field = add_control(app, (TbRect_t) {
-            field_x,
-            rect.y + 1,
-            field_width,
-            1
-        }, MEMORY_FIELD, 0, index);
-        bool focused = field == app->focus;
-
-        tb_fill((TbRect_t) {
-            field_x,
-            rect.y + 1,
-            field_width,
-            1
-        }, focused ? TB_SELECTED : TB_SURFACE);
-
-        size_t cursor      = app->memory_cursor[index];
-        size_t field_start = 0;
-        int    cells       = 0;
-
-        for (size_t p = cursor; p > 0; --p) {
-            int width = wcwidth(app->memory_input[index][p - 1]);
-            cells += width > 0 ? width : 1;
-            if (cells >= field_width) {
-                field_start = p;
-                break;
-            }
-        }
-
-        wide_text(rect.y + 1, field_x, field_width, app->memory_input[index], field_start, focused);
+        inline_field(app, (TbRect_t) {
+            .x = rect.x + 1,
+            .y = rect.y + 1,
+            .w = rect.w - 6,
+            .h = 1
+        }, MEMORY_FIELD, index, app->memory_input[index], app->memory_cursor[index],
+                     "Enter memory address...");
         button(app, rect.y + 1, rect.x + rect.w - 4, 3, "Go", MEMORY_ACTION, 0, index);
-        if (focused) {
-            int x = field_x;
-            for (size_t p = field_start; p < cursor; ++p) {
-                int width = wcwidth(app->memory_input[index][p]);
-                x += width > 0 ? width : 1;
-            }
-
-            app->command_caret_y = rect.y + 1;
-            app->command_caret_x = x;
-        }
 
         bool            stale = tb_memory_stale(memory, index);
         char            header[384];
@@ -3583,9 +3586,12 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
         }
 
         tb_text(rect.y + 2, rect.x + 1, rect.w - 2, *data->error || stale ? TB_ORANGE : TB_MUTED, 0, header);
-        tb_text(rect.y + 3, rect.x + 1, rect.w - 2, TB_MUTED, 0,
-                data->mmio ? "Declared address   Width  Sample (no register metadata)"
-                    : "Address             Hex bytes                                        ASCII");
+        char columns[128];
+        tb_memory_header(memory, index, columns, sizeof(columns));
+        size_t header_offset = (size_t)app->horizontal[index][view];
+        if (header_offset > strlen(columns))
+            header_offset = strlen(columns);
+        tb_text(rect.y + 3, rect.x + 1, app->body_width[index], TB_MUTED, 0, columns + header_offset);
 
         TbScroll_t scroll = workspace_scroll(app, pane, rect.h - 3);
         for (int i = 0; i < scroll.visible && i + scroll.offset < scroll.total; ++i) {
@@ -3696,51 +3702,15 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
             tb_text(rect.y + 2 + i, rect.x + 1, app->body_width[index], TB_PANEL, 0, text + offset);
         }
 
-        int y           = rect.y + rect.h - 1 - console_footer_rows(view, rect.h);
-        int label       = rect.w >= 25 ? 8 : 1;
-        int field_x     = rect.x + label;
-        int field_width = rect.w - label - 6;
-        int field = add_control(app, (TbRect_t) {
-            rect.x + 1,
-            y,
-            rect.w - 7,
-            1
-        }, COMMAND_FIELD, 0, index);
-        bool focused = field == app->focus;
-
-        tb_text(y, rect.x + 1, label - 1, TB_CYAN, 0, "Command");
-        tb_fill((TbRect_t) {
-            field_x,
-            y,
-            field_width,
-            1
-        }, focused ? TB_SELECTED : TB_SURFACE);
-
-        size_t cursor = app->command_cursor[index];
-        size_t start  = 0;
-        int    cells  = 0;
-
-        for (size_t p = cursor; p > 0; --p) {
-            int width = wcwidth(app->command_input[index][p - 1]);
-            cells += width > 0 ? width : 1;
-            if (cells >= field_width) {
-                start = p;
-                break;
-            }
-        }
-
-        wide_text(y, field_x, field_width, app->command_input[index], start, focused);
+        int y = rect.y + rect.h - 1 - console_footer_rows(view, rect.h);
+        inline_field(app, (TbRect_t) {
+            .x = rect.x + 1,
+            .y = y,
+            .w = rect.w - 7,
+            .h = 1
+        }, COMMAND_FIELD, index, app->command_input[index], app->command_cursor[index],
+                     "Enter GDB command...");
         button(app, y, rect.x + rect.w - 5, 4, "Send", COMMAND_SEND, 0, index);
-        if (focused) {
-            int x = field_x;
-            for (size_t p = start; p < cursor; ++p) {
-                int width = wcwidth(app->command_input[index][p]);
-                x += width > 0 ? width : 1;
-            }
-
-            app->command_caret_x = x;
-            app->command_caret_y = y;
-        }
 
         button(app, rect.y + rect.h - 1, rect.x + 1, rect.w - 2 < 10 ? rect.w - 2 : 10, " Save Log ",
                SAVE_OPEN, 0, index);
@@ -3816,6 +3786,59 @@ static void toggle_lower(App_t *app, int lower)
     app->menu         = -1;
     app->content_pane = pane;
     app->focus        = 0;
+}
+
+
+static void draw_column_navigation(App_t *app, int y)
+{
+    int left      = 1;
+    int available = COLS - 2;
+
+    if (app->layout.count > TB_DEFAULT_PANES) {
+        button(app, y + 1, left, 8, "< Prev", PREVIOUS_PANE, 0, 0);
+        button(app, y + 1, COLS - 9, 8, "Next >", NEXT_PANE, 0, 0);
+
+        char                description[96];
+        const TbDemoPane_t *pane = &app->demo.panes[app->demo.pane];
+
+        (void)snprintf(description, sizeof(description), "Pane %d | %.30s | %d total",
+                       app->demo.pane + 1, tb_view_names[pane->tabs[pane->active]], app->layout.count);
+        tb_text(y + 1, 10, COLS - 20, TB_MUTED, 0, description);
+    }
+
+    int width = (available - 2) / 3;
+    left += (available - (3 * width + 2)) / 2;
+
+    int selected = tb_layout_root(&app->layout, app->demo.pane) % 3;
+    for (int column = 0; column < 3; ++column) {
+        int                 pane  = app->layout.root_focus[column];
+        const TbDemoPane_t *model = &app->demo.panes[pane];
+        char                label[80];
+
+        (void)snprintf(label, sizeof(label), "%d. %s", column + 1, tb_view_names[model->tabs[model->active]]);
+
+        TbRect_t box = {
+            .x = left + column * (width + 1),
+            .y = y,
+            .w = width,
+            .h = 1
+        };
+        int       control = add_control(app, box, FOCUS_PANE, pane, pane);
+        bool      active  = selected == column;
+        TbStyle_e style = active ? TB_ACTIVE_TAB : TB_TAB;
+
+        tb_fill(box, style);
+
+        int length  = (int)strlen(label);
+        int padding = length < width ? (width - length) / 2 : 0;
+
+        tb_text(y, box.x + padding, width - padding, style,
+                (active ? A_BOLD : 0U) | (control == app->focus ? A_UNDERLINE : 0U), label);
+        if (column < 2) {
+            tb_style(TB_BORDER, 0);
+            (void)mvaddch(y, box.x + width, ACS_VLINE);
+        }
+    }
 }
 
 
@@ -4138,32 +4161,8 @@ static void draw_workspace(App_t *app)
         }
     }
 
-    if (!tiled) {
-        const char *const labels[] = {"1 Source", "2 Asm", "3 Regs", "4 Mem", "5 Locals", "6 Log"};
-        if (app->layout.count == TB_DEFAULT_PANES) {
-            for (int i = 0; i < TB_DEFAULT_PANES; ++i) {
-                int pane = app->layout.order[i];
-                if (pane == i) {
-                    button(app, y, i * 8, 8, labels[i], FOCUS_PANE, pane, 0);
-                } else {
-                    char label[32];
-                    (void)snprintf(label, sizeof(label), "%d %.5s", pane + 1,
-                                   tb_view_names[app->demo.panes[pane].tabs[app->demo.panes[pane].active]]);
-                    button(app, y, i * 8, 8, label, FOCUS_PANE, pane, 0);
-                }
-            }
-        } else {
-            button(app, y, 1, 8, "< Prev", PREVIOUS_PANE, 0, 0);
-
-            char label[96];
-            (void)snprintf(
-                label, sizeof(label), "Pane %d | %.30s | %d total", app->demo.pane + 1,
-                tb_view_names[app->demo.panes[app->demo.pane].tabs[app->demo.panes[app->demo.pane].active]],
-                app->layout.count);
-            tb_text(y, 10, COLS - 20, TB_MUTED, 0, label);
-            button(app, y, COLS - 9, 8, "Next >", NEXT_PANE, 0, 0);
-        }
-    }
+    if (!tiled && !fullscreen)
+        draw_column_navigation(app, y);
 
     for (int layer = 0; layer < TB_DEFAULT_PANES; ++layer) {
         int root = layer < 3 || !app->layout.overlays ? layer : app->layout.lower_order[layer - 3] + 3;
@@ -5572,6 +5571,7 @@ static void draw_page(App_t *app)
             draw_workspace(app);
             frame_display_present(app);
         }
+        draw_vim_fields(app, true);
         app->page = overlay;
         for (int i = 0; i < app->count; ++i) {
             Control_t control = app->controls[i];
@@ -5689,6 +5689,7 @@ static void draw_page(App_t *app)
 
     if (COLS >= 80 && LINES >= 20) {
         if (app->page == WORKSPACE && app->menu >= 0) {
+            draw_vim_fields(app, true);
             for (int i = 0; i < app->count; ++i) {
                 Control_t control = app->controls[i];
                 if (control.kind == MENU && control.pane == app->menu) {
@@ -5816,7 +5817,7 @@ static void sync_field(App_t *app)
 }
 
 
-static void draw_vim_fields(App_t *app)
+static void draw_vim_fields(App_t *app, bool underlay)
 {
     if (!app->preferences.vim)
         return;
@@ -5827,18 +5828,13 @@ static void draw_vim_fields(App_t *app)
             continue;
 
         TbRect_t rect = control.rect;
-        if (control.kind == COMMAND_FIELD) {
-            int label = app->panes[control.pane].w >= 25 ? 8 : 1;
-            rect.x += label - 1;
-            rect.w -= label - 1;
-        }
 
         bool     focused     = i == app->focus;
         size_t  *cursor;
         wchar_t *value       = editable_value(app, control, &cursor);
         size_t   idle_cursor = 0;
 
-        if (!focused)
+        if (!focused && control.kind != MEMORY_FIELD && control.kind != COMMAND_FIELD)
             cursor = &idle_cursor;
 
         size_t length = wcslen(value);
@@ -5869,7 +5865,12 @@ static void draw_vim_fields(App_t *app)
         tb_style(edge, focused ? A_BOLD : 0);
         (void)mvaddch(rect.y, rect.x, ACS_VLINE);
         (void)mvaddch(rect.y, rect.x + rect.w - 1, ACS_VLINE);
-        wide_text(rect.y, rect.x + 1, rect.w - 2, value, start, false);
+        if (!*value && (control.kind == MEMORY_FIELD || control.kind == COMMAND_FIELD)) {
+            tb_text(rect.y, rect.x + 1, rect.w - 2, TB_SURFACE, A_DIM,
+                    control.kind == MEMORY_FIELD ? "Enter memory address..." : "Enter GDB command...");
+        } else {
+            wide_text(rect.y, rect.x + 1, rect.w - 2, value, start, false);
+        }
         if (focused) {
             app->command_caret_x = rect.x + 1;
             app->command_caret_y = rect.y;
@@ -5880,7 +5881,7 @@ static void draw_vim_fields(App_t *app)
         }
     }
 
-    if (app->field_tracking) {
+    if (app->field_tracking && !underlay) {
         char message[256];
         if (app->page == WORKSPACE) {
             workspace_message(app, message);
@@ -5954,7 +5955,7 @@ static void draw(App_t *app)
     if (!app->popup.active && !app->popup.list)
         frame_display_present(app);
     sync_field(app);
-    draw_vim_fields(app);
+    draw_vim_fields(app, false);
     if (app->command_caret_y >= 0) {
         (void)curs_set(app->field_tracking && !app->field_insert ? 2 : 1);
         (void)leaveok(stdscr, FALSE);

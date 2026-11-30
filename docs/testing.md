@@ -1458,7 +1458,9 @@ It does not substitute for inspecting the rendered interface.
 6. Resize to 80x24, 80x20 and back, including with a menu/dialog open. Compact
    navigation shows a column pair when both trees fit, otherwise one retained
    view; other groups remain reachable. No persistent rectangles may overlap.
-   Preferred heights and expansion states must return at larger dimensions.
+   Expansion states and trees must return at larger dimensions. Minor resizing
+   preserves heights; a cumulative 25% change after manual resizing redistributes
+   the affected dimension equally.
 7. Compare normal Ashen and high-contrast with only Locals expanded, two different
    lower heights and all three expanded. Check continuous exterior corners,
    shared T/cross junctions, minimized docks, terminal edges and footer spacing.
@@ -1471,6 +1473,40 @@ It does not substitute for inspecting the rendered interface.
    cover every expansion combination and drawing-order independence. The native
    popup suite covers simultaneous pairs, independent grips, mouse/keyboard focus,
    dialogs, resizing and backend events. Actual font appearance remains manual.
+
+## Responsive columns, inputs and Memory alignment
+
+Use `make test-navigation`, `make test-popups` and `make test-popups-tmux`
+for shared input/navigation and overlay regressions. `test-layout`, `test-render`
+and `test-workspace` are also included in `make test`; native Memory and Console
+checks are included in their existing native/tmux targets.
+
+1. Compare 140×44, 100×44 and 80×44, then repeat at 20 rows. Expect three,
+   two and one columns respectively; vertical space independently determines
+   whether an expanded pair fits. Only displayed columns have lower docks.
+2. Select each group using keyboard IDs, cycling and the padding of its upper
+   navigation box. The active whole-box style must follow actual selection,
+   including after docking, resizing and redraw. Repeat in monochrome.
+3. Manually adjust both axes. Resize gradually below 25% from the adjustment,
+   then beyond it; repeat with a single large resize and in the reverse direction.
+   Expect preservation first, then equal redistribution only in the affected
+   dimension. Resize manually again and verify repeated redraws preserve it.
+4. With a native Memory fixture, cycle 1/2/4/8-byte grouping. Hexadecimal width,
+   ASCII and their headers must move together with a constant gap. Pan and resize,
+   checking clipping and alignment without additional reads from grouping alone.
+5. In Memory and Console, check empty placeholders, typing, Backspace/Ctrl+U,
+   Enter, rejected submission, accepted submission and pane-local drafts. No
+   placeholder text may appear in a submitted address, command or saved draft.
+6. Open/close Options, Actions, pane menus and input dialogs while editing, both
+   normally and with Vim enabled. Outside the overlay, field borders, content,
+   viewport positions and pane geometry must remain stable. Repeat through tmux;
+   quit and check cursor, echo and mouse-mode restoration.
+
+The model tests cover exact width transition boundaries, repeated column changes,
+non-overlap, independent axes, two-column divider rounding and cumulative resets.
+PTY tests inspect complete active regions and far-edge hit areas in color and
+monochrome. These checks do not establish physical font appearance or hardware
+read behavior.
 
 ## Tiling, tabs and terminal resizing
 
@@ -1498,15 +1534,16 @@ It does not substitute for inspecting the rendered interface.
 7. With seven or more panes, shrink to 80x24. Expect one focused pane, its ID
    and total pane count, and clickable **Prev/Next** controls. Use `[`/`]` to
    reach every pane; `1`–`9` selects a retained pane ID directly. Below 80x20,
-   expect a resize message. Restore the larger terminal: splits, ratios, tabs
-   and selection remain. Resize during a drag: it cancels safely.
+   expect a resize message. Restore the larger terminal: splits, tabs
+   and selection remain; substantial resizing redistributes manual proportions. Resize during a drag: it cancels safely.
 8. Repeat inside tmux with opt-in `set -g mouse on`, and repeat in
    monochrome. Check wheel/menu navigation and F5/F9/F10/F11 after splitting.
    Quit and verify normal shell echo, cursor and mouse selection afterward.
 
 The tree has a documented 32-pane capacity; each tiled leaf needs 20x7 cells.
-Requested ratios survive terminal shrinking, while actual sizes are constrained
-to fit all subtree minimums. Basic profiles are M13; persisted workspace is F01.
+Requested ratios survive minor terminal resizing. A cumulative 25% dimension
+change from the last manual adjustment redistributes that dimension equally;
+actual sizes remain constrained by subtree minimums. Basic profiles are M13; persisted workspace is F01.
 No layout selector or presets may appear. All debugger values remain DEMO.
 
 `make test-tmux` is an additional C integration test requiring installed tmux.

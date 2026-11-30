@@ -72,7 +72,7 @@ int main(int argc, char **argv)
     actions(&t); test_terminal_menu_click(&t, "Code view actions", "Review ELF/load address mapping"); test_terminal_send(&t, "\r");
     test_terminal_expect(&t, "Current mapping: USER-CONFIRMED");
     test_terminal_send(&t, "\033"); test_terminal_expect(&t, "Code view actions");
-    test_terminal_send(&t, "\033"); test_terminal_lower(&t, 2, true); test_terminal_click(&t, "Command");
+    test_terminal_send(&t, "\033"); test_terminal_lower(&t, 2, true); test_terminal_click_input(&t, "Send");
     test_terminal_send(&t, "echo changed\r"); test_terminal_expect(&t, "Image mapping UNVERIFIED");
     test_terminal_lower(&t, 2, false); actions(&t);
     test_terminal_menu_click(&t, "Code view actions", "Review ELF/load address mapping"); test_terminal_send(&t, "\r");

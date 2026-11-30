@@ -165,6 +165,8 @@ void tb_memory_order(TbMemory_t *memory, TbMemoryOrder_e order);
 TbMemoryOrder_e tb_memory_get_order(const TbMemory_t *memory);
 const TbMemoryView_t *tb_memory_view(const TbMemory_t *memory, int view);
 bool tb_memory_stale(const TbMemory_t *memory, int view);
+/* Header and rows share the grouping-dependent text columns; no target access. */
+void tb_memory_header(const TbMemory_t *memory, int view, char *out, size_t capacity);
 void tb_memory_line(const TbMemory_t *memory, int view, size_t row, char *out, size_t capacity);
 bool tb_memory_event(TbMemory_t *memory, const TbGdbEvent_t *event);
 void tb_memory_pump(TbMemory_t *memory);

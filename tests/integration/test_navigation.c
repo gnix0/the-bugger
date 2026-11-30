@@ -224,7 +224,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < 3; ++i) {
         test_terminal_lower(&arrows, i, false); test_terminal_lower(&motions, i, false);
     }
-    click("1 Source");
+    click("1. Source");
     int compact_x, compact_y; CHECK(test_terminal_find(&motions, "Symbols", &compact_x, &compact_y));
     mouse_at(5, compact_y + 3); content_selected("Source");
     keys("\033[1;5D", "\010"); content_selected("Source");

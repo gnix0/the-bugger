@@ -2312,11 +2312,11 @@ References: [OpenOCD startup and script search](https://openocd.org/doc/html/Run
 ## Workspace geometry
 
 `src/layout/layout.c` is independent of curses and debugger data. The workspace
-uses 36/34/30 primary column proportions. Three lower roots start minimized in
-a one-row dock above the footer. Each expanded lower root shares a vertical split
-with its corresponding primary root. Heights are independent across columns;
+uses 36/34/30 primary column proportions. Lower roots start minimized in
+a one-row dock above the footer, one for each displayed column. Each expanded
+lower root shares a vertical split with its corresponding primary root. Heights are independent across columns;
 opening Memory does not change Disassembly or Registers. Preferred lower heights
-start at 38% of the column and are clamped between both subtree minimums. Temporary
+start at 38% of the column and are clamped between both subtree minimums. Minor
 terminal clamping does not overwrite that preference. Session startup resets
 heights and minimizes all three. The legacy 62/38 arrangement remains only for
 the simulated theme reference. Each root contains
@@ -2341,11 +2341,33 @@ occluded areas. Each lower group has a separate height grip above its tabs;
 partner. Both partners remain navigable while they fit. Source fullscreen hides
 the dock temporarily and restores the retained workspace afterward.
 
-Geometry is recomputed after input without changing preferred heights or split
-ratios on terminal resize. Compact terminals retain the selected column's pair
-when both trees fit. Otherwise the selected root's retained leaf is shown alone;
-other groups remain reachable through the dock, numbered selectors and cycling.
-Returning to sufficient dimensions restores the trees and expansion preferences.
+Horizontal arrangement supports three, two or one primary columns independently
+of available height. Automatic column admission requires 42 cells per primary
+column (or its larger subtree minimum), plus one-cell gutters. Default allocation
+respects that width; deliberate divider adjustment retains the existing 20-cell
+leaf minimum. Two-column rendering uses an adjacent pair containing the selected
+column and keeps that pair stable while focus moves within it. Hidden groups
+retain their trees, tabs and expansion state. Only displayed columns contribute
+associated lower docks. If a vertical pair cannot fit, its selected root is shown
+alone; the primary root retains its associated lower dock for expansion.
+
+When fewer than three columns fit, three equally sized one-row selectors identify
+the primary column groups, for example `1. Source`. Their labels are centered;
+dividers separate their full clickable rectangles. The selected column uses the
+active-tab theme role across its entire rectangle, independently of control focus.
+Lower roots remain accessible through their partner's dock, pane IDs and cycling;
+they are not duplicated in the primary selectors. Additional split panes retain
+Prev/Next controls and the selected pane ID/count on the following reserved row.
+
+Manual divider changes capture the current available dimension separately for
+width and height. A cumulative change of at least 25% from that reference resets
+the affected column or vertical-pair proportions and nested ratios equally.
+Minor changes preserve preferences. Each reset clears its adjustment flag, so
+ordinary redraws cannot repeat it; subsequent manual changes establish a new
+reference. This relative threshold tolerates small adjustments while redistributing
+space after a substantial change, including a sequence of small resize events.
+Minimums, gutters and cell rounding still constrain the equal allocation.
+Returning to sufficient dimensions restores the retained trees and expansion state.
 A shrinking viewport keeps an already-visible selection accessible without
 changing the selected item or debugger context. Manual browsing is not forced
 back to an offscreen selection. Resizing cancels active drags.
@@ -2356,6 +2378,10 @@ single frame pass combines directional edges from the complete visible geometry,
 so shared corners and T/cross junctions do not depend on drawing order or existing
 screen glyphs. It never paints inside a pane or dock. Toolbar/status rows and the
 bottom footer have reserved space; contextual overlays compose after the workspace.
+The base painting pass includes Vim field borders and text before popup controls
+replace the underlying control list. The final field pass paints the overlay's
+own fields and status. Opening a menu therefore does not remove underlying input
+padding, reset pane-local text viewports or change pane geometry.
 
 The UI maps gutter hit tests to layout operations. For terminals advertising an
 xterm-compatible `kmous`, it enables SGR coordinates (1006) and held-button motion
@@ -2543,7 +2569,7 @@ tail. GDB console input is a deliberate single command carried by
 `-interpreter-exec console`; embedded record delimiters are rejected and managed
 interpreter/async changes have an explicit diagnostic.
 
-The Console's inline Command field and Send control occupy a dedicated row below
+The Console's inline command field and Send control occupy a dedicated row below
 the log, separate from the output viewport/scrollbars and Save Log action. Drafts
 and edit cursors are bounded and pane-local, retained across view changes and
 resize, and cleared on new sessions or split-pane reuse. Enter/Send dispatches
@@ -2551,6 +2577,12 @@ through the unchanged session API and clears the draft only after acceptance;
 rejected requests preserve it. Escape releases field focus without sending.
 Text editing takes precedence over navigation/action bindings; the final refresh
 places the caret in the field after drawing the workspace chrome.
+
+Memory and Console share inline-field geometry for rendering, caret placement and
+hit testing. Their empty fields display dimmed, theme-aware `Enter memory address...`
+and `Enter GDB command...` placeholders across the space formerly used by fixed
+labels. Placeholders never enter editable buffers, submissions or saved drafts.
+Vim field borders retain their own inset within that same control rectangle.
 
 The live Console reserves one blank row between Command/Send and Save Log in
 panes at least nine rows high. Command controls, log viewport and horizontal
@@ -2955,6 +2987,12 @@ above the body while body scrollbars use the adjusted body geometry. Enter and
 Go share navigation; invalid input stays in the pane. Switching tabs retains
 drafts and data. New sessions/split-slot reuse clear old instance state.
 
+Ordinary byte
+rows and column headers share one grouping-width calculation: sixteen bytes occupy
+32 hexadecimal cells plus one separator between each group, followed by two
+spaces before ASCII. Grouping changes move the ASCII header and contents together;
+header and rows use the same horizontal viewport and clipping width.
+
 Memory has no Linux `/proc`/PID dependency. `tb_memory_order` and
 `tb_memory_regions` take adapter metadata; region entries designate established
 ordinary memory only. `tb_memory_browse` validates the next complete bounded
@@ -3065,8 +3103,8 @@ references: [Alacritty escape support](https://alacritty.org/misc-alacritty-esca
 and [tmux changes](https://github.com/tmux/tmux/blob/master/CHANGES).
 
 Expanded lower panes retain their top minimize/menu controls and their own
-bottom action row. Collapsed or temporarily hidden groups remain accessible from
-the dock. Workspace margins reserve frame cells independently of theme, keeping
+bottom action row. Collapsed groups remain accessible from their associated dock;
+hidden columns remain accessible through column selectors and pane cycling. Workspace margins reserve frame cells independently of theme, keeping
 content geometry and overflow thresholds identical when switching palettes.
 Launcher/configuration/dialog footers retain their established placement.
 

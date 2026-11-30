@@ -68,9 +68,9 @@ static void pane_click(TestTerminal *t, const char *text, int column, bool last)
         }
         if (header >= 0) {
             for (int y = header; y < t->rows - 2; ++y) {
-                const char *p = strstr(t->cells[y] + left, text);
+                const char *p = strstr(t->cells[y] + left, strcmp(text, "Address") == 0 ? "Go" : text);
                 if (p && p - t->cells[y] < right) {
-                    found_x = (int)(p - t->cells[y]); found_y = y;
+                    found_x = strcmp(text, "Address") == 0 ? left + 2 : (int)(p - t->cells[y]); found_y = y;
                     if (!last) { break; }
                 }
             }
@@ -84,7 +84,6 @@ static void pane_click(TestTerminal *t, const char *text, int column, bool last)
         (void)kill(t->child, SIGKILL); (void)waitpid(t->child, NULL, 0);
     }
     CHECK(found_x >= 0);
-    if (strcmp(text, "Address") == 0) { found_x += 8; }
     click_at(t, found_x, found_y);
 }
 static void address(TestTerminal *t, int column, const char *expression)
@@ -116,7 +115,7 @@ static void browse(TestTerminal *t)
         test_terminal_send(t, wheel); settle(t);
     }
     CHECK(first_memory_address(t) == original);
-    test_terminal_expect(t, "4854 2045"); test_terminal_expect(t, "Address");
+    test_terminal_expect(t, "4854 2045"); test_terminal_expect(t, "Go");
 }
 static void ranges(TestTerminal *t)
 {
@@ -171,16 +170,23 @@ int main(int argc, char **argv)
     test_terminal_expect(&t, "Native Linux"); test_terminal_send(&t, "\r");
     test_terminal_expect(&t, "Executable / ELF"); test_terminal_send(&t, "\t\025"); test_terminal_send(&t, argv[2]);
     test_terminal_click(&t, "Review session"); test_terminal_click(&t, "Start native");
-    test_terminal_expect(&t, "LIVE | Loaded"); test_terminal_lower(&t, 2, true); test_terminal_click(&t, "Command");
+    test_terminal_expect(&t, "LIVE | Loaded"); test_terminal_lower(&t, 2, true); test_terminal_click_input(&t, "Send");
     test_terminal_send(&t, "start\r"); test_terminal_expect(&t, "LIVE | registers");
     test_terminal_lower(&t, 0, true);
+    test_terminal_expect(&t, "Enter memory address...");
+    test_terminal_click_input(&t, "Go");
+    test_terminal_send(&t, "x"); settle(&t);
+    CHECK(!test_terminal_find(&t, "Enter memory address...", NULL, NULL));
+    test_terminal_send(&t, "\177");
+    test_terminal_expect(&t, "Enter memory address...");
+
     test_terminal_expect(&t, "Enter an address above");
     CHECK(!test_terminal_find(&t, "Read memory", NULL, NULL));
     address(&t, 0, "&memory_buffer"); test_terminal_expect(&t, "54 48 45 20");
-    test_terminal_expect(&t, "Address");
+    test_terminal_expect(&t, "Go");
     pane_click(&t, "54 48 45 20", 0, false);
     for (int i = 0; i < 20; ++i) { test_terminal_send(&t, "\033OC"); }
-    test_terminal_expect(&t, "THE BUGGER MEMOR"); test_terminal_expect(&t, "Address");
+    test_terminal_expect(&t, "THE BUGGER MEMOR"); test_terminal_expect(&t, "Go");
     for (int i = 0; i < 20; ++i) { test_terminal_send(&t, "\033OD"); }
     test_terminal_expect(&t, "54 48 45 20");
     unsigned long long top_address = first_memory_address(&t);
