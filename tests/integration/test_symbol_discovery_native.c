@@ -267,12 +267,34 @@ static TbSymbolWorkIdentity_t submit(Fixture_t *fixture, uint32_t operation, siz
         .operation = operation,
         .priority  = operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD ?
                      TB_SYMBOL_CONSTRUCTION : TB_SYMBOL_INTERACTIVE,
-        .heavy     = operation != TB_SYMBOL_OPERATION_DISCOVERY_DROP,
+        .heavy     = operation != TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
+                     operation != TB_SYMBOL_OPERATION_DISCOVERY_USAGE,
         .arguments = arguments,
         .length    = bytes
     }) == TB_SYMBOL_ADMITTED);
 
     return request;
+}
+
+
+static void usage(Fixture_t *fixture, uint64_t indexes)
+{
+    uint64_t generation = tb_symbol_helper_process_generation(fixture->helper);
+    tb_symbol_protocol_put(arguments, generation, 8);
+    TbSymbolWorkIdentity_t request = submit(fixture, TB_SYMBOL_OPERATION_DISCOVERY_USAGE, 8);
+    wait_for(fixture, request.request, true);
+    CHECK(fixture->outcomes[request.request] == TB_SYMBOL_SUCCESS && fixture->length == 88);
+    CHECK(memcmp(payload, "TBDM", 4) == 0 && tb_symbol_protocol_get(payload + 4, 4) == 1);
+    CHECK(tb_symbol_protocol_get(payload + 8, 8) == generation);
+    CHECK(tb_symbol_protocol_get(payload + 16, 8) == 64 * 1024 * 1024);
+    CHECK(tb_symbol_protocol_get(payload + 24, 8) <= tb_symbol_protocol_get(payload + 32, 8));
+    CHECK(tb_symbol_protocol_get(payload + 32, 8) <= tb_symbol_protocol_get(payload + 16, 8));
+    CHECK(tb_symbol_protocol_get(payload + 40, 8) == indexes);
+    CHECK(tb_symbol_protocol_get(payload + 48, 8) == indexes);
+    CHECK(tb_symbol_protocol_get(payload + 56, 8) <= tb_symbol_protocol_get(payload + 24, 8));
+    CHECK((indexes != 0) == (tb_symbol_protocol_get(payload + 56, 8) != 0));
+    CHECK(tb_symbol_protocol_get(payload + 72, 8) <= tb_symbol_protocol_get(payload + 80, 8));
+    CHECK(tb_symbol_protocol_get(payload + 80, 8) <= tb_symbol_protocol_get(payload + 64, 8));
 }
 
 
@@ -454,6 +476,11 @@ static void core_retirement(Fixture_t *fixture)
             CHECK(drop && tb_symbol_discovery_work_step(drop, 2048).outcome == TB_SYMBOL_SUCCESS);
             while (!tb_symbol_discovery_work_discard(drop)) {}
             CHECK(account.used > baseline);
+            TbSymbolDiscoveryUsage_t pinned;
+            CHECK(tb_symbol_discovery_usage(owner, 101, &pinned));
+            CHECK(pinned.entries == 1 && !pinned.lookup_entries && !pinned.lookup_index_bytes);
+            CHECK(pinned.decoder_used == account.used && pinned.decoder_peak == account.peak);
+            CHECK(!tb_symbol_discovery_usage(owner, 102, &pinned) && pinned.generation == 101);
             TbSymbolDiscoveryWork_t *late = tb_symbol_discovery_work_create(owner,
                 TB_SYMBOL_OPERATION_DISCOVERY_QUERY, window_bytes, sizeof(window_bytes));
             CHECK(late && tb_symbol_discovery_work_step(late, 2048).outcome == TB_SYMBOL_STALE);
@@ -484,6 +511,7 @@ static void run(const char *executable, const char *path, bool extended)
         core_retirement(&fixture);
     start(&fixture, executable);
     uint64_t records = build(&fixture, true);
+    usage(&fixture, 1);
     uint64_t total = 0;
     CHECK(window(&fixture, 1, "", NULL, &total) == TB_SYMBOL_SUCCESS && total > 0 && total <= records);
     if (extended) {
@@ -545,6 +573,7 @@ static void run(const char *executable, const char *path, bool extended)
     fixture.query_generation = 0;
     CHECK(window(&fixture, 1, "", NULL, &total) == TB_SYMBOL_SUCCESS && total > 0);
     drop(&fixture, 1);
+    usage(&fixture, 0);
     stop(&fixture);
     CHECK(tb_symbol_helper_destroy(fixture.helper));
     CHECK(tb_symbol_storage_unlink(fixture.storage, 1, &fixture.backing.key));
@@ -559,6 +588,7 @@ static void disabled(const char *executable)
     Fixture_t fixture = {0};
     TbSymbolHelperConfig_t config;
     tb_symbol_helper_defaults(&config);
+    config.decoder_bytes = 0;
     config.discovery_entries = 1;
     CHECK(!tb_symbol_helper_config_valid(&config));
     config.decoder_bytes = 1024 * 1024;
@@ -570,6 +600,8 @@ static void disabled(const char *executable)
     config.checkpoint_steps = 256;
     CHECK(tb_symbol_helper_config_valid(&config));
     tb_symbol_helper_defaults(&config);
+    config.decoder_bytes = 0;
+    config.discovery_entries = 0;
     fixture.helper = tb_symbol_helper_create(&config, NULL);
     CHECK(fixture.helper);
     start(&fixture, executable);

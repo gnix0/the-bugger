@@ -96,7 +96,7 @@ typedef struct {
  * compilation contexts require the supplied captured absolute image directory;
  * no cwd/path reopening/discovery is performed. This metadata producer applies
  * no source substitution rules, opens no source file and grants no action.
- * All positive limits/account are explicit; no production defaults before SE10.
+ * All positive limits/account are explicit; policy supplies composed defaults.
  * metadata.text_bytes bounds aggregate complete text per candidate, path_bytes
  * includes each path terminator. image_directory is borrowed unchanged. */
 TbSymbolDwarfProvenance_t *tb_symbol_dwarf_provenance_create(TbSymbolDwarfProvenanceRequest_t request,

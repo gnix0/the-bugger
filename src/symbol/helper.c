@@ -96,20 +96,22 @@ void tb_symbol_helper_defaults(TbSymbolHelperConfig_t *config)
         return;
 
     *config = (TbSymbolHelperConfig_t) {
-        .frontend_bytes   = (size_t)128 * 1024 * 1024,
-        .ipc_bytes        = TB_SYMBOL_WIRE_DEFAULT_MAX,
-        .max_jobs         = TB_SYMBOL_MAX_JOBS,
-        .max_interests    = TB_SYMBOL_MAX_INTERESTS,
-        .checkpoint_bytes = TB_SYMBOL_WIRE_IO_BYTES,
-        .checkpoint_steps = TB_SYMBOL_WIRE_IO_STEPS,
-        .slice_ns         = UINT64_C(5000000),
-        .startup_ns       = UINT64_C(3000000000),
-        .queue_ns         = UINT64_C(30000000000),
-        .ready_ns         = UINT64_C(5000000000),
-        .heavy_ns         = UINT64_C(120000000000),
-        .progress_ns      = UINT64_C(5000000000),
-        .cancel_ns        = UINT64_C(250000000),
-        .term_ns          = UINT64_C(250000000)
+        .frontend_bytes    = (size_t)128 * 1024 * 1024,
+        .ipc_bytes         = TB_SYMBOL_WIRE_DEFAULT_MAX,
+        .decoder_bytes     = (size_t)256 * 1024 * 1024,
+        .discovery_entries = 64,
+        .max_jobs          = TB_SYMBOL_MAX_JOBS,
+        .max_interests     = TB_SYMBOL_MAX_INTERESTS,
+        .checkpoint_bytes  = TB_SYMBOL_WIRE_IO_BYTES,
+        .checkpoint_steps  = TB_SYMBOL_WIRE_IO_STEPS,
+        .slice_ns          = UINT64_C(5000000),
+        .startup_ns        = UINT64_C(3000000000),
+        .queue_ns          = UINT64_C(30000000000),
+        .ready_ns          = UINT64_C(5000000000),
+        .heavy_ns          = UINT64_C(120000000000),
+        .progress_ns       = UINT64_C(5000000000),
+        .cancel_ns         = UINT64_C(250000000),
+        .term_ns           = UINT64_C(250000000)
     };
 }
 
@@ -485,6 +487,10 @@ TbSymbolAdmission_e tb_symbol_helper_submit(TbSymbolHelper_t *helper, const TbSy
          (priority != TB_SYMBOL_INTERACTIVE || !heavy)) ||
         (operation == TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
          (priority != TB_SYMBOL_INTERACTIVE || heavy))) {
+        return TB_SYMBOL_INVALID;
+    }
+    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_USAGE &&
+        (priority != TB_SYMBOL_INTERACTIVE || heavy)) {
         return TB_SYMBOL_INVALID;
     }
     if (operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY ||
@@ -1258,4 +1264,20 @@ uint64_t tb_symbol_helper_process_generation(const TbSymbolHelper_t *helper)
 uint64_t tb_symbol_helper_reaped_generation(const TbSymbolHelper_t *helper)
 {
     return helper ? helper->reaped_generation : 0;
+}
+
+
+bool tb_symbol_helper_usage(const TbSymbolHelper_t *helper, TbSymbolHelperUsage_t *usage)
+{
+    if (!helper || !usage)
+        return false;
+
+    *usage = (TbSymbolHelperUsage_t) {
+        .frontend_used = helper->storage.used,
+        .frontend_peak = helper->storage.peak,
+        .ipc_used      = helper->ipc.used,
+        .ipc_peak      = helper->ipc.peak
+    };
+
+    return true;
 }

@@ -411,6 +411,7 @@ static void shared_budget(void)
     CHECK(tb_symbol_budget_reserve(&aggregate, SIZE_MAX));
     CHECK(!tb_symbol_budget_reserve(&aggregate, 1) && aggregate.used == SIZE_MAX);
     CHECK(tb_symbol_budget_release(&aggregate, SIZE_MAX));
+    CHECK(aggregate.peak == SIZE_MAX);
     CHECK(!tb_symbol_budget_release(&aggregate, 1) && !aggregate.used);
     CHECK(tb_symbol_budget_init(&aggregate, TB_SYMBOL_WIRE_DEFAULT_MAX));
 
@@ -479,7 +480,9 @@ static void nested_accounts(void)
     CHECK(root.used == 6 && child.used == 6 && grandchild.used == 6);
     CHECK(tb_symbol_budget_reserve(&sibling, 4));
     CHECK(root.used == 10 && sibling.used == 4);
+    CHECK(root.peak == 10 && child.peak == 6 && sibling.peak == 4 && grandchild.peak == 6);
     CHECK(!tb_symbol_budget_reserve(&child, 1));
+    CHECK(root.peak == 10 && child.peak == 6 && sibling.peak == 4 && grandchild.peak == 6);
     CHECK(root.used == 10 && child.used == 6);
     CHECK(!tb_symbol_budget_release(&grandchild, 7));
     CHECK(root.used == 10 && child.used == 6 && grandchild.used == 6);
@@ -490,6 +493,7 @@ static void nested_accounts(void)
     CHECK(tb_symbol_budget_release(&child, 1));
     CHECK(tb_symbol_budget_release(&sibling, 3));
     CHECK(!root.used && !child.used && !sibling.used && !grandchild.used);
+    CHECK(root.peak == 10 && child.peak == 7 && sibling.peak == 4 && grandchild.peak == 6);
 }
 
 

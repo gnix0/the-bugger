@@ -431,8 +431,9 @@ The directory and its views are reconstructible helper cache, borrowed until
 destruction. They do not own frontend publication guarantees or grant code/storage
 meaning to raw section attributes. Program entry semantics, other cross-section
 relationships and processor/OS semantics remain separate validation scopes.
-Symbol-table dependencies have their own scope below. Production cache sizing
-still belongs to SE10. Scoped helper integration is described below; this
+Symbol-table dependencies have their own scope below. Composed capacities follow
+the [resource policy](native-symbol-engine.md#measured-metadata-capacities). Scoped helper
+integration is described below; this
 component introduces no UI consumer.
 
 
@@ -466,7 +467,8 @@ common, TLS and processor-specific records gain no ordinary-storage or code clai
 from these checks. Object footprints, language types, program/section mapping,
 runtime correspondence, access authorization and independent frontend evidence
 remain separate work. Scoped helper validation follows below; no UI action is
-introduced. SE10 still determines production cache/index limits.
+introduced. Composed cache/index limits follow the [resource
+policy](native-symbol-engine.md#measured-metadata-capacities).
 
 
 ### Supervised ELF validation (SE04, partial)
@@ -490,10 +492,10 @@ runtime mappings remain unexamined by this request.
 Decoder construction uses one shared helper account, independently of IPC and
 frontend storage. The internal helper configuration accepts an explicit byte
 ceiling without reserving it upfront. Zero disables decoder requests before
-filesystem access; there is no selected production default or user-facing startup
-setting yet. Positive allowances in the harness qualify the bounded implementation,
-not production sizing. SE10 must select the production bounds before dependent
-acceptance. Exhaustion fails the request and releases construction ownership;
+filesystem access when explicitly disabled. The helper now has measured defaults
+and explicit environment settings; positive allowances in these harnesses qualify the bounded implementation,
+not production sizing. The [resource policy](native-symbol-engine.md#measured-metadata-capacities)
+now supplies measured composed bounds. Exhaustion fails the request and releases construction ownership;
 a subsequent smaller scope can succeed against the same retained file.
 
 The private wire schema is version 2: the handshake includes the decoder ceiling,
@@ -557,7 +559,8 @@ borrowed descriptor; no implicit retry, rescan or artifact discovery occurs.
 The view is borrowed helper cache, not independent frontend validation evidence.
 Unit bodies, DIEs, abbreviation dependencies, forms and cross-unit references
 remain unvalidated. This component adds no helper opcode or UI action and selects
-no production cache/index limit ahead of SE10.
+no independent cache/index policy; composed defaults follow the [resource
+policy](native-symbol-engine.md#measured-metadata-capacities).
 
 
 ### DWARF abbreviation tables (SE05, partial)
@@ -590,7 +593,8 @@ A complete table view establishes its selected schema only. Unit-to-table
 association remains the caller's responsibility; DIE bodies, attribute payloads,
 reference targets and semantic relationships require subsequent validation.
 No helper opcode, discovery, frontend evidence owner or runtime authority is
-introduced. Production sizing remains at SE10. Declaration encoding follows
+introduced. Composed capacities follow the [resource
+policy](native-symbol-engine.md#measured-metadata-capacities). Declaration encoding follows
 [DWARF 4](https://dwarfstd.org/doc/DWARF4.pdf) and
 [DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf), Sections 7.5.3 and 7.6.
 
@@ -636,7 +640,8 @@ the unit header; the caller establishes the section relationship. Construction
 performs no I/O. Bounded reader, code and form actions frame the entire unit in a
 counting pass, reserve exact record/attribute/parent-stack capacity, then populate
 the same physical sequence. Every allocation uses the caller's construction
-account; no production depth/cache ceiling is selected ahead of SE10.
+account; composed node/cache capacities follow the [resource
+policy](native-symbol-engine.md#measured-metadata-capacities).
 
 The complete view preserves section/unit/record coordinates, physical attribute
 order, exact payload spans, schema coordinates and parent indexes. Null entries
@@ -874,8 +879,9 @@ actions; each visited-record comparison is a separate action. This initial
 visited lookup is linear, so total work can be quadratic in graph size. The outer
 job owns cancellation, absolute deadlines, context revisions and the checked
 account for the entire state and workspace, including unused capacity. There is
-no allocation, recursion or production capacity default here; production sizing
-and responsiveness remain SE10 obligations. Views are borrowed through the
+no allocation or recursion here; the [resource policy](native-symbol-engine.md#measured-metadata-capacities)
+supplies composed capacities. UI responsiveness remains a consumer acceptance obligation. Views are
+borrowed through the
 stated source/workspace lifetimes and establish no independent frontend evidence.
 
 A successful graph does not select inherited attributes, qualified lexical
@@ -926,7 +932,7 @@ invalid scopes expose no completed candidate prefix. Invalid source supplies
 preserve the pending request. The caller accounts the entire workspace capacity
 and state and retains the graph/context and current borrowed source for their
 stated lifetimes. Linear queue/edge lookup can require quadratic total work;
-absolute deadlines and SE10 production sizing remain necessary.
+absolute deadlines remain necessary alongside the measured resource profile.
 
 This component selects owners, not complete inherited definitions, qualified
 lexical contexts, signatures or usable locations. Its borrowed results do not
@@ -1002,7 +1008,8 @@ must agree with the selected unit header. Caller-owned state and at least
 `graph.count` anchor slots are accounted in full, including unused capacity.
 Steps perform at most 256 bounded actions, with no allocation, I/O, discovery,
 callbacks or recursion. The outer job retains cancellation, deadline and captured
-revision responsibilities. Production sizing remains part of SE10.
+revision responsibilities. Composed sizing follows the [resource
+policy](native-symbol-engine.md#measured-metadata-capacities).
 
 These anchors do not establish a complete qualified name, scope equivalence,
 nonlocality or independent evidence. Recursive qualification must detect cycles
@@ -1038,7 +1045,8 @@ pinned and unchanged until the entire operation is discarded. Construction uses
 no allocation, I/O, discovery, callback or recursion. Each step performs at most
 256 bounded actions; incremental linear lookups can make total work quadratic.
 Cancellation, captured revisions and absolute deadlines remain the outer job's
-responsibility. No production arena capacity is selected before SE10.
+responsibility. Composed arena capacities follow the [resource
+policy](native-symbol-engine.md#measured-metadata-capacities).
 
 This graph establishes dependency acyclicity, not qualified-name agreement,
 language-specific scope equivalence, nonlocality or definition roles. Full name
@@ -1162,7 +1170,8 @@ Wrong source identities preserve the pending request. Missing dependencies,
 unsupported profiles, conflicting values, malformed metadata, resource exhaustion
 and operational failure remain distinct and expose no partial result. Destruction
 releases owned state without closing the borrowed descriptor. Derived-length
-overflow is resource failure. Production capacities remain subject to SE10.
+overflow is resource failure. Composed capacities follow the [resource
+policy](native-symbol-engine.md#measured-metadata-capacities).
 
 A metadata recipe is not a canonical C++ expression, semantic type equivalence,
 nonlocality or definition classification, runtime correspondence or permission
@@ -1259,7 +1268,8 @@ initialization or step requests preserve existing state. A zero-capacity arena
 can represent an empty scope; a required parameter then fails explicitly.
 
 The complete tree remains borrowed and unchanged through discard. Caller-owned
-state and full arena capacity require accounting, without a production default.
+state and full arena capacity require accounting; composed capacities follow the
+[resource policy](native-symbol-engine.md#measured-metadata-capacities).
 Each step performs at most 256 bounded tree or direct-field actions. There is
 no allocation, I/O, recursion, discovery or target access; the outer job owns
 cancellation, revisions, interests and deadlines.
@@ -1436,7 +1446,7 @@ request; explicit missing dependencies fail it. Initialization rejection preserv
 the previous state and arena. Steps perform at most 256 bounded source-record,
 attribute, edge-lookup or correspondence actions without allocation, I/O,
 discovery or recursion. Dependency ordering and linear target lookup may require
-quadratic total work; outer deadlines and SE10 sizing remain required.
+quadratic total work; outer deadlines and measured capacity bounds remain required.
 
 This selects a physical list. The callable coordinator below separately composes
 language/prototype interpretation, implicit objects, artificial parameters,
@@ -1466,7 +1476,7 @@ The caller owns/accounts the full state and parameter arena, and pins every
 borrowed input and child dependency until discard. Initialization rejection
 preserves the preceding result and arena. Each step performs at most 256 bounded
 mapping, constructor or context actions. Linear inventory/link/class searches can
-require quadratic work; outer revisions, cancellation, deadlines and SE10 sizing
+require quadratic work; outer revisions, cancellation, deadlines and measured bounds
 remain mandatory. There is no allocation, I/O, recursion, frontend publication or
 runtime authority in the coordinator.
 
@@ -1796,8 +1806,8 @@ so restart cannot retarget old query/drop requests to a replacement entry.
 BUILD supports independently owned shared consumer interests through the existing
 scheduler. Other resource operations retain their ownership restrictions. Worker
 cleanup yields between child ownership groups and sends release proof only after
-arguments, decoders and outgoing frames retire. Explicit decoder/cache allowances
-remain disabled by default pending SE10 production sizing. The
+arguments, decoders and outgoing frames retire. The measured decoder/cache defaults
+are available without starting work or admitting an artifact. The
 [dispatch contract](native-symbol-engine.md#supervised-discovery-dispatch-se09-partial)
 defines schemas, scope, timing and failure behavior. Combined frontend publication
 is owned separately below; native Symbols UI and target operations remain unavailable.
@@ -1835,7 +1845,34 @@ composes 32 independent result owners with the shared helper, cancellation,
 saturation, allocation pressure, evidence/membership withdrawal and process death.
 It verifies metadata ownership and publication before TUI/live integration;
 explicit dispatcher sharing does not infer equivalence between separate Search
-commits. Production sizing and the functional offline UI remain SE10 and SE11.
+commits. SE10 supplies measured resource profiles; the functional offline UI remains SE11.
+
+### Metadata resource profiles and measurements (SE10)
+
+`policy` composes the bounded capacities for discovery, callable details and
+frontend metadata owners. It initializes inert recipes: physical selection,
+artifact captures, provenance and dependencies still require explicit validated
+inputs. Helper defaults now permit native decoding and discovery, while lazy
+startup and explicit admission/search behavior remain unchanged. The
+[authoritative resource policy](native-symbol-engine.md#measured-metadata-capacities)
+defines defaults, units, enforcement and exhaustion outcomes without changing
+fixed result representation limits.
+
+Hierarchical budgets retain a successful-reservation high-water mark alongside
+current usage. Discovery tracks retained/pending ownership separately from
+lookup-eligible index bytes, including indexes detached while a query pins them.
+Private generation-bound usage requests copy those counters without decoding,
+I/O or metadata validation. Local helper getters expose frontend/control accounts.
+These are charged ownership measurements, not allocator or RSS measurements.
+
+The optional sizing driver exercises actual acquisition, decoder construction,
+wire serialization, immutable frontend windows, cache retention and explicit
+reconstruction after helper restart. Maintained deterministic source generation
+supports native and cross-compiled corpora. Recorded SE10 results select bounded
+capacities and expose expensive cold construction; they do not establish a usable
+Symbols tab, live-action safety, physical hardware qualification or F07 acceptance.
+See [measurement commands](testing.md#native-metadata-sizing-se10) and
+[recorded evidence](validation.md#se10-production-sizing--2026-11-30).
 
 ### Event loop and text rendering
 

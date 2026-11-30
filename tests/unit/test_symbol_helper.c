@@ -705,6 +705,9 @@ static void configuration(void)
         CHECK(unsetenv(names[i]) == 0);
     TbSymbolHelperConfig_t config;
     tb_symbol_helper_defaults(&config);
+    CHECK(config.decoder_bytes > 0 && config.discovery_entries > 0);
+    config.decoder_bytes = 0;
+    config.discovery_entries = 0;
     unsigned char before[sizeof(config)];
     memcpy(before, &config, sizeof(before));
     const char *invalid[] = {"", "0", "-1", "+1", " 1", "1 ", "1x", "18446744073709551616"};

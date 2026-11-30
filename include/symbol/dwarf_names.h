@@ -78,7 +78,7 @@ typedef struct {
  * required unit; UINT64_MAX means unavailable, never a discovery request. No
  * per-unit role substitution, source reopen, demangling or runtime operation.
  * Constructor allocates state only. Required account and positive aggregate full
- * text-byte ceiling have no production defaults before SE10. All state, adopted
+ * text-byte ceiling are explicit; policy supplies a bounded composed profile. All state, adopted
  * facts, child scratch and simultaneous full-name storage remain charged. */
 TbSymbolDwarfNames_t *tb_symbol_dwarf_names_create(TbSymbolDwarfNamesRequest_t request,
     TbSymbolBudget_t *construction);

@@ -68,7 +68,7 @@ typedef struct {
 /* type.names.semantics selects an exact callable. Borrow its owner, ready source
  * inventory, directory, descriptor and explicit bindings through bounded discard.
  * The required construction account owns all child state, retained proofs and
- * simultaneous signature storage. Positive limits have no defaults before SE10.
+ * simultaneous signature storage. Policy supplies bounded composed defaults; limits remain explicit.
  * Signature bytes are descriptive metadata, not a C/C++ declarator, expression,
  * overload-selection proof or runtime/access authority. Raw names stay binary-safe.
  * Partial source/type/member evidence remains explicit in both recipe and text. */

@@ -60,7 +60,7 @@ typedef struct {
  * ready sources, directory, explicit section/INFO bindings and frozen descriptor
  * unchanged through bounded discard. Same section-role profile as dwarf_names.
  * Required construction account charges all retained child/state/arena capacity.
- * Positive node ceiling is capped by captured DIE count; no SE10 defaults.
+ * Positive node ceiling is capped by captured DIE count; policy supplies a bounded composed profile.
  * No member-layout/ABI/type equivalence, expression, runtime or access authority. */
 TbSymbolDwarfType_t *tb_symbol_dwarf_type_create(TbSymbolDwarfTypeRequest_t request,
     TbSymbolBudget_t *construction);

@@ -96,7 +96,7 @@ typedef struct {
  * descriptor and content lease through complete bounded discard.
  * Required cache account owns every allocation, retained reader capacity and
  * concurrent child construction. All count ceilings are explicit and positive;
- * no defaults before SE10. Native private prepasses use the same allocation
+ * policy supplies bounded composed defaults. Native prepasses use the same allocation
  * account/deadline; count ceilings are checked before adopting complete children. */
 TbSymbolDwarfSources_t *tb_symbol_dwarf_sources_create(TbSymbolDwarfSourcesRequest_t request,
     TbSymbolBudget_t *cache);

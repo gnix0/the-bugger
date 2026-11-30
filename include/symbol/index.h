@@ -76,7 +76,7 @@ typedef struct {
  * enclosing operation.
  *
  * All owned state/records/order/text use index_account. The required account
- * and explicit positive record_limit have no production defaults before SE10.
+ * and record_limit are explicit; the composed policy supplies bounded defaults.
  * Allocate actual inventory size, never the configured ceiling. Constructor
  * performs no I/O, copying or sorting. */
 TbSymbolIndex_t *tb_symbol_index_create(TbSymbolIndexRequest_t request, TbSymbolBudget_t *index_account);

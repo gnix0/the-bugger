@@ -61,8 +61,8 @@ typedef struct {
  * Explicit positive SYMTAB/DYNSYM mask only (search provenance bits); no default
  * ELF fallback, filesystem discovery, pathname reopen or GDB query. entry_limit
  * bounds all framed selected raw entries, before filtering, not just results.
- * Required construction/index accounts and entry limit have no defaults before
- * SE10. All arrays use actual preflight counts, never the configured ceiling. */
+ * Required construction/index accounts and entry limit are explicit; policy supplies
+ * bounded composed defaults. All arrays use actual preflight counts, never the configured ceiling. */
 TbSymbolElfCatalog_t *tb_symbol_elf_catalog_create(TbSymbolElfCatalogRequest_t request,
     TbSymbolElfCatalogBudgets_t budgets);
 /* One bounded directory, decoder, record, reader, copy or index action;

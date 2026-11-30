@@ -29,7 +29,7 @@ typedef struct {
 
 /* Workspace, not published evidence. Callers reserve/account the entire array
  * and state, pin the captured context and do not modify them until discard.
- * No production capacity default: sizing remains part of SE10. */
+ * Caller selects finite capacity; composed metadata policy supplies its own bounds. */
 typedef struct {
     TbSymbolReferenceTarget_t record;
     TbSymbolGraphContext_t    context;

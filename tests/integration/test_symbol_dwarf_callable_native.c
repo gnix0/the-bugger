@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "symbol/dwarf_callable.h"
+#include "symbol/policy.h"
 #include "../support/check.h"
 
 #include <fcntl.h>
@@ -167,6 +167,8 @@ static void check_fixture(const char *path, bool types)
     size_t partial = 0;
     size_t unsupported = 0;
     size_t instance = 0;
+    TbSymbolDiscoveryBuild_t profile;
+    tb_symbol_discovery_defaults(&profile);
     size_t static_members = 0;
     size_t main_seen = 0;
     Elf *oracle = elf_begin(descriptor, ELF_C_READ, NULL);
@@ -190,12 +192,7 @@ static void check_fixture(const char *path, bool types)
                 },
                 .associations      = associations,
                 .association_count = count,
-                .limits = {
-                    .scope_nodes        = 64,
-                    .scope_edges        = 256,
-                    .relationship_nodes = 64,
-                    .inline_facts       = 64
-                }
+                .limits = profile.semantics
             };
             TbSymbolDwarfSemantics_t *semantics = tb_symbol_dwarf_semantics_create(semantic_request, &budget);
             CHECK(semantics);
@@ -204,27 +201,17 @@ static void check_fixture(const char *path, bool types)
                 semantic_status = tb_symbol_dwarf_semantics_step(semantics, 17);
             CHECK(semantic_status == TB_SYMBOL_SEMANTIC_READY);
             size_t semantic_charge = budget.used;
-            TbSymbolDwarfCallableRequest_t callable_request = {
-                .type = {
-                    .names = {
-                        .sources             = sources,
-                        .semantics           = semantics,
-                        .directory           = view,
-                        .string_section      = strings,
-                        .line_string_section = line_strings,
-                        .offset_section      = offsets,
-                        .descriptor          = descriptor,
-                        .text_bytes          = 1024 * 1024
-                    },
-                    .associations      = associations,
-                    .association_count = count,
-                    .limits            = semantic_request.limits,
-                    .nodes             = 64
-                },
-                .parameters           = 1024,
-                .relationship_records = 4096,
-                .signature_bytes      = 1024 * 1024
-            };
+            TbSymbolDwarfCallableRequest_t callable_request;
+            tb_symbol_callable_defaults(&callable_request);
+            callable_request.type.names.sources             = sources;
+            callable_request.type.names.semantics           = semantics;
+            callable_request.type.names.directory           = view;
+            callable_request.type.names.string_section      = strings;
+            callable_request.type.names.line_string_section = line_strings;
+            callable_request.type.names.offset_section      = offsets;
+            callable_request.type.names.descriptor          = descriptor;
+            callable_request.type.associations              = associations;
+            callable_request.type.association_count         = count;
             TbSymbolDwarfCallable_t *callable = tb_symbol_dwarf_callable_create(callable_request, &budget);
             CHECK(callable);
             TbSymbolDwarfCallableStatus_e status = TB_SYMBOL_DWARF_CALLABLE_PENDING;
@@ -290,8 +277,8 @@ static void check_fixture(const char *path, bool types)
         CHECK(instance);
     else
         CHECK(static_members);
-    printf("%s: ready=%zu partial=%zu unsupported=%zu instance=%zu static=%zu\n",
-        path, ready, partial, unsupported, instance, static_members);
+    printf("%s: ready=%zu partial=%zu unsupported=%zu instance=%zu static=%zu peak=%zu\n",
+        path, ready, partial, unsupported, instance, static_members, budget.peak);
     unsigned cleanup = 0;
     while (!tb_symbol_dwarf_sources_discard(sources))
         CHECK(++cleanup < 10000);

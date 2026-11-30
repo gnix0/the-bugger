@@ -7,11 +7,11 @@
 #include <poll.h>
 
 /* decoder_bytes is a separate shared helper construction ceiling. Zero disables
- * decoder requests before filesystem access; SE10 selects a production default.
+ * decoder requests before filesystem access. Defaults use the measured metadata policy.
  * A positive explicit allowance reserves nothing in advance. discovery_entries
  * zero disables discovery dispatch. Positive values require decoder capacity,
  * checkpoint_bytes >= 2048 and checkpoint_steps == 256 for the composed native
- * producers/window schema; SE10 selects production cache capacities. */
+ * producers/window schema. Disabled discovery permits smaller generic checkpoints. */
 typedef struct {
     size_t   frontend_bytes;
     size_t   ipc_bytes;
@@ -134,6 +134,15 @@ int tb_symbol_helper_timeout(const TbSymbolHelper_t *helper, int maximum_ms);
 TbSymbolHelperState_e tb_symbol_helper_state(const TbSymbolHelper_t *helper);
 const char *tb_symbol_helper_error(const TbSymbolHelper_t *helper);
 size_t tb_symbol_helper_jobs(const TbSymbolHelper_t *helper);
+/* Read-only owned-allocation telemetry; peaks since helper-owner creation. */
+typedef struct {
+    size_t frontend_used;
+    size_t frontend_peak;
+    size_t ipc_used;
+    size_t ipc_peak;
+} TbSymbolHelperUsage_t;
+
+bool tb_symbol_helper_usage(const TbSymbolHelper_t *helper, TbSymbolHelperUsage_t *usage);
 /* Capture the process generation when admitting work. These are distinct from
  * the caller's frontend-context generation. Zero means no such evidence.
  * Confirmed reap proves release of worker ownership only: independently retained

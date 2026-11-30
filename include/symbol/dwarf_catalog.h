@@ -76,7 +76,7 @@ typedef struct {
  * roles and frozen descriptor only. provenance.metadata.semantics must be NULL:
  * each selected physical record receives its own owned semantic context.
  * Pin every borrowed input through bounded discard. Positive ceilings and both
- * required accounts have no production defaults before SE10. entry_limit counts
+ * required accounts are explicit; policy supplies composed defaults. entry_limit counts
  * every subprogram/variable candidate before role/locality filtering. Arrays use
  * actual captured candidate counts. No acquisition, section discovery or GDB.
  * Definitions and declarations are retained separately; queries opt into the

@@ -4,7 +4,7 @@
 #include "symbol/source_path.h"
 
 /* Private operation/schema bounds, not allocations or filesystem sandbox limits.
- * Smaller caller capacities fail explicitly. Production sizing remains SE10. */
+ * Smaller caller capacities fail explicitly. These bounds also constrain the measured metadata profile. */
 enum {
     TB_SYMBOL_COMPANION_PATH_BYTES = 4096,
     TB_SYMBOL_COMPANION_ID_BYTES   = 4096,

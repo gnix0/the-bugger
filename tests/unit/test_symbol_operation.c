@@ -397,8 +397,65 @@ static void malformed(const char *path, TbSymbolBudget_t *budget)
 }
 
 
+static void usage(void)
+{
+    TbSymbolBudget_t control;
+    TbSymbolBudget_t decoder;
+    CHECK(tb_symbol_budget_init(&control, 1024 * 1024));
+    CHECK(tb_symbol_budget_init(&decoder, 1024 * 1024));
+    TbSymbolDiscovery_t *owner = tb_symbol_discovery_create(&decoder, (TbSymbolDiscoveryConfig_t) {
+        .entries = 4,
+        .process_generation = 3
+    });
+    CHECK(owner);
+
+    for (unsigned mode = 0; mode < 8; ++mode) {
+        unsigned char arguments[9] = {0};
+        tb_symbol_protocol_put(arguments, mode == 1 ? 4 : mode == 2 ? 0 : 3, 8);
+        TbSymbolOperation_t *state = tb_symbol_operation_create(TB_SYMBOL_OPERATION_DISCOVERY_USAGE,
+            arguments, mode == 3 ? 7 : mode == 4 ? 9 : 8, (TbSymbolOperationBudgets_t) {
+                .control = &control,
+                .decoder = &decoder,
+                .discovery = mode == 5 ? NULL : owner
+            });
+        CHECK(state);
+
+        size_t service = mode == 6 ? 7 : mode == 7 ? TB_SYMBOL_WIRE_IO_BYTES + (size_t)1 : 8;
+        TbSymbolOutcome_e outcome = finish(state, service);
+        CHECK(outcome == (mode == 0 ? TB_SYMBOL_SUCCESS : mode == 1 ? TB_SYMBOL_STALE :
+                          mode == 5 ? TB_SYMBOL_UNSUPPORTED : mode >= 6 ? TB_SYMBOL_OPERATIONAL_FAILURE :
+                          TB_SYMBOL_MALFORMED));
+        TbSymbolOperationResult_t result = tb_symbol_operation_result(state);
+        if (mode == 0) {
+            const unsigned char magic[] = {0x54, 0x42, 0x44, 0x4d, 0, 0, 0, 1};
+            CHECK(result.length == 88 && memcmp(result.payload, magic, sizeof(magic)) == 0);
+            CHECK(tb_symbol_protocol_get(result.payload + 8, 8) == 3);
+            CHECK(tb_symbol_protocol_get(result.payload + 16, 8) == decoder.limit);
+            CHECK(tb_symbol_protocol_get(result.payload + 24, 8) == decoder.used);
+            CHECK(tb_symbol_protocol_get(result.payload + 32, 8) == decoder.peak);
+            CHECK(tb_symbol_protocol_get(result.payload + 40, 8) == 0);
+            CHECK(tb_symbol_protocol_get(result.payload + 48, 8) == 0);
+            CHECK(tb_symbol_protocol_get(result.payload + 56, 8) == 0);
+            CHECK(tb_symbol_protocol_get(result.payload + 64, 8) == control.limit);
+            CHECK(tb_symbol_protocol_get(result.payload + 72, 8) == control.used);
+            CHECK(tb_symbol_protocol_get(result.payload + 80, 8) == control.peak);
+        } else {
+            CHECK(!result.payload && !result.length);
+        }
+
+        tb_symbol_operation_destroy(state);
+        CHECK(!control.used);
+    }
+
+    while (!tb_symbol_discovery_discard(owner)) {
+    }
+    CHECK(!decoder.used && decoder.peak > 0 && control.peak > 0);
+}
+
+
 int main(void)
 {
+    usage();
     char parent[] = "/tmp/tb-symbol-operation-XXXXXX";
     CHECK(mkdtemp(parent));
     char origin[256];

@@ -10473,3 +10473,201 @@ SE11 offline integration, live/runtime consumers, hosted CI, physical ARM/Xtensa
 RISC-V qualification and F07 acceptance remain separate. The final fresh
 fortified baseline, complete static analysis, fortified test-source compilation
 and maintainer acceptance of SE09 remain pending.
+
+
+## SE09 delivery closeout — 2026-11-30
+
+The maintainer reported the final SE09 baseline passing. Retained records in
+`build/se09-final-owner-20261130/` confirm all 207 individual test commands returned
+zero, complete analysis of 126 production translation units passed without project
+diagnostics, and fortified test/support-source compilation passed. All 554
+recorded input hashes matched before subsequent implementation; the tested tree
+had no local changes. This accepts SE09 within its documented native metadata
+profile, including combined cancellation/resource/failure verification.
+Production sizing, offline UI, runtime consumers, hosted CI, physical qualification
+and F07 acceptance remain separate gates.
+
+
+## SE10 production sizing — 2026-11-30
+
+The implemented metadata pipeline was measured with real charged allocations,
+actual serialized windows and independently retained frontend results. This
+replaces the earlier representation study's assumed metadata allowance for the
+measured profile; it does not turn that historical study into production evidence.
+The [resource policy](native-symbol-engine.md#measured-metadata-capacities)
+records the selected operational defaults. Fixed representation constraints,
+admission ceilings, frontend subsidiary budgets and deadlines are unchanged.
+
+The host was Linux 7.3.4-arch1-2, x86-64. Host fixtures used GCC 16.2.1 (20260810)
+and Clang 23.1.5; ARM used arm-none-eabi-gcc 16.2.0; Xtensa and RV32 used
+Espressif GCC 15.2.0, crosstool-NG `esp-15.2.0_20251204`. The engine/driver used
+`-O2 -g`, C17 strict warnings and `_FORTIFY_SOURCE=3`. No GDB or physical target
+participated in the sizing runs.
+
+### Inputs and reproduction
+
+`tools/symbol-corpus.py` generated four compilation units, each with 256
+function/global pairs, a 300-byte shared identifier prefix and a duplicate file
+static. Native GCC/Clang DWARF 5, Cortex-M4 Thumb DWARF 4, ESP32-S3 Xtensa DWARF 4,
+RV32IMAC/ILP32 DWARF 5 and big-endian ARM DWARF 4 linked images each yielded 2,053
+catalog records. The wide-name input used one unit, eight pairs and a 4,096-byte
+prefix. Images were linked without a runtime and never executed.
+
+Commands from the repository root, with the Espressif toolchain directories on
+`PATH`:
+
+```sh
+python3 tools/symbol-corpus.py build/se10-work-20261130/corpus \
+  --units 4 --records 256 --name-bytes 300
+cc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes -O0 -g -gdwarf-5 \
+  -fno-pie -no-pie -nostdlib -Wl,-e,sizing_entry \
+  build/se10-work-20261130/corpus/unit_*.c -o build/se10-work-20261130/native-long.elf
+arm-none-eabi-gcc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes \
+  -mcpu=cortex-m4 -mthumb -O0 -g -gdwarf-4 -nostdlib -Wl,-e,sizing_entry \
+  build/se10-work-20261130/corpus/unit_*.c -o build/se10-work-20261130/arm-long.elf
+xtensa-esp32s3-elf-gcc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes \
+  -mlongcalls -O0 -g -gdwarf-4 -nostdlib -Wl,-e,sizing_entry \
+  build/se10-work-20261130/corpus/unit_*.c -o build/se10-work-20261130/xtensa-long.elf
+riscv32-esp-elf-gcc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes \
+  -march=rv32imac -mabi=ilp32 -O0 -g -gdwarf-5 -nostdlib -Wl,-e,sizing_entry \
+  build/se10-work-20261130/corpus/unit_*.c -o build/se10-work-20261130/riscv-long.elf
+make BUILD_DIR=build/se10-focused-20261130 CPPFLAGS=-D_FORTIFY_SOURCE=3 symbol-measure
+build/se10-focused-20261130/symbol-measure build/se10-work-20261130/native-long.elf dwarf 1
+```
+
+The Clang input used the native command with `clang`; the big-endian ARM input
+added `-mbig-endian`. The wide input used the native command over the separately
+generated `wide-corpus` (`--units 1 --records 8 --name-bytes 4096`). The malformed
+input replaced `.debug_info` with its first 16 bytes using `objcopy --dump-section`
+and `--update-section`; the compressed input used
+`objcopy --compress-debug-sections=zlib-gabi` on the native long-name image.
+A retained pre-SE10 application executable supplied the larger real-world input:
+4,451,928 bytes, SHA-256
+`f1bba26220420538e7a75d0994dfa9f3fdde9754e2399c9f261b55e2e59e8ba2`.
+Compiler/debug-path changes can change generated ELF hashes; manifests retain the
+exact source hashes. The application measurement requires that retained executable
+to reproduce the same bytes, rather than rebuilding a later tree.
+
+### Recorded observations
+
+The following serial runs used the selected discovery profile. Byte peaks are
+successful charged-reservation high-water marks, excluding allocator internals,
+libelf/JSON tool overhead and RSS. Cold means an empty helper/index, not flushed
+kernel caches. Windows include actual wire completion; separate frontend decode
+steps were measured too. Timings are observations on this host, not latency
+promises or universal corpus coverage.
+
+| Input / provenance | Records | Decoder peak, bytes | Retained index, bytes | Cold build, s | Warm window, ms |
+|---|---:|---:|---:|---:|---:|
+| x86-64 GCC / DWARF | 2,053 | 12,510,956 | 2,395,214 | 6.820 | 48.461 |
+| x86-64 Clang / DWARF | 2,053 | 10,984,228 | 1,725,935 | 4.337 | 48.748 |
+| ARM little-endian / DWARF | 2,053 | 12,175,264 | 2,060,572 | 6.817 | 51.063 |
+| ARM big-endian / DWARF | 2,053 | 12,175,264 | 2,060,578 | 7.715 | 53.127 |
+| Xtensa / DWARF | 2,053 | 12,175,264 | 2,060,575 | 7.899 | 47.870 |
+| RV32 / DWARF | 2,053 | 12,510,860 | 2,395,213 | 8.259 | 48.816 |
+| Application / DWARF | 5,706 | 127,731,730 | 2,870,073 | 83.908 | 6.803 |
+| Application / ELF | 1,905 | 1,093,663 | 418,590 | 1.065 | 4.827 |
+| Wide names / DWARF | 18 | 901,747 | 141,803 | 0.042 | 4.250 |
+
+The application catalog contained 5,706 physical records and 2,918 definition
+matches, with **147 partial source-provenance records** and no partial names.
+This is qualified metadata coverage, not an artifact-wide completeness claim.
+Its first/last/reconstructed windows took 7.074/5.248/8.439 ms; explicit rebuild
+took 85.689 s. Concurrent acquisition completed in 30.763 ms while construction
+took 84.108 s. The slow catalog remains inside the existing absolute heavy-job
+deadline on this host, with limited margin; slower or larger inputs may time out.
+There is no silent deadline extension or claim that every admitted file indexes.
+
+Across successful serial cases, encoded windows stayed below 181 KiB and frontend
+accounting below 574 KiB, including retained old/candidate windows and received
+payloads. Maximum observed parent helper-pump service was below 0.257 ms;
+frontend decode-step service stayed below 0.041 ms. These maxima describe the
+standalone harness, excluding polling waits; actual Symbols UI responsiveness
+requires SE11 integration and acceptance. Cancellation after observed first
+service completed with release proof in less than 0.101 ms in these runs. It
+does not qualify cancellation during every possible blocked filesystem operation.
+
+Thirty-two independently retained small DWARF inventories consumed 523,392 bytes
+of index accounting, 539,080 bytes of total retained decoder ownership and
+2,096,425 bytes at decoder peak. All successful cases reproduced the original
+encoded first window exactly after explicit helper stop, confirmed reap and
+rebuild; cleanup returned frontend/staging usage to zero. The existing 32-owner
+publication harness separately observed frontend/evidence/construction/staging
+peaks of 872,317/23,904/13,027/128 bytes during combined pressure and failure paths.
+
+The selected callable/type/parameter profile was exercised against the maintained
+DWARF 4/5 and type-unit native fixtures. Charged peaks were
+10,336,357/10,337,269/4,643,694 bytes respectively. Existing ready/partial counts,
+physical selection, instance/static member assertions and cleanup checks passed;
+partial signatures remained explicitly partial. These small C++ fixtures do not
+prove performance for all template or deeply connected type graphs.
+
+The controlled 1 MiB decoder run returned Resource Failure with no index, at a
+977,312-byte peak. The truncated `.debug_info` run returned Malformed with no
+index. The compressed input returned an explicitly unsupported section scope,
+zero records and one unsupported scope, rather than a false complete empty catalog.
+All 13 measurement processes completed with zero exit status; their operation
+outcomes remain distinct. Finite byte/count limits reject larger or pathological
+cases without raising ceilings, shrinking canonical windows or discarding valid
+independent facts.
+
+### Ownership and limitations
+
+The selected shared decoder allowance accommodates the observed large construction
+peak alongside bounded retained indexes. A separate per-build construction account
+owns decoded sources, relationships, text and line arenas; completed indexes have
+their own byte bound. Existing root accounting still limits their sum. Count
+maxima are independent constraints, not a promise that all maxima fit together.
+
+The allocation review covered decoder inventories/graphs/text, cache entries and
+pins, helper jobs/interests and completed replies, control/wire storage, frontend
+old/candidate windows and recipes, scope captures, companion iterators/relationships
+and flattened evidence dependencies. Each remains under an existing charged
+owner plus finite byte/count limits. Usage snapshots add fixed accounted counters;
+they do not enumerate metadata, trigger discovery or authorize actions. Prepared
+live-action ownership and consumer-specific buffers remain their later gates.
+
+Evidence is retained under `build/se10-work-20261130/`: source manifests,
+`artifact-hashes.json`, the ten ELF inputs, `tool-versions.json`, exploratory
+probe logs and final `measurements/` JSON/stderr plus `commands.jsonl`. The
+maintained generator and measurement driver preserve reproduction logic even
+if ignored working files are lost. Exact historical application bytes, build
+paths, tool versions and host timings still require those retained inputs;
+this record alone cannot reproduce identical timings. Serial discovery measurements
+preceded additive callable-default and equivalent checked-argument/type corrections;
+the discovery capacities and successful measured paths are unchanged.
+
+These measurements do not establish RSS bounds, all-producer compatibility,
+remote MI/RSP envelopes, physical transaction behavior, target access safety or
+F07 acceptance. Offline cross-compiled ARM/Xtensa/RISC-V inputs are not physical
+STM32/ESP32 validation. The existing hardware regression and consumer gates remain.
+
+
+### Focused verification and delivery boundary
+
+The focused fortified checks in [the testing guide](testing.md#native-metadata-sizing-se10)
+passed, including helper/companion compatibility, scoped discovery/publication,
+usage generation/schema/service boundaries, peak accounting and inert policy
+construction. The callable assertions used the selected production profile.
+Clang 23.1.5 ASan/UBSan checks passed for wire, operation and policy ownership;
+an instrumented driver/helper retained 32 indexes, cancelled, restarted,
+reconstructed exact windows and returned accounting to zero without sanitizer
+diagnostics. Instrumentation used `-O1 -g -fsanitize=address,undefined` and
+`-fno-omit-frame-pointer`; the reconstruction run also used
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+
+Focused clang-analyzer/bugprone review covered the five changed production units
+(`budget`, `discovery`, `helper`, `operation`, `policy`) and the measurement driver.
+Initial findings in new constant arithmetic and driver argument construction were
+corrected without suppressions; the corrected scopes passed without project
+diagnostics. Production decoder algorithms and measured successful paths were
+unchanged by those corrections. Deterministic generator checks reproduced source
+manifests and rejected existing destinations and five invalid/oversized profiles.
+Logs include `focused-final.log`, `focused-corrected.log`, `usage-boundaries.log`,
+`analysis-focused.log`, `analysis-corrected.log`, `analysis-final.log`,
+`sanitize-focused.log`, `sanitize-corrected.log` and `sanitize-measure.*` in the
+retained SE10 evidence directory. Initial failures remain alongside corrected
+results. The normal application build, 395 internal documentation links and
+`git diff --check` passed. Full fortified baseline, complete project analysis, fortified test-source
+compilation and maintainer acceptance of SE10 remain pending. SE11 is the next
+offline consumer gate; live consumers and physical qualification remain separate.

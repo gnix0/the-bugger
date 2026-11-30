@@ -96,7 +96,7 @@ typedef struct {
 bool tb_symbol_discovery_receipt_decode(const void *input, size_t bytes, TbSymbolDiscoveryReceipt_t *receipt);
 
 /* Worker-local disposable cache; positive explicit entry capacity and shared
- * decoder budget, no production defaults before SE10. Handles increase within
+ * decoder budget; policy supplies bounded startup defaults. Handles increase within
  * one helper process and never retarget after drop. Cache entries own indexes
  * independently of BUILD jobs; QUERY jobs pin entries until retirement. Each
  * QUERY reconstructs its complete match plan and selected window under the heavy
@@ -112,6 +112,22 @@ TbSymbolDiscovery_t *tb_symbol_discovery_create(TbSymbolBudget_t *decoder, TbSym
 /* Call only after every work owner has retired. Releases one cache entry per
  * call; false preserves remaining accounting. No source/path reopening. */
 bool tb_symbol_discovery_discard(TbSymbolDiscovery_t *owner);
+
+/* Owned-allocation telemetry, not metadata evidence or RSS. Decoder usage also
+ * includes pending/detached owners; lookup indexes count adopted entries only.
+ * Constant-time snapshot in the helper's single event loop. */
+typedef struct {
+    uint64_t generation;
+    size_t   decoder_limit;
+    size_t   decoder_used;
+    size_t   decoder_peak;
+    size_t   entries;
+    size_t   lookup_entries;
+    size_t   lookup_index_bytes;
+} TbSymbolDiscoveryUsage_t;
+
+bool tb_symbol_discovery_usage(const TbSymbolDiscovery_t *owner, uint64_t generation,
+    TbSymbolDiscoveryUsage_t *usage);
 TbSymbolDiscoveryWork_t *tb_symbol_discovery_work_create(TbSymbolDiscovery_t *owner,
     uint32_t operation, const void *arguments, size_t bytes);
 TbSymbolWorkResult_t tb_symbol_discovery_work_step(TbSymbolDiscoveryWork_t *work, size_t max_bytes);

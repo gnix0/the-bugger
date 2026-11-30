@@ -64,10 +64,14 @@ struct tb_symbol_operation {
     TbSymbolSymbols_t       *symbols;
     TbSymbolCompanionScan_t *companion;
     TbSymbolDiscoveryWork_t *discovery;
+    TbSymbolDiscovery_t     *discovery_owner;
 
     unsigned char          *companion_result;
     size_t                  companion_bytes;
-    unsigned char           result[56];
+    union {
+        unsigned char result[56];
+        unsigned char usage[88];
+    } reply;
     size_t                  result_length;
     int                     descriptors[2];
     int                     system_error;
@@ -99,6 +103,13 @@ TbSymbolOperation_t *tb_symbol_operation_create(uint32_t operation, const unsign
     state->descriptors[0] = -1;
     state->descriptors[1] = -1;
     state->string_count   = operation == TB_SYMBOL_OPERATION_ACQUIRE ? 2 : 1;
+
+    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_USAGE) {
+        state->discovery_owner = budgets.discovery;
+        if (!budgets.discovery || !storage)
+            state->outcome = TB_SYMBOL_UNSUPPORTED;
+        return state;
+    }
 
     if (operation >= TB_SYMBOL_OPERATION_DISCOVERY_BUILD) {
         if (!budgets.discovery) {
@@ -366,8 +377,8 @@ static void namespace_step(TbSymbolOperation_t *state)
             return;
         }
 
-        tb_symbol_protocol_put(state->result, key.device, 8);
-        tb_symbol_protocol_put(state->result + 8, key.inode, 8);
+        tb_symbol_protocol_put(state->reply.result, key.device, 8);
+        tb_symbol_protocol_put(state->reply.result + 8, key.inode, 8);
         state->result_length = 16;
         fail(state, TB_SYMBOL_SUCCESS);
         break;
@@ -405,21 +416,21 @@ static void elf_complete(TbSymbolOperation_t *state)
         return;
     }
 
-    tb_symbol_protocol_put(state->result, directory.count, 8);
-    tb_symbol_protocol_put(state->result + 8, state->words[6], 8);
-    tb_symbol_protocol_put(state->result + 16, symbols.count, 8);
-    tb_symbol_protocol_put(state->result + 24, directory.header->object_type, 4);
-    tb_symbol_protocol_put(state->result + 28, directory.header->machine, 4);
-    tb_symbol_protocol_put(state->result + 32, directory.header->address_bytes, 4);
-    tb_symbol_protocol_put(state->result + 36,
+    tb_symbol_protocol_put(state->reply.result, directory.count, 8);
+    tb_symbol_protocol_put(state->reply.result + 8, state->words[6], 8);
+    tb_symbol_protocol_put(state->reply.result + 16, symbols.count, 8);
+    tb_symbol_protocol_put(state->reply.result + 24, directory.header->object_type, 4);
+    tb_symbol_protocol_put(state->reply.result + 28, directory.header->machine, 4);
+    tb_symbol_protocol_put(state->reply.result + 32, directory.header->address_bytes, 4);
+    tb_symbol_protocol_put(state->reply.result + 36,
                            directory.header->byte_order == TB_SYMBOL_LITTLE_ENDIAN ? 1 : 2, 4);
-    tb_symbol_protocol_put(state->result + 40,
+    tb_symbol_protocol_put(state->reply.result + 40,
                            directory.names == TB_SYMBOL_SECTION_NAMES_AVAILABLE ? 1 :
                            directory.names == TB_SYMBOL_SECTION_NAMES_COMPRESSED ? 2 : 0, 4);
-    tb_symbol_protocol_put(state->result + 44,
+    tb_symbol_protocol_put(state->reply.result + 44,
                            state->symbols ? directory.entries[state->words[6]].header.type : 0, 4);
-    tb_symbol_protocol_put(state->result + 48, state->bytes, 8);
-    state->result_length = sizeof(state->result);
+    tb_symbol_protocol_put(state->reply.result + 48, state->bytes, 8);
+    state->result_length = sizeof(state->reply.result);
     fail(state, TB_SYMBOL_SUCCESS);
 }
 
@@ -551,11 +562,40 @@ static void acquire_step(TbSymbolOperation_t *state, size_t max_bytes)
     }
 
     state->descriptors[0] = bytes.descriptor;
-    tb_symbol_protocol_put(state->result, bytes.bytes, 8);
-    tb_symbol_protocol_put(state->result + 8, bytes.key.device, 8);
-    tb_symbol_protocol_put(state->result + 16, bytes.key.inode, 8);
-    memcpy(state->result + 24, bytes.digest, sizeof(bytes.digest));
-    state->result_length = sizeof(state->result);
+    tb_symbol_protocol_put(state->reply.result, bytes.bytes, 8);
+    tb_symbol_protocol_put(state->reply.result + 8, bytes.key.device, 8);
+    tb_symbol_protocol_put(state->reply.result + 16, bytes.key.inode, 8);
+    memcpy(state->reply.result + 24, bytes.digest, sizeof(bytes.digest));
+    state->result_length = sizeof(state->reply.result);
+    fail(state, TB_SYMBOL_SUCCESS);
+}
+
+
+static void usage_step(TbSymbolOperation_t *state)
+{
+    if (state->length != 8 || !tb_symbol_protocol_get(state->arguments, 8)) {
+        fail(state, TB_SYMBOL_MALFORMED);
+        return;
+    }
+
+    TbSymbolDiscoveryUsage_t usage;
+    if (!tb_symbol_discovery_usage(state->discovery_owner,
+                                   tb_symbol_protocol_get(state->arguments, 8), &usage)) {
+        fail(state, TB_SYMBOL_STALE);
+        return;
+    }
+
+    const unsigned char magic[] = {0x54, 0x42, 0x44, 0x4d, 0, 0, 0, 1};
+    memcpy(state->reply.usage, magic, sizeof(magic));
+    uint64_t values[] = {
+        usage.generation, usage.decoder_limit, usage.decoder_used, usage.decoder_peak,
+        usage.entries, usage.lookup_entries, usage.lookup_index_bytes,
+        state->storage->limit, state->storage->used, state->storage->peak
+    };
+    for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i)
+        tb_symbol_protocol_put(state->reply.usage + 8 + i * 8, values[i], 8);
+    state->result_length = sizeof(state->reply.usage);
+    state->progress = 1;
     fail(state, TB_SYMBOL_SUCCESS);
 }
 
@@ -566,6 +606,13 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
         return (TbSymbolWorkResult_t) {
             .outcome = TB_SYMBOL_OPERATIONAL_FAILURE
         };
+    }
+
+    if (state->code == TB_SYMBOL_OPERATION_DISCOVERY_USAGE && state->outcome == TB_SYMBOL_PENDING) {
+        if (max_bytes < 8 || max_bytes > TB_SYMBOL_WIRE_IO_BYTES)
+            fail(state, TB_SYMBOL_OPERATIONAL_FAILURE);
+        else
+            usage_step(state);
     }
 
     if (state->discovery) {
@@ -674,7 +721,7 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
                 break;
             }
 
-            state->result[0] = equal ? 1 : 0;
+            state->reply.result[0] = equal ? 1 : 0;
             state->result_length = 1;
             fail(state, TB_SYMBOL_SUCCESS);
         } else if (result != TB_SYMBOL_PENDING) {
@@ -827,7 +874,8 @@ TbSymbolOperationResult_t tb_symbol_operation_result(const TbSymbolOperation_t *
             (void)tb_symbol_discovery_work_result(state->discovery, &result.payload, &result.length);
             return result;
         }
-        result.payload = state->companion_result ? state->companion_result : state->result;
+        result.payload = state->code == TB_SYMBOL_OPERATION_DISCOVERY_USAGE ? state->reply.usage :
+            state->companion_result ? state->companion_result : state->reply.result;
         result.length = state->result_length;
 
         if (state->code == TB_SYMBOL_OPERATION_ACQUIRE)

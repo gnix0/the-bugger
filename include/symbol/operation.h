@@ -51,6 +51,10 @@ typedef struct {
  * 2 big), name coverage (0 absent, 1 available, 2 compressed), selected table
  * type (0 for directory only); u64 extent. This covers only the requested
  * structural/dependency scope, not program semantics or runtime authority.
+ * DISCOVERY_USAGE: nonzero u64 expected helper generation. Returns TBDM v1
+ * (8-byte magic/version), then ten u64 values: generation, decoder limit/used/peak,
+ * retained entries, lookup entries/index bytes, control limit/used/peak. No I/O
+ * or metadata validation; a different generation is stale. Service needs 8 bytes.
  *
  * Successful acquisition returns u64 extent, file key and 32 digest bytes, with
  * one borrowed read-only descriptor. Creation returns a root key; comparison

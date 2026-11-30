@@ -44,8 +44,11 @@ bool tb_symbol_budget_reserve(TbSymbolBudget_t *budget, size_t bytes)
             return false;
     }
 
-    for (TbSymbolBudget_t *account = budget; account; account = account->parent)
+    for (TbSymbolBudget_t *account = budget; account; account = account->parent) {
         account->used += bytes;
+        if (account->used > account->peak)
+            account->peak = account->used;
+    }
 
     return true;
 }

@@ -38,7 +38,7 @@ typedef struct {
  * as an independent table. The selected full prologue and program are validated.
  * Arenas grow within positive ceilings; replacement peaks remain charged.
  * A private growth reparse uses the same frozen bytes and operation deadline.
- * Required ceilings/account have no SE10 defaults.
+ * Required ceilings/account are explicit; composed defaults are supplied by policy.
  * Borrow the complete directory/reference/descriptor lease through destruction. */
 TbSymbolDwarfLine_t *tb_symbol_dwarf_line_create(TbSymbolDwarfLineRequest_t request,
     TbSymbolBudget_t *construction);

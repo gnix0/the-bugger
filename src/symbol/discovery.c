@@ -12,6 +12,7 @@ typedef struct discovery_entry {
     TbSymbolIndex_t        *index;
     uint64_t                handle;
     size_t                  references;
+    size_t                  indexed_bytes;
     bool                    available;
     unsigned char           receipt[TB_SYMBOL_DISCOVERY_RECEIPT_BYTES];
 } DiscoveryEntry_t;
@@ -22,6 +23,8 @@ struct tb_symbol_discovery {
     size_t            limit;
     size_t            entries;
     size_t            works;
+    size_t            lookup_entries;
+    size_t            lookup_index_bytes;
     uint64_t          sequence;
     uint64_t          generation;
 };
@@ -144,6 +147,11 @@ static bool entry_unlink(DiscoveryEntry_t *entry)
 
     *link = entry->next;
     entry->available = false;
+    if (entry->indexed_bytes) {
+        --entry->owner->lookup_entries;
+        entry->owner->lookup_index_bytes -= entry->indexed_bytes;
+        entry->indexed_bytes = 0;
+    }
 
     return true;
 }
@@ -172,6 +180,26 @@ bool tb_symbol_discovery_discard(TbSymbolDiscovery_t *owner)
     TbSymbolBudget_t *account = owner->account;
     free(owner);
     (void)tb_symbol_budget_release(account, sizeof(*owner));
+
+    return true;
+}
+
+
+bool tb_symbol_discovery_usage(const TbSymbolDiscovery_t *owner, uint64_t generation,
+                               TbSymbolDiscoveryUsage_t *usage)
+{
+    if (!owner || !usage || generation != owner->generation)
+        return false;
+
+    *usage = (TbSymbolDiscoveryUsage_t) {
+        .generation         = owner->generation,
+        .decoder_limit      = owner->account->limit,
+        .decoder_used       = owner->account->used,
+        .decoder_peak       = owner->account->peak,
+        .entries            = owner->entries,
+        .lookup_entries     = owner->lookup_entries,
+        .lookup_index_bytes = owner->lookup_index_bytes
+    };
 
     return true;
 }
@@ -912,6 +940,15 @@ TbSymbolWorkResult_t tb_symbol_discovery_work_step(TbSymbolDiscoveryWork_t *work
             work->receipt.provenance         = work->build.provenance;
             work->receipt.records            = tb_symbol_index_count(work->entry->index);
             (void)tb_symbol_discovery_receipt_encode(&work->receipt, work->entry->receipt);
+            size_t index_bytes = work->entry->index_account.used;
+            if (!index_bytes || index_bytes > SIZE_MAX - work->owner->lookup_index_bytes ||
+                work->owner->lookup_entries == SIZE_MAX) {
+                finish(work, TB_SYMBOL_RESOURCE_FAILURE);
+                break;
+            }
+            work->entry->indexed_bytes = index_bytes;
+            work->owner->lookup_index_bytes += index_bytes;
+            ++work->owner->lookup_entries;
             work->adopted = true;
             finish(work, TB_SYMBOL_SUCCESS);
         }

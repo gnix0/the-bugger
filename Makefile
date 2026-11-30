@@ -28,7 +28,7 @@ SOURCES += src/symbol/crc32.c src/symbol/companion_metadata.c
 SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/companion_receipt.c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
 SOURCES += src/symbol/match.c src/symbol/index.c src/symbol/search.c
-SOURCES += src/symbol/order.c src/symbol/merged.c src/symbol/results.c
+SOURCES += src/symbol/order.c src/symbol/merged.c src/symbol/results.c src/symbol/policy.c
 SOURCES += src/symbol/discovery.c src/symbol/discovery_wire.c
 SOURCES += src/symbol/window.c src/symbol/evidence.c src/symbol/query_scope.c
 SOURCES += src/symbol/elf_catalog.c src/symbol/dwarf_sources.c src/symbol/dwarf_semantics.c src/symbol/dwarf_names.c
@@ -1996,7 +1996,7 @@ test: test-symbol-dwarf-types
 
 SYMBOL_DWARF_CALLABLE_OBJECTS := $(SYMBOL_DWARF_TYPE_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_callable.o dwarf_parameters.o parameters.o parameter_links.o parameter_source.o callable.o inherited_flag.o)
 
-$(BUILD_DIR)/test-symbol-dwarf-callable-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_callable_native.o $(SYMBOL_DWARF_CALLABLE_OBJECTS)
+$(BUILD_DIR)/test-symbol-dwarf-callable-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_callable_native.o $(BUILD_DIR)/src/symbol/policy.o $(SYMBOL_DWARF_CALLABLE_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 .PHONY: test-symbol-dwarf-callable-native
@@ -2130,3 +2130,21 @@ test-symbol-results-native: $(BUILD_DIR)/test-symbol-results-native $(BUILD_DIR)
 
 test: test-symbol-results-native
 -include $(BUILD_DIR)/tests/integration/test_symbol_results_native.d
+
+# Explicit developer measurements; never part of the automatic test baseline.
+$(BUILD_DIR)/symbol-measure: $(BUILD_DIR)/tests/support/symbol_measure.o $(BUILD_DIR)/src/symbol/policy.o $(sort $(SYMBOL_RESULTS_OBJECTS))
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(JSON_LIBS) $(LDLIBS)
+
+.PHONY: symbol-measure
+symbol-measure: $(BUILD_DIR)/symbol-measure
+-include $(BUILD_DIR)/tests/support/symbol_measure.d
+
+$(BUILD_DIR)/test-symbol-policy: $(BUILD_DIR)/tests/unit/test_symbol_policy.o $(BUILD_DIR)/src/symbol/policy.o $(sort $(SYMBOL_RESULTS_OBJECTS))
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-policy
+test-symbol-policy: $(BUILD_DIR)/test-symbol-policy
+	$(BUILD_DIR)/test-symbol-policy
+
+test: test-symbol-policy
+-include $(BUILD_DIR)/tests/unit/test_symbol_policy.d

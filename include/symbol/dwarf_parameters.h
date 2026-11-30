@@ -62,7 +62,7 @@ typedef struct {
  * semantic context. Borrow both owners and the explicit INFO associations through
  * bounded discard. Associations must describe the same captured interpretation
  * used for the supplied semantic context. Positive count ceilings and child limits
- * have no production defaults before SE10; every allocation uses construction.
+ * are explicit; policy supplies composed defaults. Every allocation uses construction.
  * No I/O, discovery, type decoding, signature rendering or live authority. */
 TbSymbolDwarfParameters_t *tb_symbol_dwarf_parameters_create(TbSymbolDwarfParametersRequest_t request,
     TbSymbolBudget_t *construction);

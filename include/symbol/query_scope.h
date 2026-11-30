@@ -21,7 +21,7 @@ typedef struct {
 /* Explicit frontend inventory of independently opened primary contexts. Private
  * companion contexts never enter this set. Registration follows explicit Open;
  * this module never enumerates paths, admits artifacts or submits helper work.
- * Required positive capacities have no production defaults before SE10. Registry,
+ * Required positive capacities have bounded startup defaults in policy. Registry,
  * companions, accounts and retained evidence outlive their dependent captures. */
 TbSymbolQueryScopes_t *tb_symbol_query_scopes_create(TbSymbolArtifacts_t *artifacts,
     TbSymbolCompanions_t *companions, TbSymbolBudget_t *frontend, TbSymbolQueryScopeLimits_t limits);

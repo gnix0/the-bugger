@@ -1070,6 +1070,9 @@ int main(int argc, char **argv)
     CHECK(tb_symbol_artifacts_destroy(fixture.artifacts));
     CHECK(!fixture.frontend.used && !fixture.construction.used && !fixture.evidence.used &&
           !fixture.storage_account.used);
+    printf("Owned allocation peaks: frontend=%zu evidence=%zu construction=%zu staging=%zu\n",
+           fixture.frontend.peak, fixture.evidence.peak, fixture.construction.peak,
+           fixture.storage_account.peak);
     CHECK(unlink(pid_path) == 0 && unsetenv("TB_TEST_RESULTS_PID") == 0);
     puts(
         "PASS atomic native combined publication, independent evidence, "

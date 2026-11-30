@@ -2940,7 +2940,8 @@ name bytes with libelf after admission/acquisition, then confirms exact cleanup.
 These checks validate the implemented dependency scope, not language semantics,
 object/code footprints, target mappings, runtime access, arbitrary producer
 compatibility or SE04/F07 acceptance. Scoped helper integration follows below. Test budgets
-do not set production cache limits; SE10 remains the sizing gate.
+do not set production cache limits; use the [measured resource
+profile](native-symbol-engine.md#measured-metadata-capacities).
 
 
 ## Supervised ELF validation (SE04, partial)
@@ -2962,8 +2963,9 @@ restarts only after confirmed reap and preserves a separately retained descripto
 An explicit 80 KiB decoder allowance refuses combined construction, then admits a
 smaller directory-only scope after cleanup. A 512 KiB allowance exercises complete
 selected scopes. These are test configurations, not production defaults. The
-ordinary helper configuration disables decoder operations pending SE10 sizing;
-the disabled path refuses requests before namespace access.
+ordinary helper configuration now uses the [measured resource
+profile](native-symbol-engine.md#measured-metadata-capacities);
+an explicitly disabled profile refuses requests before namespace access.
 
 Transport/helper suites retain framing, descriptor, saturation, stale-generation,
 deadline and cleanup-acknowledgement coverage. A controlled clock advance during
@@ -4655,3 +4657,83 @@ These are internal metadata/publication checks. See the
 and [combined verification boundaries](native-symbol-engine.md#combined-discovery-verification-se09).
 Production sizing, Symbols UI, live actions and physical qualification remain
 separate gates.
+
+
+## Native metadata sizing (SE10)
+
+The optional measurement driver uses the production acquisition, decoder, helper,
+index, wire and window owners. It never starts GDB or accesses a target. Its
+libelf section-selection oracle is harness support, not native decoder logic.
+Build and run it against an explicit linked artifact:
+
+```sh
+make BUILD_DIR=build/symbol-sizing CPPFLAGS=-D_FORTIFY_SOURCE=3 symbol-measure
+build/symbol-sizing/symbol-measure /absolute/path/program.elf dwarf 1
+build/symbol-sizing/symbol-measure /absolute/path/program.elf elf 1
+```
+
+The final argument selects 1–32 separately retained cache copies. Each successful
+run measures frozen acquisition, a cold catalog in a new helper, first/warm/last
+windows, retained indexes, concurrent acquisition/construction, cancellation after
+first service and exact encoded-window reconstruction after explicit restart.
+"Cold" does not mean the operating-system page cache was flushed. Output is JSON
+with monotonic nanosecond durations, complete outcome/coverage, content digest,
+charged current/peak ownership, payload sizes and parent-pump/frontend-decode step
+maxima. Tool JSON/libelf overhead and allocator internals are excluded. The driver
+asserts complete cleanup and exact reconstruction for supported successful scopes.
+An exit status of zero means the measurement completed: inspect `outcome` and
+coverage before classifying the native operation. A compressed unsupported scope
+may correctly return zero records with an explicit coverage limitation.
+
+Generate deterministic multi-unit C17 inputs with duplicate file statics and
+long names; the output directory must be new:
+
+```sh
+python3 tools/symbol-corpus.py build/sizing-corpus --units 4 --records 256 --name-bytes 300
+cc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes -O0 -g -gdwarf-5 \
+  -fno-pie -no-pie -nostdlib -Wl,-e,sizing_entry \
+  build/sizing-corpus/unit_*.c -o build/sizing-native.elf
+build/symbol-sizing/symbol-measure build/sizing-native.elf dwarf 1
+```
+
+`corpus.json` records options and source SHA-256 values. `--records` means
+function/global pairs per unit. Generation is bounded by unit, pair, name and
+estimated source-byte limits; it never invokes a compiler. For an installed
+cross-compiler, replace `cc` and host-only `-fno-pie -no-pie` with the appropriate
+profile: ARM Cortex-M4 `-mcpu=cortex-m4 -mthumb -gdwarf-4`, Xtensa ESP32-S3
+`-mlongcalls -gdwarf-4`, or RV32 `-march=rv32imac -mabi=ilp32 -gdwarf-5`.
+Keep `-nostdlib -Wl,-e,sizing_entry`; these are linked decoder inputs, never run
+on hardware. ARM `-mbig-endian` adds byte-order coverage. A second small corpus
+with `--units 1 --records 8 --name-bytes 4096` stresses complete text beyond summaries.
+
+A controlled resource probe uses a smaller explicitly selected decoder account:
+
+```sh
+TB_SYMBOL_DECODER_MIB=1 build/symbol-sizing/symbol-measure build/sizing-native.elf dwarf 1
+```
+
+Retain JSON/stderr separately for resource, malformed-section and compressed-section
+inputs. Do not turn an operation failure into successful metadata coverage merely
+because the measurement process completed. The [SE10 record](validation.md#se10-production-sizing--2026-11-30)
+includes exact configurations, tools, measurements and limitations. This optional
+benchmark is not added to `test-ci`; its support source participates in fortified
+source compilation.
+
+Focused regression checks cover hierarchical peak accounting, generation-bound
+usage replies, detached pinned indexes, lazy/inert defaults and existing explicit
+zero-decoder profiles. The native callable harness reports the composed
+parameter/type/signature peak. The combined publication harness reports actual
+frontend/evidence/construction peaks across 32 owners and pressure/failure paths:
+
+```sh
+make BUILD_DIR=build/se10-focused CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-policy test-symbol-wire test-symbol-operation \
+  test-symbol-discovery-native test-symbol-results-native \
+  test-symbol-helper test-symbol-inspect test-symbol-resource \
+  test-symbol-companion-discovery test-symbol-companion-attach \
+  test-symbol-dwarf-callable-native
+```
+
+These checks qualify the bounded metadata profile. Full UI responsiveness,
+remote protocols, runtime consumers and physical ARM/Xtensa/RISC-V acceptance
+remain separate requirements.

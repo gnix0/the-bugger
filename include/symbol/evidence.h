@@ -77,7 +77,7 @@ typedef struct {
 
 /* Frontend ownership, independently of decoder/cache/helper lifetimes. Accounts
  * must be descendants of frontend, remain alive and obey subsidiary ceilings.
- * All positive ownership capacities are explicit; SE10 selects production values.
+ * All ownership capacities are explicit; policy supplies bounded startup defaults.
  * Identity domain never resets while facts or historical metadata remain visible. */
 TbSymbolEvidence_t *tb_symbol_evidence_create(TbSymbolArtifacts_t *artifacts,
     TbSymbolEvidenceIds_t *identities, TbSymbolEvidenceBudgets_t budgets, TbSymbolEvidenceLimits_t limits);

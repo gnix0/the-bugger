@@ -26,7 +26,7 @@ typedef struct {
     size_t scopes;
 } TbSymbolCompanionLimits_t;
 
-/* Required explicit positive capacities; no production defaults before SE10.
+/* Required explicit positive capacities; policy supplies bounded startup defaults.
  * Evidence/construction accounts must be contained in frontend and follow the
  * engine's subsidiary ceilings. All accounts, artifact registry and identity
  * domain outlive this owner. Create/destroy perform no file or helper operation.

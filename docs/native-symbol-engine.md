@@ -307,7 +307,7 @@ Caller capacities can be smaller and fail explicitly. Hex expansion of a valid
 ID can exceed the path bound; it is never shortened or silently skipped. The
 existing configurable helper decoder, IPC, construction and admission accounts
 remain authoritative budgets. Decoder requests require a positive explicit
-allowance; the production decoder/index/cache defaults still await SE10.
+allowance; the [measured metadata capacities](#measured-metadata-capacities) supply the composed defaults.
 
 Each generated path is submitted explicitly through the existing supervised
 `ACQUIRE` operation. Its full logical reservation precedes growth, independently
@@ -467,8 +467,8 @@ once. Capacities for facts, inspections, attachments and captures are required
 positive settings, allocated on demand. Inspection capacity cannot exceed the
 existing helper-job ceiling. Lookup/insert/remove use fixed-depth identity maps;
 collection does not scan the entire registry. Exhaustion preserves accepted
-relationships/captures. Production count and decoder-sizing defaults remain the
-SE10 measurement gate; test capacities are not production policy.
+relationships/captures. Composed production defaults follow the
+[resource policy](#measured-metadata-capacities); test capacities are not production policy.
 
 ## Formats and semantic coverage
 
@@ -530,7 +530,7 @@ Malformed supported facts, dependency failure, unavailable names, exhausted
 resources and unresolvable modifier cycles do not expose a successful recipe
 prefix. Named recursive records terminate at their opaque name without walking
 layout, while modifier-chain cycles fail. Caller-owned capacity and outer-job
-deadlines bound construction; production sizing remains SE10 work.
+deadlines bound construction; composed defaults follow the [resource policy](#measured-metadata-capacities).
 
 This does not add a Types search category or prove storage size, scalar encoding,
 a valid C/C++ declarator, ABI correspondence, object footprint, runtime binding
@@ -688,8 +688,8 @@ at most 256 bounded tree, graph-node or constant-decoder actions. No allocation,
 I/O, recursion or discovery occurs in the core. Outer jobs own revisions,
 consumer interests, cancellation and deadlines. A complete borrowed unit
 inventory is not frontend publication. Multi-unit search coverage, reusable
-indexes, result windows and explicit UI details remain SE09/SE11 work; actual
-production capacities remain subject to SE10.
+indexes and result windows are composed by SE09; explicit UI details remain SE11 work.
+Composed capacities follow the [resource policy](#measured-metadata-capacities).
 
 ### Line-program foundation (SE07, partial)
 
@@ -732,14 +732,15 @@ successful view.
 
 Each feed examines at most 256 bytes and stops at the exact contribution end.
 Complete views require the whole supplied program to finish. State and full
-caller-owned array capacities require accounting, with no production defaults,
+caller-owned array capacities require accounting; composed defaults follow the
+[resource policy](#measured-metadata-capacities),
 allocation, I/O or callbacks in the decoder. Source bytes and all prologue/CU
 evidence remain separately pinned by the caller. Discard affects neither caller
 arrays nor independent frontend publications. Outer jobs own request identity,
 revisions, consumer interests, cancellation and deadlines. The
 [Source preparation layer](#source-preparation-and-byte-correspondence-se07) composes
-file, line and code metadata; sizing and frontend publication retain SE10 and
-SE09/SE11 respectively.
+file, line and code metadata; SE09 supplies frontend publication and SE11 supplies
+UI integration. Composed sizing follows the [resource policy](#measured-metadata-capacities).
 
 #### Directory and file prologues
 
@@ -1242,8 +1243,8 @@ field framing and aggregate size arithmetic. It then reserves and copies all
 records, ordinal storage, source-derivation descriptors and full text, including
 the origin. Retained allocations
 and bookkeeping use the required index account. Allocation follows actual
-inventory size, not the configured record ceiling. No production index/count
-allowance is selected before SE10. Allocation failure or cancellation/discard
+inventory size, not the configured record ceiling. Composed index/count allowances
+follow the [resource policy](#measured-metadata-capacities). Allocation failure or cancellation/discard
 makes no partial inventory available and cannot change another completed index.
 
 Sorting uses cooperative in-place heaps over ordinals. A physical-identity pass
@@ -1392,7 +1393,7 @@ provenance; this explicit ELF provider does not substitute for it.
 
 Preflight bounds all framed selected raw entries before filtering. Its positive
 entry ceiling and construction/index accounts require explicit caller settings;
-production defaults remain subject to SE10. Record/offset arrays use actual
+composed defaults follow the [resource policy](#measured-metadata-capacities). Record/offset arrays use actual
 preflight counts, including otherwise excluded raw entries. Unsupported table
 profiles retain coverage limitations rather than guessed record counts. Complete
 native validation then checks each supported selected table, all its names and
@@ -1468,8 +1469,8 @@ invalidate independently owned frontend evidence or historical display metadata.
 
 Every retained decoder, reader window, array and simultaneous child construction
 uses the required cache account. Positive scope, unit, unique-abbreviation, DIE and
-attribute ceilings are supplied explicitly; production defaults remain an SE10
-measurement obligation under the [resource policy](#resource-policy).
+attribute ceilings are supplied explicitly; composed defaults follow the
+[resource policy](#measured-metadata-capacities).
 Native private prepasses remain allocation-bounded by that account; cumulative
 count ceilings are checked before adopting complete child inventories. Arrays use
 actual captured counts rather than reserving every configured allowance. Retained
@@ -1524,8 +1525,8 @@ facts and every simultaneous retained graph/context proof. Positive capacities
 bound the complete scope-node/edge arenas, each scope's relationship graph and
 physical inline facts. Arena capacities are capped by captured inventory bounds;
 proofs allocate lazily as scope dependencies are requested. The account also
-bounds their aggregate, including concurrent candidates. There are no production
-defaults before SE10; the [resource policy](#resource-policy) remains authoritative.
+bounds their aggregate, including concurrent candidates. Composed defaults follow
+the authoritative [resource policy](#measured-metadata-capacities).
 Cleanup revokes borrowed results before releasing scope borrowers and then at most
 one retained proof per call. Cache reclamation does not revoke independent
 frontend evidence.
@@ -1577,8 +1578,8 @@ be presented as complete artifact coverage.
 The required construction account charges state, actual scope slots, adopted
 facts, child scratch and simultaneous full-name storage. A separate positive
 caller-supplied aggregate text-byte ceiling bounds the sum of all three complete
-fields. Neither allowance has a production default before SE10; the
-[resource policy](#resource-policy) remains authoritative. Actual byte storage is
+fields. Composed allowances follow the authoritative
+[resource policy](#measured-metadata-capacities). Actual byte storage is
 reserved only after complete lengths and checked arithmetic; empty results cause
 no zero-byte allocation. Cancellation and exhausted child/aggregate accounts
 preserve ownership through bounded cleanup. Qualification borrowers retire before
@@ -1616,8 +1617,9 @@ The caller supplies positive ceilings for aggregate physical parameter entries
 (including variadic markers) and aggregate retained parameter-relationship records.
 The latter counts every graph node, including its root; it bounds candidate
 correspondence storage rather than promising that many established links. Child
-semantic limits are separately explicit. There are no production defaults before
-SE10. Arrays follow actual counts; primitives requiring a nonnull empty arena
+semantic limits are separately explicit; composed defaults follow the
+[resource policy](#measured-metadata-capacities). Arrays follow actual counts; primitives requiring
+a nonnull empty arena
 receive one charged sentinel slot. An exhausted child, aggregate count or byte
 account fails the operation. Charges remain held until cleanup confirms release.
 
@@ -1673,8 +1675,8 @@ section/INFO bindings remain pinned. The shared section-role profile is the
 A positive caller-supplied type-node ceiling is capped by the captured DIE count;
 the construction account charges that full arena capacity, state and all lazy
 child proofs/names/reference storage. The leaf's aggregate full-text ceiling and
-child semantic limits remain separately explicit. No production defaults are
-selected before SE10. Construction exhaustion fails without publishing a prefix.
+child semantic limits remain separately explicit; composed defaults follow the
+[resource policy](#measured-metadata-capacities). Construction exhaustion fails without publishing a prefix.
 
 Service advances one bounded child or allocation transition. Type service accepts
 64–65,536 bytes; metadata children advance at most 256 steps. Interrupted reads
@@ -1746,7 +1748,8 @@ all retained child proofs/flag arenas and simultaneous signature storage. A
 nonnull empty parameter arena receives one charged sentinel slot. Positive
 parameter/relationship/type/text ceilings retain their existing definitions; the
 separate positive signature-byte ceiling bounds complete signature text. There
-are no production defaults before SE10. Getters require a completed READY/PARTIAL
+are composed defaults in the [resource policy](#measured-metadata-capacities). Getters require a
+completed READY/PARTIAL
 candidate and valid pinned captures. Cleanup revokes getters and retires callable
 borrowers before at most one child owner per call. Reclaiming this helper cache
 creates no independent frontend evidence and grants no runtime/access authority.
@@ -1762,7 +1765,8 @@ semantic owners, section directory, frozen descriptor and explicit shared sectio
 bindings remain borrowed through bounded cleanup. The required construction
 account charges state, all physical owner slots, child decoders, complete strings,
 paths and simultaneous growth/replacement storage. Positive count/text/path
-ceilings remain explicit until SE10; paths allocate from actual input bounds and
+ceilings are explicit, with composed defaults in the [resource policy](#measured-metadata-capacities);
+paths allocate from actual input bounds and
 line arenas grow within their ceilings instead of reserving the full allowances.
 
 File, line and column inheritance are examined independently over the complete
@@ -1862,7 +1866,8 @@ The required construction account charges candidate arrays, adopted full text,
 source descriptors, live child proofs and concurrent old/candidate storage. The
 required index account charges its independent complete copy, including all path
 derivations and owned origin text. Both accounts and every positive semantic,
-line, text, path and entry ceiling remain explicit; SE10 selects production limits.
+line, text, path and entry ceiling remain explicit; composed defaults follow the
+[resource policy](#measured-metadata-capacities).
 Each service call advances one bounded child, copy, inventory or cleanup action;
 interrupted reads alone do not advance meaningful progress. Outer jobs retain
 identities, consumer interests, capture checks and absolute deadlines.
@@ -1954,11 +1959,12 @@ unavailable. The separate publication owner below retains historical display.
 All allocations, retained dependency capacity and concurrent candidates are
 charged. Evidence/construction accounts belong within the frontend aggregate.
 Fact, candidate, claim, flattened-dependency, primary-registration and capture
-capacities are explicit positive inputs without production defaults before SE10;
+capacities are explicit positive inputs with composed defaults in the
+[resource policy](#measured-metadata-capacities);
 exhaustion is reported rather than shrinking membership or dropping dependencies.
 Identity exhaustion also fails closed. Metadata-current checks scan only these
 owned inventories/flattened dependencies, without recursive traversal or I/O;
-SE10 must measure their costs with the selected production capacities. Evidence
+SE10 records their accounted costs under the selected capacities. Evidence
 construction services use at most 256 metadata actions. Scope discard releases at most one
 member or inventory group per call. Evidence release queues retirement: each
 collection call releases one dependency reference or final allocation, avoiding
@@ -2031,7 +2037,7 @@ consumer/revision/generation fields, and the publication coordinator checks the 
 Each QUERY currently reconstructs a complete match plan from its retained index,
 so it uses the heavy query/reconstruction deadline, with interactive scheduling.
 No ready-plan-only fast window operation is claimed. Search-plan caching and
-production performance remain subject to SE10 measurement. Matching, complete
+further performance work remain separate from the recorded SE10 observations. Matching, complete
 ordering, mandatory representation and canonical boundaries remain defined by
 the existing query/window core; the dispatcher never orders truncated summaries.
 
@@ -2052,9 +2058,10 @@ continue to apply if cleanup cannot finish promptly. A helper failure discards
 its disposable cache without affecting GDB or independently retained frontend
 facts; it performs no hidden retry or rescan.
 
-The [helper sizing policy](#limits-awaiting-production-measurement) defines the
+The [helper sizing policy](#measured-metadata-capacities) defines the
 explicit startup allowances and composed-producer checkpoint constraints. There
-are no production decoder/cache defaults before SE10. These internal operations
+are composed decoder/cache defaults in the [resource policy](#measured-metadata-capacities). These
+internal operations
 supply per-inventory metadata results. The combined operation and frontend owner
 below add publication and explicit reconstruction. A functional Symbols view and
 native live actions remain subsequent consumer gates.
@@ -2159,7 +2166,8 @@ The combined verification below covers independent consumers, shared jobs and
 failure isolation. Final foundation acceptance remains separate from F07.
 
 Per-pane member and retained-recipe capacities are explicit positive construction
-inputs, without production defaults before SE10. Member arrays use checked actual
+inputs, with composed defaults in the [resource policy](#measured-metadata-capacities). Member
+arrays use checked actual
 captured counts. Recipe bytes, including patterns, count within the frontend
 aggregate; temporary request/reply storage uses its construction child account.
 The constructor checks that child relationship. The coordinator enforces capacities
@@ -2200,7 +2208,7 @@ failure, descriptor framing, fairness and watchdog/reap behavior also retain the
 component checks. Those checks and the combined harness cover the implemented
 metadata profile; they do not establish production capacities or latency, UI
 responsiveness, live-action safety, remote/backend qualification or F07 acceptance.
-SE10 measures actual production costs; SE11 and later gates wire and verify the
+SE10 records actual accounted costs; SE11 and later gates wire and verify the
 consumers. [Recorded evidence](validation.md#se09-combined-fault-verification--2026-11-30)
 distinguishes focused results from the final baseline and maintainer acceptance.
 
@@ -2313,37 +2321,70 @@ These limits remain invariants rather than configurable budgets.
 | Search/window interest | 1 outstanding/pane | Frontend pane owner supersedes old interest without destroying other consumers. |
 | Detail/action-preparation interest | 1 outstanding/pane | Frontend pane owner supersedes old interest; stale completions cannot publish. |
 
-### Limits awaiting production measurement
+### Measured metadata capacities
 
-| Account | Sizing boundary | Enforcement and acceptance requirement |
+SE10 selects the following bounded profile for the implemented metadata pipeline.
+The [recorded measurements](validation.md#se10-production-sizing--2026-11-30)
+cover actual decoder, index, wire and frontend accounting. These are operational
+capacities, not changes to the fixed representation maxima. They reserve nothing
+in advance, do not imply that every maximum fits simultaneously, and never grow
+in response to pressure.
+
+| Setting | Default and constraints | Enforcement and failure |
 |---|---|---|
-| Indexes, decoded caches, construction peaks and supporting count bounds | SE10 measurement gate | Configurable bounded memory-resident structures; select numeric limits using actual decoder/schema costs before dependent production acceptance. |
+| `TB_SYMBOL_DECODER_MIB` / `decoder_bytes` | 256 MiB shared worker decoder account. Environment accepts positive MiB; programmatic zero explicitly disables decoding. | Parent supplies the allowance; worker charges retained indexes, decoded inventories and concurrent construction. Resource Failure preserves independent frontend facts. |
+| `TB_SYMBOL_DISCOVERY_ENTRIES` / `discovery_entries` | 64 retained or pending indexes, including detached indexes still pinned by queries. Environment accepts a positive count; programmatic zero disables dispatch. Requires positive decoder allowance, checkpoint bytes at least 2,048 and checkpoint steps exactly 256. | Parent/worker validate the profile. Saturation returns Resource Failure without implicit eviction; invalid configuration leaves the engine unavailable and GDB independent. |
+| Per-inventory index | 32 MiB; 65,536 physical records | Index owner preflights all records and complete fields. Count or byte exhaustion fails construction without publishing a prefix. |
+| Per-build decoded inventories and construction | 128 MiB | Build owner charges source inventories, graphs, text, line arenas, records and temporary replacement capacity within the shared decoder account. Cleanup precedes ownership release. |
+| DWARF inventory | 64 section scopes; 4,096 units; 4,096 abbreviation tables; 262,144 DIEs; 1,048,576 attributes | Source owner bounds actual inventories and transitive dependencies. Exceeding any count fails the requested scope. |
+| Semantic workspace | 4,096 scope nodes; 16,384 edges; 4,096 relationship nodes; 4,096 inline facts | Semantic/name/type producers validate caller capacities and reject exhausted work without partial publication. |
+| Complete name text | 1 MiB per composed name request | Name producer bounds aggregate ordinary, qualified and linkage text; summaries never replace complete authoritative fields. |
+| Line/path workspace | 131,072 entries; 262,144 fields; 262,144 rows; 65,536 files; 8,192 path bytes | Line/provenance producers grow actual arenas within these capacities and construction accounting. Paths exceeding a consumer limit cannot become truncated actionable arguments. |
+| Callable details | 4,096 type nodes; 1,024 physical parameter records; 4,096 relationship records; 1 MiB signature text | Detail producers count artificial/object/variadic records and relationship work. Unsupported or exhausted details retain their typed outcome, never an invented signature. |
+| Result plan | 128 inventory members; 1 MiB retained recipe/pattern bytes per owner | Frontend result owner checks complete captured membership and recipe ownership before replacing a plan. |
+| Scope registry | 64 primary registrations; 128 concurrent captures | Scope owner rejects saturation without changing completed membership. |
+| Evidence ledger | 16,384 facts; 64 builds; 256 claims/build; 256 dependencies/build | Evidence owner also enforces its subsidiary byte account; no dropped dependency or unsupported guarantee on exhaustion. |
+| Companion relationships | 256 facts; 64 inspections; 64 attachments; 8,192 scopes | Companion owner bounds candidates and retained relationships within frontend/evidence/construction accounts. Primary admission survives companion failure. |
 
-Supporting counts (interests, shared builds, completed results, control reserve,
-companion search candidates) need explicit finite bounds within accepted budgets
-at their implementation gates. SE10 must verify that no auxiliary collection
-bypasses accounting. The measurement gate is not permission for unbounded
-production structures and cannot raise the fixed representation maxima.
+`policy.h` supplies inert discovery/callable recipes and frontend constructor
+limits. Exact captures, provenance, section associations, descriptors and semantic
+selections remain explicitly supplied by callers. These internal startup inputs
+can select other positive capacities before creating owners/requests; no public
+SDK, stable configuration ABI or new command-line setting is introduced. Only
+the two named environment settings above configure decoder/cache allowances.
+Smaller generic checkpoint settings remain available with discovery disabled.
+The accepted 64 KiB/256-step checkpoint maxima remain unchanged.
+
+Decoded source/semantic/line workspaces are retained within their build's
+construction account while needed, then retired. Reusable completed indexes have
+separate bounded ownership; there is no additional unaccounted decoded cache or
+automatic search-plan cache. A new helper has no indexes until explicit work is
+submitted. Cold construction can be expensive even when windows are fast.
 
 Count bookkeeping, retained capacity, owned strings, references and concurrent
 old/candidate/temporary storage. Charge shared allocations once. Every allocation
-has an accounting owner and checked reservation/release. Helper index/cache and
-construction costs require separate measured bounds; frontend limits cannot
-stand in for total helper memory.
+has an accounting owner and checked reservation/release. Parent jobs/interests,
+completed results, wire buffers and control storage retain their existing bounds;
+worker index entries include pending construction and pinned detached entries.
+Evidence dependencies, scope members, companion iterators and result recipes
+have finite count/byte bounds. No auxiliary collection bypasses its owner account.
 
-The helper accepts explicit startup allowances for verification, without choosing
-production values before SE10:
+Budget `peak` records the greatest successful charged reservation since account
+initialization, propagated through ancestors; releases do not erase it. Failed
+reservations do not alter it. A reservation followed by failed allocation can
+contribute to this accounting peak. Allocator internals, libc/tool overhead,
+filesystem backing and total process RSS are not represented by this number.
 
-| Setting | Units/default and constraints | Enforcement and failure |
-|---|---|---|
-| `TB_SYMBOL_DECODER_MIB` / `decoder_bytes` | Positive MiB / byte ceiling; unset or programmatic zero disables native decoding. No production default before SE10. | Parent transmits the allowance; the worker charges every owned decoder/index allocation, including concurrent construction and retained caches. Exhaustion returns Resource Failure. |
-| `TB_SYMBOL_DISCOVERY_ENTRIES` / `discovery_entries` | Positive index count; unset or programmatic zero disables discovery dispatch. Requires a positive decoder allowance, at least 2,048 checkpoint bytes and exactly 256 checkpoint steps for the composed producers/window schema. Existing upper bounds of 64 KiB/256 steps remain unchanged. No production count before SE10. | Parent and worker validate the profile. The cache counts retained and still pinned detached entries; saturation returns Resource Failure without implicit eviction. Invalid configuration leaves the engine unavailable while GDB remains independent. |
-
-These ceilings reserve nothing in advance. Per-build positive index/scratch byte
-allowances and source/semantic/count capacities remain explicit request inputs
-within the shared decoder account. Smaller generic helper checkpoint settings
-remain available when discovery dispatch is disabled; no bound is silently
-increased to run a native job.
+The private interactive `DISCOVERY_USAGE` request contains exactly one nonzero
+big-endian u64 expected helper generation. Its 88-byte `TBDM` version-1 reply has
+an eight-byte magic/version followed by ten big-endian u64 values: generation;
+decoder limit, used and peak; total retained/pending entries; lookup-eligible
+entries and index bytes; worker control limit, used and peak. A generation mismatch
+is Stale; malformed framing fails explicitly. The snapshot is constant-time,
+performs no filesystem discovery and grants no metadata or action authority.
+Detached-but-pinned indexes remain in total ownership even after removal from
+lookup. Frontend/helper usage getters separately report their existing accounts.
+Existing acquisition/ELF replies and discovery-build schemas are unchanged.
 
 | Timing boundary | Default | Enforcement and failure |
 |---|---:|---|
@@ -2377,12 +2418,12 @@ changes the fixed representation constraints.
 | `TB_SYMBOL_ADMISSION_MIB` | Aggregate logical admission ceiling above; positive checked `uint64_t` MiB; includes pending reservations and cached backing. |
 | `TB_SYMBOL_FRONTEND_MIB` | Combined frontend storage ceiling above; must fit `size_t` and the initial bookkeeping. |
 | `TB_SYMBOL_IPC_MIB` | IPC ceiling above; must accommodate worker/transport bookkeeping and not exceed frontend storage. |
-| `TB_SYMBOL_DECODER_MIB` | Explicit helper decoder allowance; see [measurement-gated capacities](#limits-awaiting-production-measurement). |
-| `TB_SYMBOL_DISCOVERY_ENTRIES` | Explicit helper index capacity and composed-producer constraints; see [measurement-gated capacities](#limits-awaiting-production-measurement). |
+| `TB_SYMBOL_DECODER_MIB` | Explicit helper decoder allowance; see [measured capacities](#measured-metadata-capacities). |
+| `TB_SYMBOL_DISCOVERY_ENTRIES` | Explicit helper index capacity and composed-producer constraints; see [measured capacities](#measured-metadata-capacities). |
 | `TB_SYMBOL_JOBS` | Underlying-job ceiling above; 1–64. |
 | `TB_SYMBOL_INTERESTS` | Consumer-interest ceiling above; 1–128. |
-| `TB_SYMBOL_CHECKPOINT_BYTES` | Work-byte allowance; 64 bytes through the checkpoint maximum above. The generic minimum accommodates a fixed ELF header/hash block; discovery requires the [composed-producer profile](#limits-awaiting-production-measurement). |
-| `TB_SYMBOL_CHECKPOINT_STEPS` | Work-step allowance; 1 through the checkpoint maximum above. The scheduler can supply a smaller allowance to reserve bounded control work; discovery requires the [composed-producer profile](#limits-awaiting-production-measurement). |
+| `TB_SYMBOL_CHECKPOINT_BYTES` | Work-byte allowance; 64 bytes through the checkpoint maximum above. The generic minimum accommodates a fixed ELF header/hash block; discovery requires the [composed-producer profile](#measured-metadata-capacities). |
+| `TB_SYMBOL_CHECKPOINT_STEPS` | Work-step allowance; 1 through the checkpoint maximum above. The scheduler can supply a smaller allowance to reserve bounded control work; discovery requires the [composed-producer profile](#measured-metadata-capacities). |
 | `TB_SYMBOL_SLICE_MS` | Cooperative service slice above. |
 | `TB_SYMBOL_STARTUP_MS` | Helper startup deadline above. |
 | `TB_SYMBOL_QUEUE_MS` | Queue wait before first service above. |
@@ -2397,9 +2438,9 @@ helper IPC, scheduler/job metadata and frontend ownership bookkeeping. The worke
 IPC account includes its job/scheduler bookkeeping, request copies and transport
 storage. Small protocol-control buffers are owned and charged at channel creation,
 so cancellation and failure acknowledgements need no later allocation. Decoder,
-index/cache, evidence, prepared-fact and publication budgets receive their own
-integration and sizing work; this configuration does not establish their
-implementation or acceptance.
+index/cache, evidence and publication profiles follow the measured policy above.
+Prepared-fact and consumer integration retain their later gates; configuration
+alone does not establish implementation or acceptance.
 
 ## Consumer integration and live actions
 

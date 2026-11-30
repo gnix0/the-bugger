@@ -10,6 +10,8 @@
 typedef struct tb_symbol_budget {
     size_t                   limit;
     size_t                   used;
+    /* Successful reservation high-water mark since initialization; not RSS. */
+    size_t                   peak;
     struct tb_symbol_budget *parent;
 } TbSymbolBudget_t;
 

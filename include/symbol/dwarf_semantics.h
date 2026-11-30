@@ -94,8 +94,8 @@ typedef struct {
  * ready sources and unchanged association array through bounded discard. The
  * enclosing owner pins source/content lifetimes, captured revisions and interests.
  * Constructor allocates state only; entry_index is reconstructed by exact lookup.
- * All positive capacities and the required construction account are explicit;
- * no SE10 production defaults. Arenas are capped by captured inventory sizes;
+ * All positive capacities and the construction account are explicit. Policy
+ * supplies a bounded composed profile. Arenas are capped by captured inventories;
  * relationship/context proofs allocate lazily per requested scope. All retained
  * capacity, state and simultaneous construction remain charged. */
 TbSymbolDwarfSemantics_t *tb_symbol_dwarf_semantics_create(TbSymbolDwarfSemanticsRequest_t request,

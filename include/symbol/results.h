@@ -30,7 +30,7 @@ typedef struct {
     uint64_t               consumer;
 } TbSymbolResultsConfig_t;
 
-/* One pane's frontend owner. Positive explicit capacities, no SE10 production
+/* One pane's frontend owner. Positive explicit capacities; policy supplies bounded startup
  * defaults. Construction is a descendant of frontend and follows its subsidiary
  * ceiling. Shared helper, registries, accounts and ID domain outlive this owner.
  * Never starts/restarts a worker or discovers/adopts an artifact. */

@@ -135,8 +135,9 @@ static void start(Fixture_t *fixture, const char *executable, size_t decoder_byt
 {
     TbSymbolHelperConfig_t config;
     tb_symbol_helper_defaults(&config);
-    CHECK(!config.decoder_bytes);
+    CHECK(config.decoder_bytes > 0);
     config.decoder_bytes = decoder_bytes;
+    config.discovery_entries = 0;
     config.checkpoint_bytes = 64;
     config.checkpoint_steps = 1;
     fixture->helper = tb_symbol_helper_create(&config, NULL);
