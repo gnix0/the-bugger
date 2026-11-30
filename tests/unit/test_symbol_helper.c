@@ -69,6 +69,7 @@ void *__wrap_calloc(size_t count, size_t length)
 typedef struct {
     TbSymbolWorkIdentity_t identities[128];
     TbSymbolOutcome_e     outcomes[128];
+    bool                  worker_completed[128];
     char                  values[128][32];
     size_t                count;
     size_t                blocked_attempts;
@@ -86,6 +87,7 @@ static bool emit(void *context, const TbSymbolWorkIdentity_t *identity, TbSymbol
     size_t index = observer->count++;
     observer->identities[index] = *identity;
     observer->outcomes[index] = result.outcome;
+    observer->worker_completed[index] = result.worker_completed;
     if (result.length)
         memcpy(observer->values[index], result.payload, result.length);
     CHECK(result.descriptor == -1);
@@ -196,9 +198,10 @@ static void real_worker(void)
           TB_SYMBOL_ADMITTED);
     results(helper, &observer, 3);
     CHECK(observer.identities[0].request == 1 && observer.outcomes[0] == TB_SYMBOL_CANCELLED);
+    CHECK(!observer.worker_completed[0]);
     unsigned unsupported = 0;
     for (size_t i = 1; i < observer.count; ++i) {
-        CHECK(observer.outcomes[i] == TB_SYMBOL_UNSUPPORTED);
+        CHECK(observer.outcomes[i] == TB_SYMBOL_UNSUPPORTED && observer.worker_completed[i]);
         CHECK(observer.identities[i].generation == 19 && observer.identities[i].revision == 47);
         CHECK(observer.identities[i].request == 2 || observer.identities[i].request == 3);
         ++unsupported;

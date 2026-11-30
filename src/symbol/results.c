@@ -71,6 +71,7 @@ typedef struct result_candidate {
     uint32_t                 detail;
     bool                     admitted;
     bool                     received;
+    bool                     worker_completed;
     bool                     released;
     bool                     cancel_sent;
     bool                     rebuilding;
@@ -320,7 +321,8 @@ bool tb_symbol_results_receive(TbSymbolResults_t *owner, const TbSymbolWorkIdent
         next->received   = true;
         return true;
     }
-    next->detail = result.detail;
+    next->detail           = result.detail;
+    next->worker_completed = result.worker_completed;
     if (result.outcome != TB_SYMBOL_SUCCESS || next->outcome != TB_SYMBOL_PENDING || next->retiring) {
         next->completion = result.outcome;
         next->received   = true;
@@ -411,14 +413,16 @@ static TbSymbolOutcome_e submit(TbSymbolResults_t *owner, ResultCandidate_t *nex
                    ? TB_SYMBOL_RESOURCE_FAILURE
                    : TB_SYMBOL_OPERATIONAL_FAILURE;
 
-    next->work        = identity;
-    next->process     = tb_symbol_helper_process_generation(owner->config.helper);
-    next->admitted    = true;
-    next->received    = false;
-    next->released    = false;
-    next->cancel_sent = false;
-    next->completion  = TB_SYMBOL_PENDING;
-    next->copied      = 0;
+    next->work             = identity;
+    next->process          = tb_symbol_helper_process_generation(owner->config.helper);
+    next->admitted         = true;
+    next->received         = false;
+    next->released         = false;
+    next->cancel_sent      = false;
+    next->completion       = TB_SYMBOL_PENDING;
+    next->worker_completed = false;
+    next->detail           = 0;
+    next->copied           = 0;
 
     return TB_SYMBOL_PENDING;
 }
@@ -607,12 +611,20 @@ static void build_step(TbSymbolResults_t *owner, ResultCandidate_t *next)
         return;
     if (next->completion != TB_SYMBOL_SUCCESS) {
         next->outcome = next->completion;
-        if (next->rebuilding && next->completion == TB_SYMBOL_MALFORMED)
+
+        /* A broken frame can also report Malformed. Only a completed native
+         * failure establishes bad metadata; a prior diagnostic alone does not. */
+        bool native_failure = next->worker_completed &&
+            (next->detail & TB_SYMBOL_DETAIL_DISCOVERY) != 0;
+        if (native_failure && next->rebuilding && next->completion == TB_SYMBOL_MALFORMED)
             plan->invalid = true;
+
         /* Reader-integrity failures invalidate every dependent inventory for
          * this frozen content. Ordinary resource/cancellation failures do not. */
-        if ((next->detail & UINT32_C(0xf00)) == ((uint32_t)TB_SYMBOL_FILE_CHANGED << 8U))
+        if (native_failure &&
+            (next->detail & UINT32_C(0xf00)) == ((uint32_t)TB_SYMBOL_FILE_CHANGED << 8U))
             (void)tb_symbol_artifact_withdraw(owner->config.artifacts, member->scope.capture.content);
+
         clear_job(owner, next);
         return;
     }

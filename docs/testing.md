@@ -4631,6 +4631,27 @@ helper restart, explicit reconstruction, failed replacements, active cancellatio
 resource rejection, superseding searches, inconsistent reconstruction and inert
 historical display after closure. No target is attached or accessed.
 
-These are internal metadata/publication checks. The final SE09 combined fault
-matrix, production sizing, Symbols UI, live actions and physical qualification
-remain separate gates. See the [publication contract](native-symbol-engine.md#atomic-combined-publication-and-reconstruction-se09-partial).
+The merge harness also reconstructs both indexes and compares every canonical
+window byte for byte. It injects failure at every allocation in a complete merge
+construction and cancels at 24 positions across its measured service sequence.
+Malformed cases include duplicate physical rows, overflowing row lengths,
+mismatched inner query identities and invalid canonical intervals.
+
+The native harness additionally drives 32 independent result owners, simultaneous
+replacement/cancellation, a 65th-job Busy rejection and 64 interests sharing one
+BUILD alongside navigation. It exhausts evidence/reply/frontend candidate capacity,
+withdraws membership and evidence, kills the owned helper during reconstruction,
+waits for confirmed reap and explicitly reconstructs in a new process. Separate
+injections distinguish parent Malformed failures, incomplete native diagnostics
+and complete native metadata failures. The helper/isolation regressions check
+completion provenance for actual worker results and parent failures. It checks
+that invalid support cannot become historical display and that all owned accounts
+return to zero. Its explicit decoder/cache/scope allowances are fixture settings,
+not production sizing results. Distinct Search commits remain independent builds;
+shared construction is explicitly attached through the dispatcher.
+
+These are internal metadata/publication checks. See the
+[publication contract](native-symbol-engine.md#atomic-combined-publication-and-reconstruction-se09-partial)
+and [combined verification boundaries](native-symbol-engine.md#combined-discovery-verification-se09).
+Production sizing, Symbols UI, live actions and physical qualification remain
+separate gates.

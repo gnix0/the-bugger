@@ -42,6 +42,7 @@ typedef struct {
     bool                   serviced;
     bool                   heavy;
     bool                   complete;
+    bool                   worker_completed;
     bool                   cancel_pending;
     bool                   release_required;
     bool                   remote_released;
@@ -821,11 +822,12 @@ static bool receive(TbSymbolHelper_t *helper, const TbSymbolMessage_t *message)
         memcpy(job->buffer, message->payload + TB_SYMBOL_RESULT_BYTES, bytes);
         job->length = bytes;
     }
-    job->descriptor = tb_symbol_wire_take_descriptor(helper->wire);
-    job->outcome = (TbSymbolOutcome_e)outcome;
-    job->complete = true;
-    job->cancel_pending = false;
-    job->grant_pending = false;
+    job->descriptor       = tb_symbol_wire_take_descriptor(helper->wire);
+    job->outcome          = (TbSymbolOutcome_e)outcome;
+    job->complete         = true;
+    job->worker_completed = true;
+    job->cancel_pending   = false;
+    job->grant_pending    = false;
 
     if (job->release_required && !job->cancel_deadline_ns)
         job->cancel_deadline_ns = after(helper->now_ns, helper->config.cancel_ns);
@@ -864,6 +866,7 @@ static bool emit_result(void *context, const TbSymbolWorkIdentity_t *identity,
     }
 
     if (job) {
+        completion.worker_completed = job->worker_completed && result.outcome == job->outcome;
         completion.system_error = job->system_error;
         completion.detail = job->detail;
         completion.record_index = job->record_index;

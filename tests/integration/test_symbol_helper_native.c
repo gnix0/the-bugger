@@ -19,6 +19,7 @@ static bool helper_emit(void *context, const TbSymbolWorkIdentity_t *identity, T
     CHECK(identity->request == 2 && identity->consumer == 7 && identity->revision == 17 &&
           identity->generation == 5);
     CHECK(result.outcome == TB_SYMBOL_OPERATIONAL_FAILURE && !result.length && result.descriptor < 0);
+    CHECK(!result.worker_completed);
     ++evidence->helper_failures;
     return true;
 }

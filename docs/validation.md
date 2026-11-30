@@ -10380,3 +10380,96 @@ fortified test/support-source compilation and maintainer acceptance of this batc
 remain pending. The final SE09 combined cancellation/resource/failure matrix, SE10 production measurements,
 Symbols UI/live consumer integration, hosted CI, physical qualification and F07
 acceptance remain separate work.
+
+
+## SE09 publication baseline closeout — 2026-11-30
+
+The maintainer reported the combined-publication baseline passing. Retained
+records in `build/se09-publication-owner-20261130/` confirm all 207 individual test
+commands returned zero, complete analysis of 126 production translation units
+passed without project diagnostics, and fortified test/support-source compilation
+passed. All 554 recorded input hashes matched before subsequent changes; the
+tested tree had no local changes. This accepts the publication/reconstruction
+batch within its recorded metadata profile. The final combined verification
+below completes the remaining implementation work; its fresh baseline and
+foundation acceptance remain separate.
+
+
+## SE09 combined fault verification — 2026-11-30
+
+Extended the maintained native publication harness to compose 32 independently
+owned result consumers with the real artifact, captured-scope, evidence and helper
+owners. DWARF4/5 protected fixture copies remain the only inputs; no target is
+attached. Simultaneous replacements, bounded retirement rejection and cancellation
+of half the pending replacements preserve each affected consumer's old valid
+window without interfering with siblings. Primary membership revision makes only
+dependent captures unavailable; a new explicit Search supplies the revised exact
+capture rather than retargeting an old plan.
+
+The same helper rejects admission beyond 64 underlying jobs while retaining
+cancellation/control service. One native BUILD serves 64 explicitly attached
+interests alongside the result owners' navigation. Cancelling its root and half
+its consumers leaves the survivors successful; the root's release notification
+follows all interest retirement. Separate Search commits remain independent
+builds; no equivalence or automatic sharing is inferred from names or paths.
+
+Evidence-account exhaustion, rejected temporary reply ownership and rejected
+frontend candidate allocation preserve the previous valid snapshot. Closing during
+navigation cancels that operation and retains inert historical display. Withdrawn
+evidence cannot become history. SIGKILL after the replacement BUILD's first
+service fails unfinished reconstruction, confirms reap and preserves independently
+owned valid results. Old handles fail in a fresh explicitly started helper;
+explicit reconstruction reproduces the original query. Reported backing-integrity
+loss withdraws eligibility immediately. All frontend, evidence, construction and
+fixture-storage allocation accounts return to zero after cleanup.
+
+The combined checks exposed a reconstruction bug: a parent-reported Malformed
+channel failure also marked independently valid metadata invalid. A deterministic
+regression reproduced that loss of the previous result. The helper now reports
+whether an outcome came from a complete validated worker result; publication
+requires that provenance before treating native failure diagnostics as metadata
+or backing-integrity invalidation. Incomplete diagnostics remain insufficient.
+Tests retain both preservation for channel failure and withdrawal for completed
+native metadata failure. Interrupted framing remains fail-closed; no unsafe
+channel recovery is introduced.
+
+The 600-record merge harness now injects failure at all 518 allocations in one
+complete construction, cancels at 24 positions distributed across its measured
+service sequence and checks duplicate rows, overflowing lengths, mismatched inner
+query identities and invalid intervals. Reconstructing both disposable indexes
+reproduces all three canonical encoded windows byte for byte, despite identical
+256-byte name summaries.
+
+Focused commands and diagnostic logs are retained under
+`build/se09-final-work-20261130/`. Fixture allowances include a 64 MiB decoder
+account and 96 cache entries, not new production defaults or RSS guarantees.
+The ordinary focused build uses:
+
+```sh
+make BUILD_DIR=build/se09-final-focused-20261130 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-results-native test-symbol-merged test-symbol-helper test-symbol-helper-native
+```
+
+The focused publication, merge, helper and real-GDB isolation checks passed.
+Clang 23.1.5 ASan/UBSan checks passed for the extended merge and native publication
+harnesses with `-O1 -g -fsanitize=address,undefined`,
+`-fno-omit-frame-pointer`, `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The native harness/helper were instrumented;
+fixture binaries came from the ordinary fortified focused build. Focused
+clang-analyzer/bugprone checks passed for both changed production translation
+units without project diagnostics. The ordinary application build,
+424 internal documentation links and `git diff --check` passed.
+
+Retained evidence includes `focused-delivery.log`, `focused-verified.log`,
+`sanitize-merged.log`, `sanitize-verified.log`, `analysis-focused.log`,
+`analysis-results-final.log` and `build-final.log`. Earlier diagnostic logs and
+the failing deterministic regression remain alongside these passing records.
+
+The combined checks extend the previously passing component coverage for native
+producer failures, companion membership, transitive evidence, framing/descriptor
+hygiene, fairness, watchdogs, cleanup and GDB isolation. They establish neither
+production sizing/performance nor a functional Symbols UI. SE10 measurements,
+SE11 offline integration, live/runtime consumers, hosted CI, physical ARM/Xtensa/
+RISC-V qualification and F07 acceptance remain separate. The final fresh
+fortified baseline, complete static analysis, fortified test-source compilation
+and maintainer acceptance of SE09 remain pending.

@@ -8,6 +8,7 @@
 
 static unsigned allocation;
 static unsigned fail_at;
+static unsigned completed_steps;
 
 void *__real_calloc(size_t count, size_t bytes);
 void *__wrap_calloc(size_t count, size_t bytes);
@@ -88,6 +89,8 @@ static TbSymbolOutcome_e complete(TbSymbolMerged_t *merged)
         CHECK(++steps < 1000000);
     } while (outcome == TB_SYMBOL_PENDING);
 
+    completed_steps = steps;
+
     return outcome;
 }
 
@@ -124,12 +127,21 @@ int main(void)
             .generation = 4
         }
     };
-    size_t        baseline = account.used;
-    unsigned char sequence[32];
+    size_t              baseline          = account.used;
+    unsigned char       sequence[32];
+    unsigned            build_allocations = 0;
+    unsigned            build_steps       = 0;
+    TbSymbolMatchText_t retained[3]        = {0};
     for (unsigned page = 0; page < 3; ++page) {
-        request.begin            = (uint64_t)page * 256;
+        request.begin = (uint64_t)page * 256;
+        allocation    = 0;
+
         TbSymbolMerged_t *merged = tb_symbol_merged_build(request, &account);
         CHECK(merged && complete(merged) == TB_SYMBOL_SUCCESS);
+        if (!page) {
+            build_allocations = allocation;
+            build_steps       = completed_steps;
+        }
         TbSymbolMergedView_t view;
         CHECK(tb_symbol_merged_view(merged, &view));
         CHECK(view.total == 600 && view.begin == request.begin);
@@ -139,6 +151,13 @@ int main(void)
             CHECK(memcmp(sequence, view.sequence, sizeof(sequence)) == 0);
         TbSymbolMatchText_t payload;
         CHECK(tb_symbol_merged_payload(merged, &payload) && payload.bytes < TB_SYMBOL_WINDOW_BYTES);
+        unsigned char *saved = malloc(payload.bytes);
+        CHECK(saved);
+        memcpy(saved, payload.data, payload.bytes);
+        retained[page] = (TbSymbolMatchText_t) {
+            .data  = saved,
+            .bytes = payload.bytes
+        };
         TbSymbolMerged_t *decoded = tb_symbol_merged_decode(payload.data, payload.bytes, &account);
         CHECK(decoded && complete(decoded) == TB_SYMBOL_SUCCESS);
         for (size_t i = 0; i < view.end - view.begin; ++i) {
@@ -156,7 +175,7 @@ int main(void)
             unsigned char *copy = malloc(payload.bytes);
             CHECK(copy);
             memcpy(copy, payload.data, payload.bytes);
-            for (unsigned mode = 0; mode < 4; ++mode) {
+            for (unsigned mode = 0; mode < 8; ++mode) {
                 memcpy(copy, payload.data, payload.bytes);
                 size_t bytes = payload.bytes;
                 if (!mode)
@@ -167,6 +186,17 @@ int main(void)
                     copy[64] = 1;
                 if (mode == 3)
                     --bytes;
+                if (mode == 4) {
+                    size_t first = 16 + (size_t)tb_symbol_protocol_get(copy + 112, 8);
+                    CHECK(104 + 2 * first <= bytes);
+                    memcpy(copy + 104 + first, copy + 104, first);
+                }
+                if (mode == 5)
+                    tb_symbol_protocol_put(copy + 112, UINT64_MAX, 8);
+                if (mode == 6)
+                    tb_symbol_protocol_put(copy + 120 + 24, UINT64_MAX, 8);
+                if (mode == 7)
+                    tb_symbol_protocol_put(copy + 56, UINT64_MAX, 8);
                 decoded = tb_symbol_merged_decode(copy, bytes, &account);
                 CHECK(decoded &&
                       complete(decoded) == (mode == 1 ? TB_SYMBOL_UNSUPPORTED : TB_SYMBOL_MALFORMED));
@@ -179,31 +209,54 @@ int main(void)
         CHECK(account.used == baseline);
     }
     request.begin = 0;
-    for (unsigned position = 1; position < 20; ++position) {
+    for (unsigned position = 1; position <= 24; ++position) {
         TbSymbolMerged_t *merged = tb_symbol_merged_build(request, &account);
         CHECK(merged);
-        for (unsigned i = 0; i < position * 100; ++i)
+        for (unsigned i = 0; i < (position * build_steps) / 25; ++i)
             (void)tb_symbol_merged_step(merged);
         discard(merged);
         CHECK(account.used == baseline);
     }
-    bool success = false;
-    for (unsigned failure = 1; failure < 24; ++failure) {
-        allocation               = 0;
-        fail_at                  = failure < 20 ? failure : 128U << (failure - 20);
-        TbSymbolMerged_t *merged = tb_symbol_merged_build(request, &account);
+    CHECK(build_allocations && build_steps);
+    printf("merge construction allocations=%u; service calls=%u; cancellation positions=24\n",
+           build_allocations, build_steps);
+    for (unsigned failure = 1; failure <= build_allocations + 1; ++failure) {
+        allocation = 0;
+        fail_at    = failure;
+
+        TbSymbolMerged_t *merged  = tb_symbol_merged_build(request, &account);
+        TbSymbolOutcome_e outcome = TB_SYMBOL_RESOURCE_FAILURE;
         if (merged) {
-            TbSymbolOutcome_e outcome = complete(merged);
-            CHECK(outcome == TB_SYMBOL_SUCCESS || outcome == TB_SYMBOL_RESOURCE_FAILURE);
-            success = outcome == TB_SYMBOL_SUCCESS;
+            outcome = complete(merged);
             discard(merged);
         }
+        CHECK(outcome == (failure <= build_allocations ? TB_SYMBOL_RESOURCE_FAILURE : TB_SYMBOL_SUCCESS));
         fail_at = 0;
         CHECK(account.used == baseline);
-        if (success)
-            break;
     }
-    CHECK(success);
+
+    /* Recreate every disposable index, then reproduce all captured intervals
+     * byte for byte, including 256 identical truncated display summaries. */
+    tb_symbol_index_destroy(a);
+    tb_symbol_index_destroy(b);
+    a          = inventory(&account, 0);
+    b          = inventory(&account, 1);
+    indexes[0] = a;
+    indexes[1] = b;
+    CHECK(account.used == baseline);
+    for (unsigned page = 0; page < 3; ++page) {
+        request.begin = (uint64_t)page * TB_SYMBOL_WINDOW_ROWS;
+        TbSymbolMerged_t *merged = tb_symbol_merged_build(request, &account);
+        CHECK(merged && complete(merged) == TB_SYMBOL_SUCCESS);
+        TbSymbolMatchText_t payload;
+        CHECK(tb_symbol_merged_payload(merged, &payload));
+        CHECK(payload.bytes == retained[page].bytes &&
+              memcmp(payload.data, retained[page].data, payload.bytes) == 0);
+        free((void *)retained[page].data);
+        discard(merged);
+        CHECK(account.used == baseline);
+    }
+    request.begin           = 0;
     request.count           = 0;
     TbSymbolMerged_t *empty = tb_symbol_merged_build(request, &account);
     CHECK(empty && complete(empty) == TB_SYMBOL_SUCCESS);
@@ -214,7 +267,8 @@ int main(void)
     tb_symbol_index_destroy(a);
     tb_symbol_index_destroy(b);
     CHECK(!account.used);
-    puts("PASS combined full-name ordering, 600 reachable records, stable windows, decode and cleanup");
+    puts("PASS combined full-name ordering, 600 reachable records, exact reconstruction, "
+         "every allocation failure, decode and cleanup");
 
     return 0;
 }

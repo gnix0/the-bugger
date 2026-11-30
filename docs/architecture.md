@@ -1763,7 +1763,8 @@ These producers submit no helper request or GDB operation themselves. The follow
 owners retain captured multi-artifact scopes and evidence independently; the
 native dispatcher now drives per-inventory catalog/query work in the supervised
 helper. The publication owner below adds atomic frontend results and explicit
-supervised reconstruction. Complete combined fault acceptance remains SE09 work.
+supervised reconstruction. The combined verification exercises those boundaries
+with independent consumers and shared work.
 Existing Symbols UI behavior remains unchanged.
 
 ### Captured discovery scopes and evidence (SE09, partial)
@@ -1816,7 +1817,10 @@ evidence, immutable displayed windows and delayed retirement. It copies exact
 recipes/patterns in bounded steps, imports scoped receipts only after helper
 release proof, validates all required members and performs one final publication
 replacement after checking current scope and interest. Old valid results survive
-candidate failures. Explicit reconstruction over retained frozen backing compares
+candidate failures. Completion provenance separates a validated worker result
+from parent transport/supervision failure: interrupted framing, including a prior
+diagnostic without its complete result, cannot invalidate independently valid
+metadata. Explicit reconstruction over retained frozen backing compares
 original coverage, sequence, total, canonical boundaries and reproduced displayed
 bytes; it never rescans after restart automatically. Historical display can release
 all backing/recipe ownership and cannot regain eligibility through reopen.
@@ -1825,6 +1829,13 @@ The [authoritative contract](native-symbol-engine.md#atomic-combined-publication
 defines wire composition, ownership, failure and resource policies. The existing
 event loop supplies helper pumping and explicit work service; no Symbols UI,
 GDB operation, target access or production-sizing result follows from this core.
+
+The [combined verification](native-symbol-engine.md#combined-discovery-verification-se09)
+composes 32 independent result owners with the shared helper, cancellation,
+saturation, allocation pressure, evidence/membership withdrawal and process death.
+It verifies metadata ownership and publication before TUI/live integration;
+explicit dispatcher sharing does not infer equivalence between separate Search
+commits. Production sizing and the functional offline UI remain SE10 and SE11.
 
 ### Event loop and text rendering
 

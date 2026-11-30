@@ -65,6 +65,10 @@ typedef struct {
     uint32_t              detail;
     uint64_t              record_index;
     TbSymbolStorageKey_t  storage_key;
+    /* This outcome came from a complete validated worker result, rather than
+     * parent transport/supervision failure or a cancelled shared interest.
+     * Earlier diagnostic messages alone cannot establish this distinction. */
+    bool                  worker_completed;
 } TbSymbolHelperResult_t;
 
 typedef struct {

@@ -1634,8 +1634,8 @@ The completed view supplies source-list provenance for later callable compositio
 It does not establish parameter types, cv/ref qualifiers, a complete descriptive
 signature, a valid GDB expression, runtime correspondence or access authority.
 The type and callable producers below consume these parameter facts. Eligible
-DWARF catalogs below consume the supported metadata; captured-scope/helper/frontend
-work remains subsequent SE09 integration work.
+DWARF catalogs, captured scopes, helper dispatch and frontend publication below
+compose these facts into the SE09 metadata foundation.
 
 ### Composed DWARF type recipes and references (SE09, partial)
 
@@ -1967,8 +1967,8 @@ remain until confirmed local ownership release; these operations perform no
 filesystem cleanup or worker cancellation.
 
 The following dispatcher supplies shared helper jobs and the native protocol.
-Atomic frontend publication, supervised reconstruction and combined fault
-verification remain subsequent SE09 integration work. Neither ownership component
+Atomic frontend publication and supervised reconstruction are described below,
+with combined cancellation, resource and failure verification. Neither ownership component
 introduces a functional Symbols pane or a GDB/target operation.
 
 ### Supervised discovery dispatch (SE09, partial)
@@ -2131,6 +2131,12 @@ or reenters the helper. Raw replies, simultaneous old/candidate windows, recipes
 evidence, references and delayed retirement all retain their allocation charges.
 Failure, cancellation or stale completion cannot replace an independently valid
 snapshot. Resource failure does not shrink a window or hide a required member.
+The parent distinguishes a complete correlated worker result from its own
+transport/supervision failure. A broken or interrupted frame can report Malformed
+without establishing malformed artifact metadata. Even a previously received
+producer diagnostic is insufficient without the complete corresponding result.
+Only a completed native failure can withdraw the affected metadata/integrity
+support on that basis; channel failure preserves independently valid facts.
 
 Navigation retains the original plan and committed identity; asynchronous job
 identities come from a separate shared request domain. A lost handle or different
@@ -2149,7 +2155,8 @@ rows retain display bytes independently and cannot navigate or authorize actions
 reopening cannot reactivate them. Known invalid supporting metadata is withdrawn,
 not converted to trustworthy historical information. This internal owner does not
 connect Symbols UI, Source/live actions, automatic refresh or target access.
-Complete combined fault/concurrency acceptance remains the final SE09 batch.
+The combined verification below covers independent consumers, shared jobs and
+failure isolation. Final foundation acceptance remains separate from F07.
 
 Per-pane member and retained-recipe capacities are explicit positive construction
 inputs, without production defaults before SE10. Member arrays use checked actual
@@ -2158,6 +2165,44 @@ aggregate; temporary request/reply storage uses its construction child account.
 The constructor checks that child relationship. The coordinator enforces capacities
 before allocation/publication and reports resource failure while retaining valid
 old results. It never reserves an entire configured ceiling in advance.
+
+### Combined discovery verification (SE09)
+
+The maintained publication harness composes real artifact, scope, evidence and
+result owners with one supervised native helper. Thirty-two independent result
+owners exercise overlapping searches and navigation over selected DWARF4/5
+contexts. They retain separate query identities, selections of metadata and
+published windows; these are internal consumer owners, not implemented TUI panes.
+Two immediate replacements supersede only their own pending interest. A further
+replacement is rejected while the bounded retirement slot is occupied. Cancelling
+half the replacements preserves their prior windows without cancelling siblings.
+
+The same helper rejects a 65th underlying job while 64 are admitted, yet accepts
+cancellation and releases every cancelled job. One explicitly shared BUILD then
+serves 64 independent interests alongside the result owners' navigation. Cancelling
+the root and half its interests leaves the survivors eligible for the same complete
+receipt. Only the root receives the final worker-release proof after all interests
+retire. Sharing is explicit at the dispatcher: separate pane Search commits do not
+automatically infer inventory equivalence or deduplicate their BUILD requests.
+
+| Boundary | Maintained combined checks |
+|---|---|
+| Consumer isolation | 32 result owners, overlapping replacements, cancellation, bounded retirement, sibling navigation and independent cleanup. |
+| Shared ownership | 64 job saturation, reserved cancellation, 64 interests on one native BUILD, cancelled root, surviving consumers and exact release. |
+| Allocation pressure | Exhausted evidence, temporary reply and frontend candidate capacity preserve the previous independently valid snapshot. |
+| Invalidation | Primary membership revision affects only dependent captures; withdrawn evidence/backing cannot become trustworthy history. |
+| Process failure | SIGKILL during serviced reconstruction, confirmed reap, preserved independent results, stale old handles and explicit reconstruction in a fresh helper. |
+| Complete windows | 600 interleaved records with identical truncated summaries, all three canonical windows, malformed/duplicate rows and byte-exact reproduction after index reconstruction. |
+| Cleanup | Every allocation failure in that merge construction, cancellation throughout its service sequence and final frontend/evidence/construction/storage accounts returning to their starting usage. |
+
+Companion membership changes, transitive evidence withdrawal, native producer
+failure, descriptor framing, fairness and watchdog/reap behavior also retain their
+component checks. Those checks and the combined harness cover the implemented
+metadata profile; they do not establish production capacities or latency, UI
+responsiveness, live-action safety, remote/backend qualification or F07 acceptance.
+SE10 measures actual production costs; SE11 and later gates wire and verify the
+consumers. [Recorded evidence](validation.md#se09-combined-fault-verification--2026-11-30)
+distinguishes focused results from the final baseline and maintainer acceptance.
 
 ## Helper, scheduling and IPC
 
