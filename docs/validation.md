@@ -11029,3 +11029,70 @@ ARM/Xtensa/RISC-V result is claimed. Runtime preparation, live native actions,
 native setup persistence, F07 consumer acceptance and release qualification
 remain their separate gates. The release matrix still requires all three
 physical target architectures.
+
+
+## SE12 runtime preparation — 2026-12-01
+
+The runtime-preparation foundation is implemented. Explicit selected-record
+requests prepare exact ELF/DWARF locations and frontend-owned action facts;
+runtime mapping and dispatch remain conditional on separately supplied qualified
+evidence and consumer authorization. This does not qualify a backend or complete
+the SE13–SE16 live consumers.
+
+Focused verification used Linux x86-64, GCC 16.2.1, Clang/clang-tidy 23.1.5 and
+GDB 18.1. Logs are retained locally under `build/se12-work-20261201/`:
+
+- `make test-symbol-location test-symbol-code-locations` passed exact direct and
+  indexed expressions, endian/width boundaries, malformed/trailing operations,
+  unsupported storage, CU/address-table dependencies and strict 192-byte receipt
+  validation. Failed decoding leaves the destination unchanged.
+- `make test-symbol-query-scope` passed allocation-failure preservation, retained
+  evidence withdrawal, exact object footprints, independent section relocation,
+  conflicting/repeated instances, separate authorization and balanced ownership.
+  Guards retain the proof owner and a nonreused receipt identity: withdrawal and
+  identical republication cannot revive a previously prepared dispatch.
+- `make test-symbol-preparation` passed actual admitted ELF/DWARF duplicate-record
+  preparation, exact Source derivations, shared-slot Busy rejection, cancellation,
+  helper restart and artifact closure/confirmed backing cleanup. The final
+  combined focused run is in `retained-provenance.log`.
+- `make test-controller` passed in `owners-controller.log`, including revocation
+  of a queued dispatch guard before its first transmitted byte and ordinary
+  request compatibility. No backend reply was observed for the rejected request.
+- The freshly compiled native context harness passed against recursive,
+  optimized and stripped fixtures in `context-build.log` and
+  `context-native.log`. Metadata-only session stamps track current context
+  without selecting or qualifying a runtime instance.
+
+The ownership harness additionally passed AddressSanitizer, UndefinedBehaviorSanitizer
+and leak detection in `ownership-sanitize.log`, using:
+
+```sh
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+UBSAN_OPTIONS=halt_on_error=1 \
+make BUILD_DIR=build/se12-ownership-sanitize-20261201 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-query-scope
+```
+
+Focused clang-analyzer/bugprone analysis passed all 15 affected production
+translation units in `analysis-delivery.log`; `analysis-delivery.json` records
+zero exit statuses and source/header hashes. Those hashes were rechecked without
+changes before delivery. Normal `make` updated `build/the-bugger` successfully;
+`git diff --check` passed. All 420 local links and anchors checked across the
+seven subsystem documents resolved.
+
+A Clang-built DWARF 5 fixture supplied real `DW_OP_addrx` data, independently
+confirmed by `readelf --debug-dump=info`. The focused indexed-location run passed
+in `clang-preparation-fixed.log`, including retained physical address-table-entry
+evidence. The preceding `clang-preparation.log` records a Source assertion
+failure: this fixture uses declaration-file zero, which the existing SE07 profile
+explicitly treats as absent. The indexed-location variant expects that documented
+Source limitation; the ordinary GCC fixture still requires successful Source
+preparation. The accepted Source profile was not broadened by this check.
+
+These are focused implementation results. The fresh fortified full host baseline,
+complete project analysis and fortified test-source compilation remain pending.
+No new hosted CI, human visual review, remote/backend qualification or physical
+ARM/Xtensa/RISC-V validation is claimed. Native Watch reads/edits, Memory drafts,
+managed live Source actions, guarded DSO/Console behavior and saved native intent
+remain their separately planned gates. F07 and release acceptance remain open.

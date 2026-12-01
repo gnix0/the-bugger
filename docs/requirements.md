@@ -689,8 +689,10 @@ requirements for F07. The implemented SE11 [offline workflow](tutorial/07-source
 provides explicit artifact/companion management, committed searches, exact-record
 details and independently retained Source previews. Its [complete host validation](validation.md#se11-host-delivery-closeout--2026-12-01)
 is recorded; human visual review and release qualification remain separate.
-Runtime bindings, native live consumer actions, setup persistence and F07
-acceptance remain later gates. “Native” means
+The SE12 [runtime-preparation foundation](native-symbol-engine.md#runtime-preparation-foundation-se12)
+adds inert exact-location facts, revocable binding ownership and final dispatch
+guards. Its host validation is pending. Qualified backend proof producers, native
+live consumer actions, setup persistence and F07 acceptance remain separate gates. “Native” means
 project-owned C17 artifact decoding across supported target formats. GDB/MI
 continues supported live debugger operations; no replacement debugger, new
 runtime dependency or public SDK is introduced.

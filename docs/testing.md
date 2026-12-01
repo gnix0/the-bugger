@@ -4877,3 +4877,41 @@ For interactive review:
 Recorded automated results do not replace human visual review, full fortified
 host validation or the release hardware matrix. Native live bindings/actions and
 saved native intent remain SE12–SE16/F07 work.
+
+
+## Native runtime preparation (SE12)
+
+Focused preparation checks use the existing native browser fixtures without its
+broader self-reconstruction scenarios:
+
+```sh
+make test-symbol-location test-symbol-code-locations
+make test-symbol-query-scope test-symbol-preparation
+make test-controller
+```
+
+`test-symbol-location` covers exact standalone addr/addrx framing, byte order and
+address widths, truncation/overflow, trailing operations, constx rejection and
+ordinary ELF storage versus TLS/special symbols. Code-location checks verify the
+exact CU, address contribution and selected entry rather than a numerically
+matching address from another unit.
+
+The query-scope harness also exercises prepared-fact accounting, allocation
+failure, retained scoped evidence, exact Watch footprints, section-specific
+relocation, mapping conflicts and overflow, reviewed/backend provenance,
+repeated-load withdrawal and independent authorization. The controller harness
+revokes a queued guard before transmission and verifies a stale completion
+without a backend reply; ordinary requests retain their existing behavior.
+
+`test-symbol-preparation` composes explicit admission/search with exact DWARF
+and ELF data/code preparation, duplicate identities, Source derivations, shared
+pane-slot rejection, helper restart and artifact closure/confirmed cleanup. It
+creates no debugger connection. The complete browser target includes these cases
+alongside its broader discovery, companion, Source and reconstruction regressions.
+The real-GDB context harness additionally verifies metadata-only runtime stamps
+at stopped thread/frame contexts without selecting or qualifying an instance.
+
+These checks establish the [preparation contracts](native-symbol-engine.md#runtime-preparation-foundation-se12),
+not backend correspondence qualification, native Watch/Memory/Source-action
+acceptance or physical target safety. The fresh fortified host baseline, complete
+analysis and fortified test-source compilation remain separate verification.

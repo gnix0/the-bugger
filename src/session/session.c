@@ -88,6 +88,7 @@ struct tb_session {
     uint64_t                 recovery_deadline;
     uint64_t                 mmio_configuration;
     uint64_t                 connection;
+    uint64_t                 symbol_mappings;
     uint64_t                 ram_evidence;
     bool                     ram_confirmed;
     pid_t                    memory_pid;
@@ -282,6 +283,8 @@ bool tb_session_ram_confirmed(const TbSession_t *s)
 
 static void configuration_changed(TbSession_t *session)
 {
+    if (session->symbol_mappings != UINT64_MAX)
+        ++session->symbol_mappings;
     if (session->kind != TB_SESSION_LOCAL && session->configured)
         tb_session_ram_revoke(session);
     ++session->mmio_configuration;
@@ -481,6 +484,11 @@ static void emit(void *context, const TbGdbEvent_t *event)
         return;
 
     const TbMiRecord_t *record = event->record;
+    if (record->kind == TB_MI_NOTIFY && (strcmp(record->klass, "library-loaded") == 0 ||
+        strcmp(record->klass, "library-unloaded") == 0)) {
+        if (native->symbol_mappings != UINT64_MAX)
+            ++native->symbol_mappings;
+    }
 
     if (record->kind == TB_MI_CONSOLE || record->kind == TB_MI_TARGET || record->kind == TB_MI_LOG) {
         stream(native,
@@ -758,6 +766,7 @@ bool tb_session_start(TbSession_t *native, const TbSessionConfig_t *config)
         return false;
     }
     native->connection    = ++connection_serial;
+    native->symbol_mappings = 1;
     native->ram_confirmed = false;
     ++native->ram_evidence;
     native->kind = config->kind;
@@ -2244,4 +2253,28 @@ static void remote_setup(TbSession_t *session)
 TbStack_t *tb_session_stack(TbSession_t *session)
 {
     return session->stack;
+}
+
+
+bool tb_session_symbol_runtime_context(const TbSession_t *session, TbSymbolRuntimeContext_t *context)
+{
+    if (!session || !context || session->want_close || !session->configured || !session->alive ||
+        session->state != TB_SESSION_STOPPED || tb_gdb_state(session->gdb) != TB_GDB_STOPPED ||
+        !session->connection || !session->symbol_mappings || session->symbol_mappings == UINT64_MAX ||
+        session->target_uncertain)
+        return false;
+
+    uint64_t image_revision = tb_code_image_revision(session->code);
+    if (image_revision > UINT64_MAX - session->symbol_mappings)
+        return false;
+
+    *context = (TbSymbolRuntimeContext_t) {
+        .generation        = tb_gdb_generation(session->gdb),
+        .process           = session->connection,
+        .mappings_revision = session->symbol_mappings + image_revision,
+        .target_revision   = session->mmio_configuration,
+        .stopped           = true
+    };
+
+    return true;
 }

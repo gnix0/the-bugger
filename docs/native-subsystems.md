@@ -10,8 +10,9 @@ consumers. Its accepted foundations now include retained acquisition, native
 ELF/DWARF interpretation, bounded discovery/publication and measured capacities.
 SE11 connects those foundations to offline artifact, Symbols and Source browsing;
 its [host delivery is complete](validation.md#se11-host-delivery-closeout--2026-12-01).
-Human visual review, runtime consumers and overall subsystem/release acceptance
-remain separate gates.
+SE12 adds [inert runtime preparation and guarded binding ownership](native-symbol-engine.md#runtime-preparation-foundation-se12);
+its complete host validation is pending. Human visual review, qualified live
+consumers and overall subsystem/release acceptance remain separate gates.
 This initiative introduces no runtime dependency, prototype or public SDK.
 
 The Symbol Engine separates retained artifacts, physical records, discovery,

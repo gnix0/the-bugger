@@ -51,6 +51,16 @@ typedef struct {
  * instruction/standalone-entry proof, Source preparation or action authority. */
 TbSymbolCodeLocationsStatus_e tb_symbol_code_locations_prepare(TbSymbolCodeLocationsRequest_t request,
     TbSymbolCodeLocationsView_t *view);
+typedef struct {
+    uint64_t            index;
+    TbSymbolByteOrder_e byte_order;
+} TbSymbolAddressSelection_t;
+
+/* Resolve one exact address-table entry against its owning CU root. Reuses the
+ * code-location binding checks for data expressions; no runtime relocation or
+ * access authority. Failed outputs remain unchanged. */
+TbSymbolCodeLocationsStatus_e tb_symbol_code_locations_address(TbSymbolCodeView_t root,
+    TbSymbolTableValueView_t value, TbSymbolAddressSelection_t selection, uint64_t *address);
 /* Compose an exact list-entry boundary with the selected location and CU base.
  * The complete index must cover the same retained section: for v5, exactly the
  * supplied proved contribution's list area; for v4, an explicitly established

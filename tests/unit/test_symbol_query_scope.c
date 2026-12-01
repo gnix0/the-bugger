@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "symbol/query_scope.h"
+#include "symbol/runtime.h"
+#include "symbol/runtime_images.h"
 #include "../support/check.h"
 
 #include <fcntl.h>
@@ -743,8 +745,255 @@ static void cancellation_and_late_failure(void)
 }
 
 
+static TbSymbolEvidenceFact_t *location_fact(Fixture_t *fixture, File_t *file, TbSymbolEvidenceFact_t *base)
+{
+    TbSymbolEvidenceClaim_t selected = claim(file);
+    selected.kind = TB_SYMBOL_CLAIM_LOCATION;
+    selected.selector = TB_SYMBOL_PREPARE_DATA;
+    TbSymbolEvidenceBuild_t *build;
+    TbSymbolEvidencePlan_t plan;
+    CHECK(tb_symbol_evidence_begin(fixture->facts, (TbSymbolEvidenceRequest_t) {
+        .context            = file->context,
+        .request            = work(fixture),
+        .process_generation = 12,
+        .claims             = &selected,
+        .claim_count        = 1,
+        .dependencies       = &base,
+        .dependency_count   = 1
+    }, &plan, &build) == TB_SYMBOL_SUCCESS);
+    TbSymbolOutcome_e outcome;
+    unsigned steps = 0;
+    do {
+        outcome = tb_symbol_evidence_step(build, 256);
+        CHECK(++steps < 1000);
+    } while (outcome == TB_SYMBOL_PENDING);
+
+    TbSymbolEvidenceFact_t *support;
+    CHECK(tb_symbol_evidence_finish(build, plan, outcome, &support) == TB_SYMBOL_SUCCESS);
+    return support;
+}
+
+
+typedef struct {
+    TbSymbolRuntimeContext_t current;
+    unsigned authorizations;
+    bool authorized;
+} RuntimeFixture_t;
+
+
+static bool current_runtime(void *context, const TbSymbolRuntimeBinding_t *binding,
+    TbSymbolRuntimeContext_t *current)
+{
+    RuntimeFixture_t *fixture = context;
+    CHECK(binding->correspondence == 41 && binding->instance_evidence == 42 && binding->mapping_evidence == 43);
+    *current = fixture->current;
+    return true;
+}
+
+
+static bool authorize_runtime(void *context, const TbSymbolRuntimeLocation_t *location)
+{
+    RuntimeFixture_t *fixture = context;
+    CHECK(location->address == 0x8020 && location->bytes == 4);
+    ++fixture->authorizations;
+    return fixture->authorized;
+}
+
+
+static void prepared_runtime(void)
+{
+    Fixture_t fixture;
+    start(&fixture);
+    File_t *file = admit(&fixture);
+    TbSymbolBudget_t account;
+    CHECK(tb_symbol_budget_init_child(&account, 16384, &fixture.frontend));
+    uint64_t identities = 0;
+    TbSymbolPrepared_t *owner = tb_symbol_prepared_create(&fixture.frontend, &account, &identities);
+    CHECK(owner);
+    TbSymbolEvidenceFact_t *base = fact(&fixture, file, NULL, 0);
+    TbSymbolEvidenceFact_t *support = location_fact(&fixture, file, base);
+    TbSymbolEvidencePlan_t plan;
+    const TbSymbolEvidenceClaim_t *claims;
+    size_t count;
+    CHECK(tb_symbol_evidence_view(support, &plan, &claims, &count) && count == 1);
+    TbSymbolPreparedRequest_t request = {
+        .location = {
+            .record  = claims[0].record,
+            .kind    = TB_SYMBOL_PREPARE_DATA,
+            .section = 7,
+            .address = 0x1020,
+            .bytes   = 4
+        },
+        .action  = TB_SYMBOL_PREPARE_WATCH,
+        .support = support
+    };
+    size_t before = account.used;
+    fail_at = allocation + 1;
+    TbSymbolPreparedFact_t *prepared = NULL;
+    CHECK(tb_symbol_prepared_publish(owner, request, &prepared) == TB_SYMBOL_RESOURCE_FAILURE);
+    CHECK(!prepared && account.used == before);
+    fail_at = 0;
+    CHECK(tb_symbol_prepared_publish(owner, request, &prepared) == TB_SYMBOL_SUCCESS);
+    CHECK(!tb_symbol_prepared_destroy(owner));
+    TbSymbolPreparedView_t view;
+    CHECK(tb_symbol_prepared_view(prepared, &view) && view.identity == 1);
+    before = account.used;
+    TbSymbolPreparedFact_t *old = prepared;
+    fail_at = allocation + 1;
+    CHECK(tb_symbol_prepared_publish(owner, request, &prepared) == TB_SYMBOL_RESOURCE_FAILURE);
+    fail_at = 0;
+    CHECK(prepared == old && account.used == before && identities == 1);
+    CHECK(tb_symbol_record_equal(&view.location.record, &request.location.record));
+
+    RuntimeFixture_t runtime = {
+        .current = {
+            .generation = {
+                .session = 11,
+                .stop    = 22,
+                .context = 33
+            },
+            .process           = 5,
+            .instance          = 6,
+            .instance_revision = 7,
+            .mappings_revision = 8,
+            .target_revision   = 9,
+            .stopped           = true
+        }
+    };
+    TbSymbolRuntimeBinding_t binding = {
+        .capture           = plan.capture,
+        .context           = runtime.current,
+        .profile           = TB_SYMBOL_MAPPING_REVIEWED,
+        .correspondence    = 41,
+        .instance_evidence = 42,
+        .mapping_evidence  = 43,
+        .section           = 7,
+        .artifact_begin    = 0x1000,
+        .runtime_begin     = 0x8000,
+        .bytes             = 0x100,
+        .address_bytes     = 8
+    };
+    TbSymbolRuntimeLocation_t resolved;
+    CHECK(tb_symbol_runtime_resolve(prepared, binding, runtime.current, 4, &resolved) == TB_SYMBOL_SUCCESS);
+    CHECK(resolved.address == 0x8020 && resolved.bytes == 4);
+    CHECK(tb_symbol_runtime_resolve(prepared, binding, runtime.current, 5, &resolved) == TB_SYMBOL_UNSUPPORTED);
+    TbSymbolRuntimeBinding_t wrong = binding;
+    wrong.section = 8;
+    CHECK(tb_symbol_runtime_resolve(prepared, wrong, runtime.current, 4, &resolved) == TB_SYMBOL_UNSUPPORTED);
+    wrong = binding;
+    wrong.correspondence = 0;
+    CHECK(tb_symbol_runtime_resolve(prepared, wrong, runtime.current, 4, &resolved) == TB_SYMBOL_UNSUPPORTED);
+    wrong = binding;
+    ++wrong.context.instance;
+    CHECK(tb_symbol_runtime_resolve(prepared, wrong, runtime.current, 4, &resolved) == TB_SYMBOL_STALE);
+    wrong = binding;
+    wrong.runtime_begin = UINT64_MAX - 1;
+    CHECK(tb_symbol_runtime_resolve(prepared, wrong, runtime.current, 4, &resolved) == TB_SYMBOL_UNSUPPORTED);
+
+    TbSymbolRuntimeImages_t *images = tb_symbol_runtime_images_create(&fixture.frontend, &account,
+        4, 4, &identities);
+    CHECK(images);
+    TbSymbolRuntimeImageRequest_t proof = {
+        .capture            = plan.capture,
+        .context            = runtime.current,
+        .profile            = TB_SYMBOL_MAPPING_REVIEWED,
+        .correspondence     = 41,
+        .instance_evidence  = 42,
+        .mapping_evidence   = 43,
+        .matching_instances = 1,
+        .sections           = &binding,
+        .section_count      = 1
+    };
+    uint64_t receipt;
+    CHECK(tb_symbol_runtime_image_publish(images, proof, &receipt) == TB_SYMBOL_SUCCESS);
+    TbSymbolRuntimeBinding_t selected;
+    CHECK(tb_symbol_runtime_image_binding(images, (TbSymbolRuntimeSelection_t) {
+        .receipt  = receipt,
+        .section  = 7
+    }, runtime.current, &selected) == TB_SYMBOL_SUCCESS);
+    CHECK(tb_symbol_runtime_image_current(images, &selected, runtime.current));
+    selected.profile = TB_SYMBOL_MAPPING_BACKEND;
+    CHECK(!tb_symbol_runtime_image_current(images, &selected, runtime.current));
+    CHECK(tb_symbol_runtime_image_binding(images, (TbSymbolRuntimeSelection_t) {
+        .receipt  = receipt,
+        .section  = 8
+    }, runtime.current, &selected) ==
+          TB_SYMBOL_UNSUPPORTED);
+    ++runtime.current.generation.stop;
+    CHECK(tb_symbol_runtime_image_binding(images, (TbSymbolRuntimeSelection_t) {
+        .receipt  = receipt,
+        .section  = 7
+    }, runtime.current, &selected) == TB_SYMBOL_SUCCESS);
+    CHECK(selected.context.generation.stop == runtime.current.generation.stop);
+    --runtime.current.generation.stop;
+    TbSymbolRuntimeBinding_t sections[] = {binding, binding};
+    sections[1].section = 8;
+    sections[1].artifact_begin = 0x2000;
+    sections[1].runtime_begin = 0xa000;
+    proof.sections = sections;
+    proof.section_count = 2;
+    CHECK(tb_symbol_runtime_image_publish(images, proof, &receipt) == TB_SYMBOL_SUCCESS);
+    CHECK(tb_symbol_runtime_image_binding(images, (TbSymbolRuntimeSelection_t) {
+        .receipt  = receipt,
+        .section  = 8
+    }, runtime.current, &selected) == TB_SYMBOL_SUCCESS);
+    CHECK(selected.runtime_begin == 0xa000 && selected.artifact_begin == 0x2000);
+    sections[1].runtime_begin = binding.runtime_begin;
+    CHECK(tb_symbol_runtime_image_publish(images, proof, &receipt) == TB_SYMBOL_UNSUPPORTED);
+    CHECK(tb_symbol_runtime_image_binding(images, (TbSymbolRuntimeSelection_t) {
+        .receipt  = receipt,
+        .section  = 8
+    }, runtime.current, &selected) == TB_SYMBOL_SUCCESS);
+    proof.matching_instances = 2;
+    CHECK(tb_symbol_runtime_image_publish(images, proof, &receipt) == TB_SYMBOL_UNSUPPORTED);
+    CHECK(!tb_symbol_runtime_image_current(images, &binding, runtime.current));
+    proof.matching_instances = 1;
+    proof.sections = &binding;
+    proof.section_count = 1;
+    CHECK(tb_symbol_runtime_image_publish(images, proof, &receipt) == TB_SYMBOL_SUCCESS);
+    CHECK(tb_symbol_runtime_image_binding(images, (TbSymbolRuntimeSelection_t) {
+        .receipt = receipt,
+        .section = 7
+    }, runtime.current, &binding) == TB_SYMBOL_SUCCESS);
+
+    TbSymbolRuntimeGuard_t *guard = tb_symbol_runtime_guard_create(&account, images, prepared, binding, 4,
+        current_runtime, authorize_runtime, &runtime);
+    CHECK(guard && !runtime.authorizations);
+    CHECK(!tb_symbol_runtime_images_destroy(images));
+    CHECK(!tb_symbol_runtime_guard_check(guard) && runtime.authorizations == 1);
+    runtime.authorized = true;
+    CHECK(tb_symbol_runtime_guard_check(guard) && runtime.authorizations == 2);
+    ++runtime.current.mappings_revision;
+    CHECK(!tb_symbol_runtime_guard_check(guard) && runtime.authorizations == 2);
+    --runtime.current.mappings_revision;
+    tb_symbol_runtime_image_withdraw(images, receipt);
+    CHECK(!tb_symbol_runtime_guard_check(guard));
+    TbSymbolRuntimeBinding_t replacement = binding;
+    replacement.receipt = 0;
+    proof.sections = &replacement;
+    CHECK(tb_symbol_runtime_image_publish(images, proof, &receipt) == TB_SYMBOL_SUCCESS);
+    CHECK(tb_symbol_runtime_image_binding(images, (TbSymbolRuntimeSelection_t) {
+        .receipt = receipt,
+        .section = 7
+    }, runtime.current, &selected) == TB_SYMBOL_SUCCESS);
+    CHECK(selected.receipt != binding.receipt && !tb_symbol_runtime_guard_check(guard));
+    CHECK(runtime.authorizations == 2);
+    CHECK(tb_symbol_evidence_withdraw(base));
+    CHECK(!tb_symbol_evidence_current(support));
+    CHECK(!tb_symbol_runtime_guard_check(guard) && !tb_symbol_prepared_view(prepared, &view));
+    tb_symbol_runtime_guard_destroy(guard);
+    CHECK(tb_symbol_runtime_images_destroy(images));
+    tb_symbol_prepared_release(prepared);
+    tb_symbol_evidence_release(support);
+    tb_symbol_evidence_release(base);
+    CHECK(tb_symbol_prepared_destroy(owner) && !account.used);
+    finish(&fixture);
+}
+
+
 int main(void)
 {
+    prepared_runtime();
     fixed_membership();
     revisions_and_withdrawal();
     construction_changes();

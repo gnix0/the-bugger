@@ -2317,6 +2317,18 @@ resource pressure cannot silently shrink a window.
 | Frontend-owned window | 1 MiB/window | Publication owner reserves complete candidate; unrepresentable match fails query. |
 | Serialized result window | 1 MiB/payload | Encoder/receiver validate before publication; no unchecked prefix. |
 
+### Runtime-proof ownership capacities
+
+The initial runtime proof owner permits at most 64 selected instances and 256
+strictly section-ordered mappings per instance. Constructors accept smaller
+positive capacities; exceeding these internal ceilings fails explicitly. The
+browser uses these ceiling values without preallocation. All proof bookkeeping,
+section copies, guards and concurrent old/candidate facts share the prepared-fact
+account above and its frontend parent. Exhaustion preserves unrelated valid
+bindings; ambiguous repeated instances revoke the affected content's bindings.
+These capacities do not qualify a backend, reserve target resources or change
+any result-window representation bound.
+
 ### Per-pane operation invariants
 
 These limits remain invariants rather than configurable budgets.
@@ -2495,6 +2507,70 @@ segment mapping, not a universal relocation delta. User-reviewed mappings stay
 distinct from backend-verified mappings and participate only in the selected
 supported profile with independent artifact correspondence and current instance
 evidence. No implicit GDB `file` or `symbol-file` reload.
+
+### Runtime-preparation foundation (SE12)
+
+`symbol/record_prepare` prepares an exact selected physical definition over the
+same frozen inventory used by discovery. The private `RECORD_PREPARE` helper
+operation borrows the existing BUILD recipe without adopting an index. Its
+complete, fixed-size receipt identifies the open context, content, record,
+allocated storage section, artifact address and any selected address-table entry.
+Preparation reuses semantic context, unique attribute lookup, direct code
+attributes and CU-specific table binding; it does not evaluate a general DWARF
+expression. Missing locations, unsupported forms/storage, ambiguous sections,
+applicable retained metadata relocations and malformed input cannot supply a
+location. A DWARF address alone does not establish the object's byte size; zero
+extent remains explicit until a consumer validates the representation and size.
+
+`prepare_results` validates the complete receipt, captured selection and matching
+helper retirement before creating scoped location evidence and atomically
+replacing the pane's prepared fact. Details and action preparation share one
+outstanding pane slot. Busy, cancellation, allocation failure and stale work
+preserve independently valid prior facts. Artifact closure drops pane ownership;
+external consumers release their own retained facts after outstanding operations
+retire. No unchecked prefix is published.
+
+`prepared` owns immutable, action-specific facts for recorded Source,
+Disassembly, breakpoints, Watches and Memory. Source retains the exact physical declaration owner, chosen
+full path/line and derivation identity; code/data actions retain the physical record and
+artifact storage coordinates. Evidence dependencies remain current independently
+of helper/cache lifetime. Source browsing does not acquire compiled-location
+breakpoint or run-to authority. Native scalar representations, Memory drafts and
+managed live Source actions retain their consumer gates.
+
+`runtime_images` owns copied, revocable receipts from qualified runtime adapters.
+Each receipt separates artifact correspondence, selected-instance evidence and
+section-mapping evidence, with explicit reviewed or backend provenance. Mappings
+must be nonoverlapping, complete for the selected footprint and tied to the same
+process/target/image epochs. Different sections may have different relocations;
+there is no image-wide bias fallback. Repeated-load ambiguity revokes affected
+bindings. Receipt shape checks do not independently validate the external claims.
+The initial owner starts empty: legacy libelf/procfs navigation trust, a pathname,
+a build ID or a successful artifact open cannot populate it as qualified evidence.
+Backend/profile qualification and the live consumer's proof producer remain
+required before dispatch is available.
+
+Session stamps capture debugger session/stop/context generations, connection,
+target-configuration and image/loader revisions. They deliberately select no
+runtime instance. Resume, frame/context changes, loader notifications,
+configuration changes, disconnect and artifact closure cannot silently retarget
+an existing prepared dispatch. A qualified adapter checks its current proof
+owner and combines the stamp with the exact selected instance. Offline facts
+survive session disconnection while their artifact evidence remains valid.
+
+`runtime` checks the entire selected footprint against that section mapping.
+Watch reads require a validated nonzero object extent and an exact-size request;
+Memory ranges retain their separate explicit range contract. A retained dispatch
+guard rechecks current facts, proof ownership, context and the consumer's explicit
+authorization at admission and immediately before the controller transmits the
+first command byte. Revocation before transmission completes the request as
+stale without sending a prefix. The guard pins its proof owner and exact,
+nonreused published receipt: withdrawal followed by an otherwise identical
+publication cannot revive the old guard. Owner destruction refuses outstanding
+guards. An already partially written command remains
+indivisible; normal generation, reply-integrity and mutation-reconciliation
+contracts still apply. Guard construction, preparation and binding perform no
+debugger operation and grant no access permission.
 
 ### Native Watch reads and edits
 

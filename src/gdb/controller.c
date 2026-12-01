@@ -29,6 +29,8 @@ typedef struct {
     bool               setup;
     bool               state_query;
     bool               require_frame;
+    tb_gdb_dispatch_guard_fn guard;
+    void                  *guard_context;
 } Request_t;
 
 struct tb_gdb {
@@ -503,6 +505,32 @@ bool tb_gdb_request(TbGdb_t *gdb, const char *operation, const char *const args[
 }
 
 
+bool tb_gdb_request_guarded(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
+    TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token,
+    tb_gdb_dispatch_guard_fn guard, void *guard_context)
+{
+    if (!guard || !guard(guard_context))
+        return false;
+
+    uint64_t admitted;
+    if (!tb_gdb_request(gdb, operation, args, count, scope, cookie, timeout_ms, &admitted))
+        return false;
+
+    for (size_t i = 0; i < TB_GDB_MAX_PENDING; ++i) {
+        Request_t *request = &gdb->requests[i];
+        if (request->wire && request->token == admitted) {
+            request->guard         = guard;
+            request->guard_context = guard_context;
+            if (token)
+                *token = admitted;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
 bool tb_gdb_reserve(TbGdb_t *gdb, uint64_t cookie)
 {
     if (!gdb || !cookie || gdb->closing || gdb->reserved_cookie || tb_gdb_pending(gdb) ||
@@ -863,7 +891,8 @@ static void write_commands(TbGdb_t *gdb)
 
     while (!gdb->closing && gdb->input >= 0 && budget != 0 && (next = next_write(gdb)) >= 0) {
         Request_t *request = &gdb->requests[next];
-        if (request->written == 0 && obsolete(gdb, request)) {
+        if (request->written == 0 && (obsolete(gdb, request) ||
+            (request->guard && !request->guard(request->guard_context)))) {
             complete(gdb, request, TB_GDB_STALE, NULL);
             continue;
         }

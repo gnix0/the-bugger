@@ -84,6 +84,17 @@ bool tb_gdb_start(TbGdb_t *gdb, const char *executable, unsigned startup_ms);
 bool tb_gdb_request(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
                     TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token);
 
+/* Optional consumer guard for separately authorized native actions. Checked
+ * before admission and immediately before the first command byte is written.
+ * False at transmission yields STALE without transmitting a prefix. A partially
+ * written command remains indivisible; its eventual result still needs normal
+ * generation/integrity validation. Guard and context are borrowed unchanged
+ * through the matching completion callback. No reentry, mutation or I/O in guard. */
+typedef bool (*tb_gdb_dispatch_guard_fn)(void *context);
+bool tb_gdb_request_guarded(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
+    TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token,
+    tb_gdb_dispatch_guard_fn guard, void *guard_context);
+
 /* Reserve an idle connection for one owner of an untagged stream transaction.
  * Other public requests fail without enqueueing until that owner releases it.
  * Acquire/release outside callbacks; shutdown and a new session remain usable. */

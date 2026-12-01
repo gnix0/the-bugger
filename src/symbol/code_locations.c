@@ -77,21 +77,46 @@ static TbSymbolCodeLocationsStatus_e resolve(TbSymbolCodeFact_t fact, TbSymbolCo
         return TB_SYMBOL_CODE_LOCATIONS_MALFORMED;
     if (!value)
         return TB_SYMBOL_CODE_LOCATIONS_DEPENDENCY;
-    if (!binding_matches(value->binding, root, TB_SYMBOL_TABLE_ADDRESSES, byte_order) ||
-        addresses->section_index != value->binding.section_index ||
+    if (addresses->section_index != value->binding.section_index ||
         addresses->contribution_index != value->binding.contribution_index ||
-        !same_table(addresses->table, value->binding.table) ||
-        !same_table(value->entry.table, value->binding.table)) {
+        !same_table(addresses->table, value->binding.table)) {
         return TB_SYMBOL_CODE_LOCATIONS_INVALID;
     }
 
-    uint64_t offset;
-    if (value->entry.index != fact.value ||
-        !tb_symbol_indexed_table_offset(&value->entry.table, fact.value, &offset) ||
-        value->entry.offset != offset || value->entry.target_offset != UINT64_MAX) {
+    return tb_symbol_code_locations_address(root, *value, (TbSymbolAddressSelection_t) {
+        .index      = fact.value,
+        .byte_order = byte_order
+    }, resolved);
+}
+
+
+TbSymbolCodeLocationsStatus_e tb_symbol_code_locations_address(TbSymbolCodeView_t root,
+    TbSymbolTableValueView_t value, TbSymbolAddressSelection_t selection, uint64_t *address)
+{
+    uint64_t index = selection.index;
+    if (!address || !binding_matches(value.binding, root, TB_SYMBOL_TABLE_ADDRESSES, selection.byte_order) ||
+        !same_table(value.entry.table, value.binding.table)) {
         return TB_SYMBOL_CODE_LOCATIONS_INVALID;
     }
-    *resolved = value->entry.value;
+    if (value.binding.table.segment_bytes)
+        return TB_SYMBOL_CODE_LOCATIONS_UNSUPPORTED;
+    if (index >= value.binding.table.count)
+        return TB_SYMBOL_CODE_LOCATIONS_MALFORMED;
+
+    uint64_t offset;
+    if (value.entry.index != index ||
+        !tb_symbol_indexed_table_offset(&value.entry.table, index, &offset) ||
+        value.entry.offset != offset || value.entry.target_offset != UINT64_MAX) {
+        return TB_SYMBOL_CODE_LOCATIONS_INVALID;
+    }
+
+    unsigned width = root.unit.address_bytes;
+    if (width != 1 && width != 2 && width != 4 && width != 8)
+        return TB_SYMBOL_CODE_LOCATIONS_UNSUPPORTED;
+    if (width < 8 && value.entry.value >= (UINT64_C(1) << (width * 8U)))
+        return TB_SYMBOL_CODE_LOCATIONS_MALFORMED;
+
+    *address = value.entry.value;
 
     return TB_SYMBOL_CODE_LOCATIONS_COMPLETE;
 }

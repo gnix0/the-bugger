@@ -398,10 +398,42 @@ static void resources(const char *peer)
     puts("PASS M04 repeated lifecycle, descriptor isolation/exhaustion, literal paths, closed stdio and unrelated child survival");
 }
 
+
+static bool dispatch_allowed(void *context)
+{
+    return *(bool *)context;
+}
+
+
+static void dispatch_guards(const char *peer)
+{
+    Observer observer = create();
+    start(&observer, peer, "normal");
+    bool allowed = false;
+    size_t replies = observer.replies;
+    CHECK(!tb_gdb_request_guarded(observer.gdb, "-echo", NULL, 0, TB_GDB_SESSION, 17, 1500,
+                                  NULL, dispatch_allowed, &allowed));
+    CHECK(!tb_gdb_pending(observer.gdb));
+    allowed = true;
+    CHECK(tb_gdb_request_guarded(observer.gdb, "-echo", NULL, 0, TB_GDB_SESSION, 18, 1500,
+                                 NULL, dispatch_allowed, &allowed));
+    allowed = false;
+    pending_done(&observer);
+    CHECK(observer.stale == 1 && observer.replies == replies);
+    allowed = true;
+    CHECK(tb_gdb_request_guarded(observer.gdb, "-echo", NULL, 0, TB_GDB_SESSION, 19, 1500,
+                                 NULL, dispatch_allowed, &allowed));
+    pending_done(&observer);
+    CHECK(observer.replies == replies + 1);
+    destroy(&observer);
+    puts("PASS admission and final transmission guards reject revoked operations without sending commands");
+}
+
 int main(int argc, char *argv[])
 {
     CHECK(argc == 2);
     CHECK(tb_gdb_create(NULL, NULL) == NULL && tb_gdb_destroy(NULL));
+    dispatch_guards(argv[1]);
     reservation(argv[1]); normal(argv[1]); timeouts(argv[1]); startup_failures(argv[1]);
     transport_failures(argv[1]); pressure(argv[1]); interruptions(argv[1]); resources(argv[1]);
     CHECK(unsetenv("TB_FAKE_MODE") == 0);

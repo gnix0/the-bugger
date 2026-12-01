@@ -330,8 +330,52 @@ static void legacy_and_absence(void)
 }
 
 
+static void selected_address_entry(void)
+{
+    fixture(8, 4, TB_SYMBOL_LITTLE_ENDIAN);
+    uint64_t address = UINT64_MAX;
+    CHECK(tb_symbol_code_locations_address(selection.root, low_value, (TbSymbolAddressSelection_t) {
+        .index      = 0,
+        .byte_order = selection.byte_order
+    }, &address) == TB_SYMBOL_CODE_LOCATIONS_COMPLETE);
+    CHECK(address == low_value.entry.value);
+
+    TbSymbolTableValueView_t wrong = low_value;
+    ++wrong.binding.base.selection.unit_offset;
+    address = UINT64_MAX;
+    CHECK(tb_symbol_code_locations_address(selection.root, wrong, (TbSymbolAddressSelection_t) {
+        .index      = 0,
+        .byte_order = selection.byte_order
+    }, &address) == TB_SYMBOL_CODE_LOCATIONS_INVALID);
+    CHECK(address == UINT64_MAX);
+    wrong = low_value;
+    ++wrong.entry.offset;
+    CHECK(tb_symbol_code_locations_address(selection.root, wrong, (TbSymbolAddressSelection_t) {
+        .index      = 0,
+        .byte_order = selection.byte_order
+    }, &address) == TB_SYMBOL_CODE_LOCATIONS_INVALID);
+    CHECK(tb_symbol_code_locations_address(selection.root, low_value, (TbSymbolAddressSelection_t) {
+        .index      = low_value.binding.table.count,
+        .byte_order = selection.byte_order
+    }, &address) ==
+          TB_SYMBOL_CODE_LOCATIONS_MALFORMED);
+    CHECK(tb_symbol_code_locations_address(selection.root, low_value, (TbSymbolAddressSelection_t) {
+        .index      = 1,
+        .byte_order = selection.byte_order
+    }, &address) == TB_SYMBOL_CODE_LOCATIONS_INVALID);
+    wrong = low_value;
+    wrong.binding.table.segment_bytes = 1;
+    wrong.entry.table = wrong.binding.table;
+    CHECK(tb_symbol_code_locations_address(selection.root, wrong, (TbSymbolAddressSelection_t) {
+        .index      = 0,
+        .byte_order = selection.byte_order
+    }, &address) == TB_SYMBOL_CODE_LOCATIONS_UNSUPPORTED);
+}
+
+
 int main(void)
 {
+    selected_address_entry();
     indexed_and_direct();
     exact_dependencies();
     lists();

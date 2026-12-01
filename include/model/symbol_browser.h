@@ -4,6 +4,8 @@
 #include "model/source_preview.h"
 #include "symbol/catalog_plan.h"
 #include "symbol/detail_results.h"
+#include "symbol/prepare_results.h"
+#include "symbol/runtime_images.h"
 #include "symbol/policy.h"
 
 typedef struct tb_symbol_browser TbSymbolBrowser_t;
@@ -111,6 +113,20 @@ bool tb_symbol_browser_detail_inline(const TbSymbolBrowser_t *browser, TbSymbolB
                                      TbSymbolDetailInline_t *instance);
 TbSymbolOutcome_e tb_symbol_browser_detail_outcome(const TbSymbolBrowser_t *browser, size_t pane);
 TbSymbolOutcome_e tb_symbol_browser_query_outcome(const TbSymbolBrowser_t *browser, size_t pane);
+
+/* Explicit inert action preparation for the exact selected row. Shares the
+ * pane's detail/preparation slot; Busy preserves prior facts. Source uses an
+ * explicitly selected full source derivation from current details instead.
+ * Returned handles are independently retained; callers release them. */
+/* Qualified adapters alone populate this proof owner. It starts empty and
+ * does not promote the existing debugger image-navigation trust model. */
+TbSymbolRuntimeImages_t *tb_symbol_browser_runtime_images(TbSymbolBrowser_t *browser);
+TbSymbolOutcome_e tb_symbol_browser_prepare(TbSymbolBrowser_t *browser, TbSymbolBrowserPosition_t position,
+    TbSymbolPrepareAction_e action);
+TbSymbolPreparedFact_t *tb_symbol_browser_prepared(const TbSymbolBrowser_t *browser, size_t pane);
+TbSymbolOutcome_e tb_symbol_browser_prepare_outcome(const TbSymbolBrowser_t *browser, size_t pane);
+TbSymbolOutcome_e tb_symbol_browser_prepare_source(TbSymbolBrowser_t *browser,
+    TbSymbolBrowserPosition_t position, TbSymbolPreparedFact_t **fact);
 
 /* Explicit native Source browsing into an independently owned destination.
  * A NULL local_path uses the exact recorded absolute path; a supplied complete

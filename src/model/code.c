@@ -3254,3 +3254,9 @@ const TbSourceRule_t *tb_code_effective_rule(const TbCode_t *code, size_t index)
 {
     return index < code->rule_count ? &code->effective_rules[index] : NULL;
 }
+
+
+uint64_t tb_code_image_revision(const TbCode_t *code)
+{
+    return code ? tb_images_revision(code->images) : 0;
+}

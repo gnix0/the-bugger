@@ -1925,6 +1925,37 @@ independent. See the [workflow](tutorial/07-source_and_disassembly.md#offline-sy
 [verification record](validation.md#se11-offline-discovery-ui--2026-12-01).
 Live native consumers, native saved intent and F07 acceptance remain separate.
 
+### Native runtime preparation (SE12)
+
+The browser exposes explicit inert preparation for the selected physical record,
+sharing a bounded per-pane slot with details. `symbol/record_prepare` reuses the
+frozen ELF/DWARF inventory, semantic lookup and CU-specific address tables.
+`prepare_results` requires the complete captured receipt and helper-release proof
+before publishing independently owned `prepared` facts. Recorded Source retains
+its exact path/line derivation; code/data actions retain artifact coordinates.
+No native preparation request performs GDB evaluation, target access or symbol
+reload. Helper restart preserves current facts; artifact/evidence invalidation
+removes eligibility without rebinding a name or reopened path.
+
+`symbol/runtime_images` owns independent artifact-correspondence, selected-instance
+and section-mapping receipts from qualified adapters. It does not upgrade the
+existing `model/images` libelf/procfs navigation evidence. Reviewed and backend
+profiles remain distinct, repeated-load ambiguity is unavailable, and each
+section has its own checked relocation. This owner starts empty; external proof
+qualification is required before any live consumer can resolve a binding.
+
+Session stamps combine actual debugger generations with connection, target and
+image/loader revisions while selecting no instance themselves. Runtime guards
+recheck exact facts, current proof ownership, complete footprint and separate
+consumer authorization. The controller checks a guard both at admission and
+before transmitting the first command byte. Guards retain the proof owner and
+nonreused receipt; withdraw/republication cannot reactivate an old dispatch.
+Failed checks send no command prefix;
+partially transmitted commands retain ordinary reconciliation requirements.
+Native Watch/scalar reads, Memory drafts and exact Source/DSO actions remain their
+separate consumer gates. See the [authoritative contract](native-symbol-engine.md#runtime-preparation-foundation-se12)
+and [verification coverage](testing.md#native-runtime-preparation-se12).
+
 ### Event loop and text rendering
 
 The UI uses nonblocking ncurses input and polls terminal/backend/PTY/pidfd

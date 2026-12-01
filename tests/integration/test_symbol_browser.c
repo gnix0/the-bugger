@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier) -- Explicit fixture paths. */
 #include "model/symbol_browser.h"
+#include "gdb/controller.h"
 #include "symbol/worker.h"
 #include "../support/check.h"
 
@@ -192,6 +193,30 @@ static TbSourcePreviewView_t wait_source(Fixture_t *fixture, size_t pane)
         CHECK(tb_symbol_browser_source_view(fixture->browser, pane, &view) && !view.historical);
         return view;
     }
+}
+
+
+static TbSymbolPreparedFact_t *wait_prepared(Fixture_t *fixture, size_t pane)
+{
+    uint64_t deadline = tb_gdb_now_ms() + 20000;
+    while (tb_gdb_now_ms() < deadline) {
+        pump(fixture);
+        TbSymbolOutcome_e outcome = tb_symbol_browser_prepare_outcome(fixture->browser, pane);
+        if (outcome == TB_SYMBOL_PENDING)
+            continue;
+        if (outcome != TB_SYMBOL_SUCCESS)
+            fprintf(stderr, "Preparation pane %zu failed: %u; helper %s\n", pane, outcome,
+                    tb_symbol_helper_error(fixture->helper));
+        CHECK(outcome == TB_SYMBOL_SUCCESS);
+        TbSymbolPreparedFact_t *fact = tb_symbol_browser_prepared(fixture->browser, pane);
+        CHECK(fact);
+        return fact;
+    }
+    fprintf(stderr, "Preparation timed out: helper %u, %zu jobs: %s\n",
+            tb_symbol_helper_state(fixture->helper), tb_symbol_helper_jobs(fixture->helper),
+            tb_symbol_helper_error(fixture->helper));
+    CHECK(false);
+    return NULL;
 }
 
 
@@ -536,6 +561,30 @@ static void inspect(Fixture_t *fixture, const char *path)
                                           &source));
     CHECK(source.has_line && source.path.bytes);
     source_checks(fixture, left_detail, source);
+    TbSymbolPreparedFact_t *recorded = NULL;
+    CHECK(tb_symbol_browser_prepare_source(fixture->browser, (TbSymbolBrowserPosition_t) {
+        .pane = 0,
+        .item = 0
+    }, &recorded) == TB_SYMBOL_SUCCESS);
+    TbSymbolPreparedView_t prepared_view;
+    CHECK(tb_symbol_prepared_view(recorded, &prepared_view));
+    CHECK(prepared_view.action == TB_SYMBOL_PREPARE_SOURCE && prepared_view.location.line == source.line);
+    CHECK(tb_symbol_record_equal(&prepared_view.location.source_record, &source.owner) &&
+          prepared_view.location.source_derivation == source.derivation);
+    CHECK(tb_symbol_browser_prepare(fixture->browser, (TbSymbolBrowserPosition_t) {
+        .pane = 0,
+        .item = 0
+    }, TB_SYMBOL_PREPARE_MEMORY) == TB_SYMBOL_SUCCESS);
+    CHECK(tb_symbol_browser_details(fixture->browser, (TbSymbolBrowserPosition_t) {
+        .pane = 0,
+        .item = 0
+    }) == TB_SYMBOL_RESOURCE_FAILURE);
+    TbSymbolPreparedFact_t *data_location = wait_prepared(fixture, 0);
+    CHECK(tb_symbol_prepared_view(data_location, &prepared_view));
+    CHECK(prepared_view.action == TB_SYMBOL_PREPARE_MEMORY &&
+          prepared_view.location.kind == TB_SYMBOL_PREPARE_DATA && prepared_view.location.address &&
+          tb_symbol_record_equal(&prepared_view.location.record, &left_detail.record));
+
 
     CHECK(tb_symbol_browser_source(fixture->browser,
                                    (TbSymbolBrowserPosition_t) {
@@ -633,6 +682,11 @@ static void inspect(Fixture_t *fixture, const char *path)
     CHECK(instance.status[1] == TB_SYMBOL_CONSTANT_FOUND && instance.coordinates[1]);
 
     CHECK(tb_symbol_browser_close(fixture->browser, first));
+    CHECK(!tb_symbol_prepared_view(recorded, &prepared_view));
+    CHECK(!tb_symbol_prepared_view(data_location, &prepared_view));
+    tb_symbol_prepared_release(recorded);
+    tb_symbol_prepared_release(data_location);
+
     bool historical;
     CHECK(tb_symbol_browser_view(fixture->browser, 0, &left, &historical) && historical);
     CHECK(tb_symbol_browser_view(fixture->browser, 2, &left, &historical) && historical);
@@ -653,6 +707,14 @@ static void inspect(Fixture_t *fixture, const char *path)
     request.filters.provenance = TB_SYMBOL_SEARCH_SYMTAB | TB_SYMBOL_SEARCH_DYNSYM;
     CHECK(tb_symbol_browser_search(fixture->browser, 1, request) == TB_SYMBOL_SUCCESS);
     CHECK(wait_query(fixture, 1).total == 2);
+    CHECK(tb_symbol_browser_prepare(fixture->browser, (TbSymbolBrowserPosition_t) {
+        .pane = 1,
+        .item = 0
+    }, TB_SYMBOL_PREPARE_WATCH) == TB_SYMBOL_SUCCESS);
+    TbSymbolPreparedFact_t *elf_location = wait_prepared(fixture, 1);
+    CHECK(tb_symbol_prepared_view(elf_location, &prepared_view));
+    CHECK(prepared_view.location.record.kind == TB_SYMBOL_RECORD_SYMTAB && prepared_view.location.bytes == 4);
+    tb_symbol_prepared_release(elf_location);
     CHECK(tb_symbol_browser_close(fixture->browser, second));
     for (unsigned i = 0; i < 10000 && tb_symbol_browser_count(fixture->browser); ++i)
         pump(fixture);
@@ -782,11 +844,120 @@ static void companion(Fixture_t *fixture, const char *primary_path)
 }
 
 
+static void prepare_locations(Fixture_t *fixture, const char *path, bool indexed)
+{
+    uint64_t context = open_artifact(fixture, path);
+    TbSymbolBrowserSearch_t request = search_request(context, "duplicate_counter");
+    CHECK(tb_symbol_browser_search(fixture->browser, 0, request) == TB_SYMBOL_SUCCESS);
+    CHECK(wait_query(fixture, 0).total == 2);
+    CHECK(tb_symbol_browser_prepare(fixture->browser, (TbSymbolBrowserPosition_t) {0},
+                                    TB_SYMBOL_PREPARE_MEMORY) == TB_SYMBOL_SUCCESS);
+    tb_symbol_browser_cancel(fixture->browser, 0);
+    uint64_t cancelled_deadline = tb_gdb_now_ms() + 3000;
+    while (tb_symbol_browser_prepare_outcome(fixture->browser, 0) == TB_SYMBOL_PENDING &&
+           tb_gdb_now_ms() < cancelled_deadline)
+        pump(fixture);
+    CHECK(tb_symbol_browser_prepare_outcome(fixture->browser, 0) == TB_SYMBOL_CANCELLED);
+    CHECK(!tb_symbol_browser_prepared(fixture->browser, 0));
+
+    TbSymbolPreparedFact_t *facts[2];
+    TbSymbolPreparedView_t views[2];
+    for (size_t i = 0; i < 2; ++i) {
+        TbSymbolBrowserPosition_t position = {
+            .pane = 0,
+            .item = i
+        };
+        CHECK(tb_symbol_browser_prepare(fixture->browser, position, TB_SYMBOL_PREPARE_MEMORY) ==
+              TB_SYMBOL_SUCCESS);
+        CHECK(tb_symbol_browser_details(fixture->browser, position) == TB_SYMBOL_RESOURCE_FAILURE);
+        facts[i] = wait_prepared(fixture, 0);
+        CHECK(tb_symbol_prepared_view(facts[i], &views[i]));
+        CHECK(views[i].capture.context == context && views[i].location.kind == TB_SYMBOL_PREPARE_DATA);
+        if (indexed) {
+            const TbSymbolEvidenceClaim_t *claims;
+            size_t count;
+            CHECK(tb_symbol_prepared_claims(facts[i], &claims, &count) && count == 2);
+            CHECK(claims[1].kind == TB_SYMBOL_CLAIM_ADDRESS_TABLE && claims[1].length == 8 &&
+                  claims[1].section != claims[0].section);
+        }
+    }
+    CHECK(!tb_symbol_record_equal(&views[0].location.record, &views[1].location.record));
+    CHECK(views[0].location.address != views[1].location.address);
+
+    CHECK(tb_symbol_browser_details(fixture->browser, (TbSymbolBrowserPosition_t) {0}) == TB_SYMBOL_SUCCESS);
+    TbSymbolDetailView_t detail = wait_details(fixture, 0);
+    CHECK(detail.sources);
+    TbSymbolPreparedFact_t *source = NULL;
+    TbSymbolOutcome_e source_outcome = tb_symbol_browser_prepare_source(fixture->browser,
+        (TbSymbolBrowserPosition_t) {0}, &source);
+    TbSymbolPreparedView_t source_view;
+    if (indexed) {
+        /* The existing Source profile treats declaration file zero as absent;
+         * Clang uses it here. Indexed storage preparation remains independent. */
+        CHECK(source_outcome == TB_SYMBOL_UNSUPPORTED && !source);
+    } else {
+        CHECK(source_outcome == TB_SYMBOL_SUCCESS);
+        CHECK(tb_symbol_prepared_view(source, &source_view) && source_view.location.path && source_view.location.line);
+    }
+
+    request = search_request(context, "symbol_result");
+    request.filters.provenance = TB_SYMBOL_SEARCH_SYMTAB;
+    CHECK(tb_symbol_browser_search(fixture->browser, 0, request) == TB_SYMBOL_SUCCESS);
+    CHECK(wait_query(fixture, 0).total == 1);
+    CHECK(tb_symbol_browser_prepare(fixture->browser, (TbSymbolBrowserPosition_t) {0},
+                                    TB_SYMBOL_PREPARE_WATCH) == TB_SYMBOL_SUCCESS);
+    TbSymbolPreparedFact_t *elf = wait_prepared(fixture, 0);
+    TbSymbolPreparedView_t elf_view;
+    CHECK(tb_symbol_prepared_view(elf, &elf_view) && elf_view.location.bytes == 4 &&
+          elf_view.location.record.kind == TB_SYMBOL_RECORD_SYMTAB);
+
+    request = search_request(context, "main");
+    request.filters.name.mode = TB_SYMBOL_MATCH_EXACT;
+    CHECK(tb_symbol_browser_search(fixture->browser, 0, request) == TB_SYMBOL_SUCCESS);
+    CHECK(wait_query(fixture, 0).total == 1);
+    CHECK(tb_symbol_browser_prepare(fixture->browser, (TbSymbolBrowserPosition_t) {0},
+                                    TB_SYMBOL_PREPARE_DISASSEMBLY) == TB_SYMBOL_SUCCESS);
+    TbSymbolPreparedFact_t *code = wait_prepared(fixture, 0);
+    TbSymbolPreparedView_t code_view;
+    CHECK(tb_symbol_prepared_view(code, &code_view) && code_view.location.kind == TB_SYMBOL_PREPARE_CODE);
+
+    /* Helper cache/lifetime is independent of retained validated facts. */
+    tb_symbol_helper_close(fixture->helper);
+    uint64_t deadline = tb_gdb_now_ms() + 3000;
+    while (tb_symbol_helper_state(fixture->helper) != TB_SYMBOL_HELPER_IDLE && tb_gdb_now_ms() < deadline)
+        pump(fixture);
+    CHECK(tb_symbol_helper_state(fixture->helper) == TB_SYMBOL_HELPER_IDLE);
+    CHECK(tb_symbol_prepared_view(facts[0], &views[0]));
+    if (source)
+        CHECK(tb_symbol_prepared_view(source, &source_view));
+    CHECK(tb_symbol_browser_restart(fixture->browser));
+    deadline = tb_gdb_now_ms() + 3000;
+    while (tb_symbol_helper_state(fixture->helper) != TB_SYMBOL_HELPER_READY && tb_gdb_now_ms() < deadline)
+        pump(fixture);
+    CHECK(tb_symbol_helper_state(fixture->helper) == TB_SYMBOL_HELPER_READY);
+    CHECK(tb_symbol_prepared_view(elf, &elf_view) && tb_symbol_prepared_view(code, &code_view));
+
+    CHECK(tb_symbol_browser_close(fixture->browser, context));
+    CHECK(!tb_symbol_prepared_view(facts[0], &views[0]) && !tb_symbol_prepared_view(source, &source_view));
+    CHECK(!tb_symbol_prepared_view(elf, &elf_view) && !tb_symbol_prepared_view(code, &code_view));
+    tb_symbol_prepared_release(facts[0]);
+    tb_symbol_prepared_release(facts[1]);
+    tb_symbol_prepared_release(source);
+    tb_symbol_prepared_release(elf);
+    tb_symbol_prepared_release(code);
+    deadline = tb_gdb_now_ms() + 3000;
+    while (tb_symbol_browser_count(fixture->browser) && tb_gdb_now_ms() < deadline)
+        pump(fixture);
+    CHECK(!tb_symbol_browser_count(fixture->browser));
+    puts("PASS exact DWARF/ELF preparation, independent facts, shared slot and restart/closure lifetimes");
+}
+
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--symbol-worker"))
         return tb_symbol_worker_main(3);
-    CHECK(argc == 3);
+    CHECK(argc == 3 || (argc == 4 && !strcmp(argv[3], "--indexed-locations")));
     char *path = realpath(argv[1], NULL);
     CHECK(path);
     Fixture_t              fixture = {0};
@@ -803,16 +974,19 @@ int main(int argc, char **argv)
     CHECK(!tb_symbol_browser_count(fixture.browser));
     CHECK(tb_symbol_browser_open(fixture.browser, "relative") == TB_SYMBOL_INVALID);
     CHECK(tb_symbol_helper_state(fixture.helper) == TB_SYMBOL_HELPER_IDLE);
-    rejected_open(&fixture, path);
-    inspect(&fixture, path);
-    char *primary_path = realpath(argv[2], NULL);
-    CHECK(primary_path);
-    companion(&fixture, primary_path);
-    free(primary_path);
-    char *self = realpath(argv[0], NULL);
-    CHECK(self);
-    reconstruct(&fixture, self);
-    free(self);
+    prepare_locations(&fixture, path, argc == 4);
+    if (!getenv("TB_SYMBOL_PREPARATION_ONLY")) {
+        rejected_open(&fixture, path);
+        inspect(&fixture, path);
+        char *primary_path = realpath(argv[2], NULL);
+        CHECK(primary_path);
+        companion(&fixture, primary_path);
+        free(primary_path);
+        char *self = realpath(argv[0], NULL);
+        CHECK(self);
+        reconstruct(&fixture, self);
+        free(self);
+    }
 
     tb_symbol_browser_shutdown(fixture.browser);
     bool destroyed = false;

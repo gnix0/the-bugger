@@ -115,6 +115,8 @@ const TbCodeView_t *tb_code_view(const TbCode_t *code, int view);
 /* Classify only the displayed instruction slice, never the last fetch request. */
 const char *tb_code_assembly_notice(const TbCode_t *code, int view, size_t first, size_t count);
 uint64_t tb_code_revision(const TbCode_t *code);
+/* Metadata epoch only; never native artifact correspondence or access authority. */
+uint64_t tb_code_image_revision(const TbCode_t *code);
 const char *tb_code_message(const TbCode_t *code);
 /* Source navigation is read-only and restricted to GDB-known files. */
 size_t tb_code_file_count(const TbCode_t *code);

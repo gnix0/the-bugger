@@ -1,5 +1,6 @@
 #include "discovery_internal.h"
 #include "symbol/record_details.h"
+#include "symbol/record_prepare.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -47,6 +48,7 @@ typedef enum {
     DISCOVERY_SEARCH,
     DISCOVERY_WINDOW,
     DISCOVERY_DETAILS,
+    DISCOVERY_PREPARE,
     DISCOVERY_DONE
 } DiscoveryPhase_e;
 
@@ -75,6 +77,7 @@ struct tb_symbol_discovery_work {
     TbSymbolElfCatalog_t           *elf;
     TbSymbolDwarfCatalog_t         *dwarf;
     TbSymbolRecordDetails_t        *details;
+    TbSymbolRecordPrepare_t        *prepare;
     TbSymbolRecordId_t              selected;
     TbSymbolPattern_t              *name;
     TbSymbolPattern_t              *path;
@@ -218,7 +221,8 @@ TbSymbolDiscoveryWork_t *tb_symbol_discovery_work_create(TbSymbolDiscovery_t *ow
          operation != TB_SYMBOL_OPERATION_DISCOVERY_QUERY &&
          operation != TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
          operation != TB_SYMBOL_OPERATION_DISCOVERY_MERGED &&
-         operation != TB_SYMBOL_OPERATION_DISCOVERY_DETAILS)) {
+         operation != TB_SYMBOL_OPERATION_DISCOVERY_DETAILS &&
+         operation != TB_SYMBOL_OPERATION_RECORD_PREPARE)) {
         return NULL;
     }
 
@@ -233,7 +237,8 @@ TbSymbolDiscoveryWork_t *tb_symbol_discovery_work_create(TbSymbolDiscovery_t *ow
     work->descriptor     = -1;
     work->failure.record = UINT64_MAX;
     ++owner->works;
-    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) {
+    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
+        operation == TB_SYMBOL_OPERATION_RECORD_PREPARE) {
         if (bytes < 40 + TB_SYMBOL_DISCOVERY_BUILD_BYTES) {
             work->outcome = TB_SYMBOL_MALFORMED;
             return work;
@@ -394,7 +399,8 @@ static void parse(TbSymbolDiscoveryWork_t *work)
         finish(work, outcome);
         return;
     }
-    bool detail = work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS;
+    bool detail = work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
+                  work->operation == TB_SYMBOL_OPERATION_RECORD_PREPARE;
     if (detail && (work->selected.content_id != work->build.capture.content ||
         (work->selected.kind == TB_SYMBOL_RECORD_DIE && work->build.provenance != TB_SYMBOL_SEARCH_DWARF) ||
         (work->selected.kind == TB_SYMBOL_RECORD_SYMTAB &&
@@ -578,6 +584,16 @@ static TbSymbolOutcome_e dwarf_outcome(TbSymbolDwarfCatalogStatus_e status)
 
 static void detail_init(TbSymbolDiscoveryWork_t *work, TbSymbolSectionsView_t directory)
 {
+    if (work->operation == TB_SYMBOL_OPERATION_RECORD_PREPARE) {
+        work->prepare = tb_symbol_record_prepare_create(work->build, directory, work->sources,
+            work->selected, work->descriptor, &work->temporary);
+        if (!work->prepare)
+            finish(work, TB_SYMBOL_RESOURCE_FAILURE);
+        else
+            work->phase = DISCOVERY_PREPARE;
+        return;
+    }
+
     work->details = tb_symbol_record_details_create(work->build, directory, work->sources,
         work->selected, work->descriptor, &work->temporary);
     if (!work->details)
@@ -590,7 +606,8 @@ static void detail_init(TbSymbolDiscoveryWork_t *work, TbSymbolSectionsView_t di
 static void catalog_init(TbSymbolDiscoveryWork_t *work, TbSymbolSectionsView_t directory)
 {
     TbSymbolDiscoveryBuild_t request = work->build;
-    if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS &&
+    if ((work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
+         work->operation == TB_SYMBOL_OPERATION_RECORD_PREPARE) &&
         work->selected.kind != TB_SYMBOL_RECORD_DIE) {
         detail_init(work, directory);
         return;
@@ -638,7 +655,8 @@ static void dwarf_init(TbSymbolDiscoveryWork_t *work)
         return;
     }
 
-    if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) {
+    if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
+        work->operation == TB_SYMBOL_OPERATION_RECORD_PREPARE) {
         detail_init(work, directory);
         return;
     }
@@ -684,6 +702,12 @@ static void dwarf_init(TbSymbolDiscoveryWork_t *work)
 
 static bool retire_build(TbSymbolDiscoveryWork_t *work)
 {
+    if (work->prepare) {
+        if (tb_symbol_record_prepare_discard(work->prepare))
+            work->prepare = NULL;
+        return false;
+    }
+
     if (work->details) {
         if (tb_symbol_record_details_discard(work->details))
             work->details = NULL;
@@ -865,7 +889,8 @@ TbSymbolWorkResult_t tb_symbol_discovery_work_step(TbSymbolDiscoveryWork_t *work
 
     if (work->phase != DISCOVERY_PARSE && !work->entry &&
         work->operation != TB_SYMBOL_OPERATION_DISCOVERY_MERGED &&
-        work->operation != TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) {
+        work->operation != TB_SYMBOL_OPERATION_DISCOVERY_DETAILS &&
+        work->operation != TB_SYMBOL_OPERATION_RECORD_PREPARE) {
         finish(work, TB_SYMBOL_OPERATIONAL_FAILURE);
         return (TbSymbolWorkResult_t) {
             .outcome  = work->outcome,
@@ -991,6 +1016,17 @@ TbSymbolWorkResult_t tb_symbol_discovery_work_step(TbSymbolDiscoveryWork_t *work
         }
         break;
     }
+    case DISCOVERY_PREPARE: {
+        uint64_t before = tb_symbol_record_prepare_progress(work->prepare);
+        TbSymbolOutcome_e outcome = tb_symbol_record_prepare_step(work->prepare, max_bytes);
+        advanced = before != tb_symbol_record_prepare_progress(work->prepare);
+        if (outcome != TB_SYMBOL_PENDING) {
+            if (outcome != TB_SYMBOL_SUCCESS)
+                remember_read(work, tb_symbol_record_prepare_failure(work->prepare));
+            finish(work, outcome);
+        }
+        break;
+    }
     case DISCOVERY_DETAILS: {
         uint64_t before = tb_symbol_record_details_progress(work->details);
         TbSymbolOutcome_e outcome = tb_symbol_record_details_step(work->details, max_bytes);
@@ -1052,7 +1088,13 @@ bool tb_symbol_discovery_work_result(const TbSymbolDiscoveryWork_t *work,
 {
     if (!work || !payload || !bytes || work->outcome != TB_SYMBOL_SUCCESS)
         return false;
-    if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) {
+    if (work->operation == TB_SYMBOL_OPERATION_RECORD_PREPARE) {
+        TbSymbolMatchText_t view;
+        if (!tb_symbol_record_prepare_payload(work->prepare, &view))
+            return false;
+        *payload = view.data;
+        *bytes = view.bytes;
+    } else if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) {
         TbSymbolMatchText_t view;
         if (!tb_symbol_record_details_payload(work->details, &view))
             return false;

@@ -1,6 +1,7 @@
 #ifndef THE_BUGGER_SESSION_H
 #define THE_BUGGER_SESSION_H
 
+#include "symbol/runtime.h"
 #include "gdb/controller.h"
 #include "model/context.h"
 #include "model/code.h"
@@ -141,6 +142,12 @@ int tb_session_timeout(const TbSession_t *native, int maximum_ms);
 TbSessionState_e tb_session_state(const TbSession_t *native);
 const char *tb_session_state_name(const TbSession_t *native);
 const char *tb_session_message(const TbSession_t *native);
+/* Current metadata revocation stamp for qualified native-symbol adapters. No
+ * instance is selected here: the adapter independently establishes that exact
+ * instance and its artifact/section mapping proofs. Session/image changes and
+ * execution/context transitions invalidate captured dispatches. This performs
+ * no filesystem access, debugger request, runtime resolution or authorization. */
+bool tb_session_symbol_runtime_context(const TbSession_t *session, TbSymbolRuntimeContext_t *context);
 uint64_t tb_session_revision(const TbSession_t *native);
 size_t tb_session_log_count(const TbSession_t *native);
 const char *tb_session_log_line(const TbSession_t *native, size_t row);
