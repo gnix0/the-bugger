@@ -280,6 +280,24 @@ bool tb_symbol_results_close(TbSymbolResults_t *owner)
 }
 
 
+void tb_symbol_results_close_context(TbSymbolResults_t *owner, uint64_t context)
+{
+    if (!owner || !context)
+        return;
+
+    if (owner->pending && tb_symbol_query_scope_contains(owner->pending->plan->scope, context))
+        owner->pending->outcome = TB_SYMBOL_CANCELLED;
+    if (owner->published && owner->published->plan &&
+        tb_symbol_query_scope_contains(owner->published->plan->scope, context)) {
+        if (visible(owner->published))
+            owner->published->historical = true;
+        else
+            owner->published->hidden = true;
+        owner->published->cursor = 0;
+    }
+}
+
+
 void tb_symbol_results_withdraw(TbSymbolResults_t *owner)
 {
     if (!owner)

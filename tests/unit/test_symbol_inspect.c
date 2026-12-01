@@ -3,6 +3,7 @@
 #include "symbol/protocol.h"
 #include "symbol/admission.h"
 #include "symbol/symbols.h"
+#include "symbol/catalog_plan.h"
 #include "../support/check.h"
 
 #include <elf.h>
@@ -20,7 +21,7 @@ typedef struct {
     TbSymbolHelper_t       *helper;
     TbSymbolWorkIdentity_t  identity;
     TbSymbolHelperResult_t  result;
-    unsigned char          bytes[56];
+    unsigned char          bytes[TB_SYMBOL_CATALOG_PLAN_HEADER + TB_SYMBOL_CATALOG_PLAN_SCOPES * 40];
     uint64_t               process_generation;
     bool                   complete;
     bool                   retired;
@@ -224,8 +225,8 @@ static void submit(Fixture_t *fixture, uint32_t code, const Arguments_t *argumen
     TbSymbolHelperRequest_t request = {
         .identity  = fixture->identity,
         .operation = code,
-        .priority  = TB_SYMBOL_CONSTRUCTION,
-        .heavy     = true,
+        .priority  = code == TB_SYMBOL_OPERATION_BACKING_READ ? TB_SYMBOL_INTERACTIVE : TB_SYMBOL_CONSTRUCTION,
+        .heavy     = code != TB_SYMBOL_OPERATION_BACKING_READ,
         .arguments = arguments->bytes,
         .length    = arguments->length
     };
@@ -328,6 +329,30 @@ static void admitted_fixture(Fixture_t *fixture, const char *origin, const char 
     writer = open(origin, O_WRONLY | O_TRUNC | O_CLOEXEC);
     CHECK(writer >= 0 && write(writer, "changed origin", 14) == 14 && !close(writer));
 
+    arguments = (Arguments_t) {0};
+    word(&arguments, sizeof(image));
+    word(&arguments, slot);
+    word(&arguments, root.device);
+    word(&arguments, root.inode);
+    word(&arguments, offer.key.device);
+    word(&arguments, offer.key.inode);
+    word(&arguments, 0);
+    word(&arguments, sizeof(image));
+    paths(&arguments, path, NULL);
+    submit(fixture, TB_SYMBOL_OPERATION_BACKING_READ, &arguments);
+    finish(fixture, TB_SYMBOL_SUCCESS);
+    CHECK(fixture->result.descriptor < 0 && fixture->result.length == sizeof(image));
+    CHECK(!memcmp(fixture->bytes, image, sizeof(image)));
+    tb_symbol_protocol_put(arguments.bytes + 48, 17, 8);
+    tb_symbol_protocol_put(arguments.bytes + 56, 73, 8);
+    submit(fixture, TB_SYMBOL_OPERATION_BACKING_READ, &arguments);
+    finish(fixture, TB_SYMBOL_SUCCESS);
+    CHECK(fixture->result.length == 73 && !memcmp(fixture->bytes, image + 17, 73));
+    tb_symbol_protocol_put(arguments.bytes + 48, sizeof(image), 8);
+    tb_symbol_protocol_put(arguments.bytes + 56, 1, 8);
+    submit(fixture, TB_SYMBOL_OPERATION_BACKING_READ, &arguments);
+    finish(fixture, TB_SYMBOL_MALFORMED);
+
     if (slot == 1) {
         restart(fixture, executable);
         close_helper(fixture);
@@ -352,6 +377,23 @@ static void admitted_fixture(Fixture_t *fixture, const char *origin, const char 
         goto cleanup;
     }
     check_summary(fixture, UINT64_MAX);
+    arguments = (Arguments_t) {0};
+    word(&arguments, sizeof(image));
+    word(&arguments, slot);
+    word(&arguments, root.device);
+    word(&arguments, root.inode);
+    word(&arguments, offer.key.device);
+    word(&arguments, offer.key.inode);
+    paths(&arguments, path, NULL);
+    submit(fixture, TB_SYMBOL_OPERATION_CATALOG_PLAN, &arguments);
+    finish(fixture, TB_SYMBOL_SUCCESS);
+    TbSymbolCatalogRecipe_t recipe;
+    CHECK(tb_symbol_catalog_recipe_decode(fixture->bytes, fixture->result.length, &recipe));
+    CHECK(recipe.section_count == 5 && recipe.address_bytes == width && recipe.machine == EM_RISCV);
+    CHECK(recipe.names == TB_SYMBOL_SECTION_NAMES_ABSENT && !recipe.selection_count);
+    CHECK(recipe.limitations == TB_SYMBOL_CATALOG_NAMES_UNEXAMINED);
+    CHECK(recipe.byte_order == (big_endian ? TB_SYMBOL_BIG_ENDIAN : TB_SYMBOL_LITTLE_ENDIAN));
+    CHECK(fixture->result.descriptor < 0);
     arguments = inspection(path, root, slot, offer.key, 1);
     submit(fixture, TB_SYMBOL_OPERATION_ELF_VALIDATE, &arguments);
     TbSymbolOutcome_e expected = scenario == 1 ? TB_SYMBOL_MALFORMED :

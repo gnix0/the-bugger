@@ -38,6 +38,12 @@ typedef struct {
  * DISCARD_EMPTY: u64 slot, root key, path count, path.
  * ELF_VALIDATE: u64 extent, u64 slot, root key, file key, u64 selected section,
  *               path count, path. UINT64_MAX selects the directory only.
+ * CATALOG_PLAN: u64 extent, u64 slot, root key, file key, path count, path.
+ * Native section-role selection over frozen backing; catalog_plan defines the
+ * complete receipt. No indexing, origin reopening or companion discovery.
+ * BACKING_READ: u64 extent, u64 slot, root key, file key, u64 offset,
+ *               u64 count (1..65536), path count, path. Complete exact frozen
+ * span only; no origin reopening or target access. Required decoder account.
  * COMPANION_INSPECT: u64 extent, u64 slot, root key, file key, u64 basename
  * capacity (including NUL), u64 ID capacity, path count, path. Both capacities
  * are positive and bounded by companion_paths schema maxima. Decoder account

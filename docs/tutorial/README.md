@@ -61,6 +61,6 @@ The application distinguishes an observation from a current value. **STALE** mea
 
 Linux is the host platform. Recorded physical configurations cover STM32 NUCLEO-F446RE/ST-LINK, ESP32-S3/Xtensa and ESP32-C6FH4/RV32 using their matching tools. These are tested configurations, not promises about every board, probe or GDB extension. See [connection guidance](04-openocd_sessions.md) and the [validation records](../validation.md).
 
-Symbols and Peripherals are unavailable live views. There is no interactive program-input terminal, UART console, dedicated RTOS inspector, trace analyzer, automatic firmware programming or arbitrary peripheral editor. You can make supported CPU-register, integer/bool and ordinary-RAM changes through the [reviewed editing workflows](14-editing_values.md).
+[Symbols](07-source_and_disassembly.md#offline-symbols-and-recorded-source) browses explicitly opened local artifacts without target access. Peripherals remains unavailable. There is no interactive program-input terminal, UART console, dedicated RTOS inspector, trace analyzer, automatic firmware programming or arbitrary peripheral editor. You can make supported CPU-register, integer/bool and ordinary-RAM changes through the [reviewed editing workflows](14-editing_values.md).
 
 If a session or control does not behave as described, start with [Troubleshooting](19-troubleshooting.md). For a quick reminder of keys, indicators or terminology, use [Controls and glossary](20-controls_and_glossary.md).

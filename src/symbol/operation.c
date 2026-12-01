@@ -2,6 +2,7 @@
 #include "symbol/equal.h"
 #include "symbol/symbols.h"
 #include "symbol/companion_receipt.h"
+#include "symbol/catalog_plan.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -28,6 +29,9 @@ typedef enum {
     OPERATION_ELF_SECTIONS,
     OPERATION_ELF_SYMBOLS,
     OPERATION_COMPANION,
+    OPERATION_CATALOG_PLAN,
+    OPERATION_BACKING_READ,
+    OPERATION_BACKING_COPY,
     OPERATION_DONE
 } OperationPhase_e;
 
@@ -63,11 +67,14 @@ struct tb_symbol_operation {
     TbSymbolSections_t      *sections;
     TbSymbolSymbols_t       *symbols;
     TbSymbolCompanionScan_t *companion;
+    TbSymbolCatalogPlan_t   *catalog_plan;
+    TbSymbolFile_t          *reader;
+    size_t                  metadata_copied;
     TbSymbolDiscoveryWork_t *discovery;
     TbSymbolDiscovery_t     *discovery_owner;
 
-    unsigned char          *companion_result;
-    size_t                  companion_bytes;
+    unsigned char          *metadata_result;
+    size_t                  metadata_bytes;
     union {
         unsigned char result[56];
         unsigned char usage[88];
@@ -111,7 +118,9 @@ TbSymbolOperation_t *tb_symbol_operation_create(uint32_t operation, const unsign
         return state;
     }
 
-    if (operation >= TB_SYMBOL_OPERATION_DISCOVERY_BUILD) {
+    if ((operation >= TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
+         operation <= TB_SYMBOL_OPERATION_DISCOVERY_MERGED) ||
+        operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) {
         if (!budgets.discovery) {
             state->outcome = TB_SYMBOL_UNSUPPORTED;
         } else {
@@ -136,8 +145,12 @@ TbSymbolOperation_t *tb_symbol_operation_create(uint32_t operation, const unsign
     case TB_SYMBOL_OPERATION_REMOVE_STORAGE:
         state->word_count = 2;
         break;
+    case TB_SYMBOL_OPERATION_BACKING_READ:
     case TB_SYMBOL_OPERATION_COMPANION_INSPECT:
         state->word_count = 8;
+        break;
+    case TB_SYMBOL_OPERATION_CATALOG_PLAN:
+        state->word_count = 6;
         break;
     case TB_SYMBOL_OPERATION_ELF_VALIDATE:
         state->word_count = 7;
@@ -277,6 +290,8 @@ static void layout(TbSymbolOperation_t *state)
         if (!state->slots[0] || !state->slots[1] || state->bytes > INT64_MAX)
             fail(state, TB_SYMBOL_MALFORMED);
         break;
+    case TB_SYMBOL_OPERATION_BACKING_READ:
+    case TB_SYMBOL_OPERATION_CATALOG_PLAN:
     case TB_SYMBOL_OPERATION_COMPANION_INSPECT:
     case TB_SYMBOL_OPERATION_ELF_VALIDATE:
         state->bytes = state->words[0];
@@ -312,6 +327,11 @@ static void layout(TbSymbolOperation_t *state)
         break;
     }
 
+    if (state->code == TB_SYMBOL_OPERATION_BACKING_READ &&
+        (!state->words[7] || state->words[7] > TB_SYMBOL_FILE_WINDOW_BYTES ||
+         !tb_symbol_range(state->words[6], state->words[7], state->bytes))) {
+        fail(state, TB_SYMBOL_MALFORMED);
+    }
     if (state->outcome == TB_SYMBOL_PENDING)
         state->phase = OPERATION_STRINGS;
 }
@@ -386,6 +406,8 @@ static void namespace_step(TbSymbolOperation_t *state)
     case TB_SYMBOL_OPERATION_ACQUIRE:
         state->phase = OPERATION_ACQUIRE_INIT;
         break;
+    case TB_SYMBOL_OPERATION_BACKING_READ:
+    case TB_SYMBOL_OPERATION_CATALOG_PLAN:
     case TB_SYMBOL_OPERATION_COMPANION_INSPECT:
     case TB_SYMBOL_OPERATION_ELF_VALIDATE:
         state->phase = OPERATION_ELF_OPEN;
@@ -452,6 +474,20 @@ static void elf_sections(TbSymbolOperation_t *state, size_t max_bytes)
         return;
     }
 
+    if (state->code == TB_SYMBOL_OPERATION_CATALOG_PLAN) {
+        TbSymbolSectionsView_t directory;
+        if (!tb_symbol_sections_view(state->sections, &directory)) {
+            fail(state, TB_SYMBOL_OPERATIONAL_FAILURE);
+            return;
+        }
+        state->catalog_plan = tb_symbol_catalog_plan_create(directory, state->descriptors[0], state->decoder);
+        if (!state->catalog_plan)
+            fail(state, TB_SYMBOL_RESOURCE_FAILURE);
+        else
+            state->phase = OPERATION_CATALOG_PLAN;
+        return;
+    }
+
     if (state->words[6] == UINT64_MAX) {
         elf_complete(state);
         return;
@@ -494,6 +530,44 @@ static void elf_symbols(TbSymbolOperation_t *state, size_t max_bytes)
 }
 
 
+static void catalog_plan_step(TbSymbolOperation_t *state, size_t max_bytes)
+{
+    TbSymbolOutcome_e outcome = tb_symbol_catalog_plan_step(state->catalog_plan, max_bytes);
+    if (outcome == TB_SYMBOL_SUCCESS) {
+        TbSymbolCatalogRecipe_t recipe;
+        if (!tb_symbol_catalog_plan_view(state->catalog_plan, &recipe)) {
+            fail(state, TB_SYMBOL_OPERATIONAL_FAILURE);
+            return;
+        }
+
+        size_t bytes = tb_symbol_catalog_recipe_bytes(&recipe);
+        if (!bytes || !tb_symbol_budget_reserve(state->decoder, bytes)) {
+            fail(state, TB_SYMBOL_RESOURCE_FAILURE);
+            return;
+        }
+        state->metadata_result = malloc(bytes);
+        if (!state->metadata_result) {
+            (void)tb_symbol_budget_release(state->decoder, bytes);
+            fail(state, TB_SYMBOL_RESOURCE_FAILURE);
+            return;
+        }
+
+        state->metadata_bytes = bytes;
+        if (!tb_symbol_catalog_recipe_encode(&recipe, state->metadata_result, bytes)) {
+            fail(state, TB_SYMBOL_MALFORMED);
+            return;
+        }
+        state->result_length = bytes;
+        fail(state, TB_SYMBOL_SUCCESS);
+    } else if (outcome != TB_SYMBOL_PENDING) {
+        TbSymbolFileFailure_t failure = tb_symbol_catalog_plan_failure(state->catalog_plan);
+        state->detail = TB_SYMBOL_DETAIL_ELF_SELECTION | (uint32_t)failure.reason;
+        state->system_error = failure.system_error;
+        fail(state, outcome);
+    }
+}
+
+
 static void companion_step(TbSymbolOperation_t *state, size_t max_bytes)
 {
     TbSymbolOutcome_e outcome = tb_symbol_companion_scan_step(state->companion, max_bytes);
@@ -510,15 +584,15 @@ static void companion_step(TbSymbolOperation_t *state, size_t max_bytes)
             return;
         }
 
-        state->companion_result = malloc(bytes);
-        if (!state->companion_result) {
+        state->metadata_result = malloc(bytes);
+        if (!state->metadata_result) {
             (void)tb_symbol_budget_release(state->decoder, bytes);
             fail(state, TB_SYMBOL_RESOURCE_FAILURE);
             return;
         }
 
-        state->companion_bytes = bytes;
-        if (!tb_symbol_companion_receipt_encode(&view, state->companion_result, bytes)) {
+        state->metadata_bytes = bytes;
+        if (!tb_symbol_companion_receipt_encode(&view, state->metadata_result, bytes)) {
             fail(state, TB_SYMBOL_OPERATIONAL_FAILURE);
             return;
         }
@@ -652,6 +726,8 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
         break;
     case OPERATION_NAMESPACE_INIT: {
         if ((state->code == TB_SYMBOL_OPERATION_ELF_VALIDATE ||
+             state->code == TB_SYMBOL_OPERATION_BACKING_READ ||
+             state->code == TB_SYMBOL_OPERATION_CATALOG_PLAN ||
              state->code == TB_SYMBOL_OPERATION_COMPANION_INSPECT) && !state->decoder) {
             state->detail = TB_SYMBOL_DETAIL_ELF_DISABLED;
             fail(state, TB_SYMBOL_UNSUPPORTED);
@@ -744,6 +820,31 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
         }
         break;
     case OPERATION_ELF_INIT:
+        if (state->code == TB_SYMBOL_OPERATION_BACKING_READ) {
+            state->reader = tb_symbol_file_create(state->files[0], state->descriptors[0], state->decoder);
+            size_t bytes = (size_t)state->words[7];
+            if (!bytes || bytes > TB_SYMBOL_FILE_WINDOW_BYTES || !state->reader ||
+                !tb_symbol_budget_reserve(state->decoder, bytes)) {
+                fail(state, TB_SYMBOL_RESOURCE_FAILURE);
+                break;
+            }
+            state->metadata_result = malloc(bytes);
+            if (!state->metadata_result) {
+                (void)tb_symbol_budget_release(state->decoder, bytes);
+                fail(state, TB_SYMBOL_RESOURCE_FAILURE);
+                break;
+            }
+            state->metadata_bytes = bytes;
+            if (!tb_symbol_file_request(state->reader, (TbSymbolFileRange_t) {
+                .offset = state->words[6],
+                .bytes  = bytes
+            })) {
+                fail(state, TB_SYMBOL_MALFORMED);
+            } else {
+                state->phase = OPERATION_BACKING_READ;
+            }
+            break;
+        }
         if (state->code == TB_SYMBOL_OPERATION_COMPANION_INSPECT) {
             state->companion = tb_symbol_companion_scan_create(state->files[0], state->descriptors[0],
                 (size_t)state->words[6], (size_t)state->words[7], state->decoder);
@@ -784,6 +885,39 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
         else
             fail(state, TB_SYMBOL_SUCCESS);
         break;
+    case OPERATION_BACKING_READ: {
+        TbSymbolOutcome_e outcome = tb_symbol_file_step(state->reader, max_bytes);
+        if (outcome == TB_SYMBOL_SUCCESS) {
+            state->phase = OPERATION_BACKING_COPY;
+        } else if (outcome != TB_SYMBOL_PENDING) {
+            TbSymbolFileFailure_t failure = tb_symbol_file_failure(state->reader);
+            state->detail = TB_SYMBOL_DETAIL_ELF_SELECTION | (uint32_t)failure.reason;
+            state->system_error = failure.system_error;
+            fail(state, outcome);
+        }
+        break;
+    }
+    case OPERATION_BACKING_COPY: {
+        TbSymbolFileView_t view;
+        if (!tb_symbol_file_view(state->reader, &view) || view.bytes != state->metadata_bytes ||
+            state->metadata_copied > view.bytes) {
+            fail(state, TB_SYMBOL_MALFORMED);
+            break;
+        }
+        size_t bytes = view.bytes - state->metadata_copied;
+        if (bytes > max_bytes)
+            bytes = max_bytes;
+        memcpy(state->metadata_result + state->metadata_copied, view.data + state->metadata_copied, bytes);
+        state->metadata_copied += bytes;
+        if (state->metadata_copied == view.bytes) {
+            state->result_length = view.bytes;
+            fail(state, TB_SYMBOL_SUCCESS);
+        }
+        break;
+    }
+    case OPERATION_CATALOG_PLAN:
+        catalog_plan_step(state, max_bytes);
+        break;
     case OPERATION_COMPANION:
         companion_step(state, max_bytes);
         break;
@@ -791,7 +925,9 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
         break;
     }
 
-    uint64_t backend = state->companion ? tb_symbol_companion_scan_progress(state->companion) :
+    uint64_t backend = state->reader ? tb_symbol_file_progress(state->reader) + state->metadata_copied :
+                       state->catalog_plan ? tb_symbol_catalog_plan_progress(state->catalog_plan) :
+                       state->companion ? tb_symbol_companion_scan_progress(state->companion) :
                        state->symbols ? tb_symbol_symbols_progress(state->symbols) :
                        state->sections ? tb_symbol_sections_progress(state->sections) :
                        state->acquisition ? tb_symbol_acquire_progress(state->acquisition) :
@@ -875,7 +1011,7 @@ TbSymbolOperationResult_t tb_symbol_operation_result(const TbSymbolOperation_t *
             return result;
         }
         result.payload = state->code == TB_SYMBOL_OPERATION_DISCOVERY_USAGE ? state->reply.usage :
-            state->companion_result ? state->companion_result : state->reply.result;
+            state->metadata_result ? state->metadata_result : state->reply.result;
         result.length = state->result_length;
 
         if (state->code == TB_SYMBOL_OPERATION_ACQUIRE)
@@ -892,10 +1028,12 @@ void tb_symbol_operation_destroy(TbSymbolOperation_t *state)
         return;
 
     while (!tb_symbol_discovery_work_discard(state->discovery)) {}
+    tb_symbol_file_destroy(state->reader);
+    tb_symbol_catalog_plan_destroy(state->catalog_plan);
     tb_symbol_companion_scan_destroy(state->companion);
-    free(state->companion_result);
-    if (state->companion_bytes)
-        (void)tb_symbol_budget_release(state->decoder, state->companion_bytes);
+    free(state->metadata_result);
+    if (state->metadata_bytes)
+        (void)tb_symbol_budget_release(state->decoder, state->metadata_bytes);
     tb_symbol_symbols_destroy(state->symbols);
     tb_symbol_sections_destroy(state->sections);
     tb_symbol_equal_destroy(state->comparison);

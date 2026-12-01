@@ -10897,3 +10897,93 @@ The maintainer's acceptance closes the current interaction implementation and
 SE10 production-sizing delivery. It does not establish new human visual checks,
 hosted CI, physical ARM/Xtensa/RISC-V validation, F07 consumer acceptance or
 release readiness. Those boundaries remain unchanged. SE11 has not started.
+
+## SE11 offline discovery UI — 2026-12-01
+
+The SE11 implementation connects explicit artifact/companion management,
+captured per-pane searches, exact-record details and retained offline Source to
+the tiled workspace. The launcher can enter this workflow without starting GDB;
+live and demo sessions keep native metadata separate from debugger values.
+Native runtime bindings/actions, saved native intent and F07 acceptance remain
+SE12–SE16 and consumer gates. Complete fortified host validation and maintainer
+acceptance of SE11 are pending.
+
+Focused checks used the SE11 working tree on Linux x86-64, GCC 16.2.1,
+clang-tidy 23.1.5, GDB 18.1 and tmux 3.8. Normal compilation used the project's
+strict C17 warnings and `-O2 -g`. Logs are retained under
+`build/se11-work-20261201/`:
+
+- `make test-symbol-catalog-plan test-symbol-inspect` passed in
+  `final-focused-tests.log`. These cover native section-role/recipe bounds and
+  complete/nonzero-offset/out-of-range retained reads.
+- `make test-symbol-discovery-native test-symbol-browser test-symbol-browser-tui`
+  passed in `final-focused-remainder.log`. Maintained DWARF 4/5/type-unit fixtures
+  exercise full names, signatures and Source/inline metadata. Mutated detail
+  lengths, truncation, relationship kinds and inline flags fail without advancing
+  decoder offsets. The browser composes cancellation, malformed admission,
+  independent queries/contexts, companions, evidence withdrawal, allocation
+  pressure, worker loss/restart, exact reconstruction and confirmed cleanup.
+- `test-symbol-browser-tui` passed both mouse and keyboard/Vim/custom-binding
+  modes, including 80×20/two-column resizing, literal paths with spaces, field
+  editing, Source focus restoration and live fake-MI traffic assertions.
+  The keyboard/Vim Symbols workflow also passed through tmux in
+  `symbol-tmux-tests.log`.
+- `make test-interactions test-interactions-tmux test-popups test-popups-tmux`
+  passed alongside the retained-read check in `shared-ui-regression.log`.
+  These preserve existing native keyboard-only launch, inert transfers,
+  authorization/editing boundaries, anchored menus and terminal restoration.
+- Focused clang-analyzer/bugprone analysis of `symbol_browser`, `source_preview`,
+  `catalog_plan`, `record_details`, `detail_results`, `operation`, `discovery` and
+  `tui/app` passed without project diagnostics in `final-focused-analysis.log`.
+  System-header and existing suppression counts are not project findings.
+- The browser ownership/parser workflow passed AddressSanitizer,
+  UndefinedBehaviorSanitizer and leak detection in `sanitizer-tests.log`.
+  Its separate `build/se11-sanitize-20261201/` build used
+  `-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie`,
+  `LDFLAGS='-fsanitize=address,undefined -no-pie'`,
+  `ASAN_OPTIONS=detect_leaks=1:abort_on_error=1` and
+  `UBSAN_OPTIONS=halt_on_error=1`. Native target fixtures remained uninstrumented.
+  Subsequent production edits were confined to UI presentation/exit budgeting,
+  artifact failure/cleanup diagnostics and token-equivalent formatting; their
+  focused compilation/analysis is separate.
+
+Source cases include empty and binary files, tabs/NUL escaping, long lines,
+byte-limited snapshots, the line ceiling, failed mappings preserving valid old
+previews, cancellation, resource exhaustion, helper restart and cleanup recovery.
+The MD5 match/mismatch consumer cases use explicitly synthetic evidence with an
+isolated helper request domain; maintained native line fixtures separately cover
+MD5 metadata decoding. They do not qualify every producer or source build.
+
+Corrections found during this work include reversed retained-read range
+arguments that whole-file reads did not expose, staged-versus-retained identity
+cleanup, resource-failure classification, expired-fact withdrawal and shared menu
+selection repeatedly returning to the first informational row. Focused analyzer
+findings were corrected through explicit bounds/unsigned operations and distinct
+selection coordinates, without weakening protections or adding suppressions.
+An added packet test initially failed strict compilation because a local name
+shadowed another; the renamed test and remaining checks passed. Earlier logs
+remain historical evidence.
+
+The initial sanitizer attempt exceeded the new harness's 20-second query wait,
+without a sanitizer diagnostic. The harness now permits the existing 120-second
+heavy-operation plus 30-second queue envelope; production limits were unchanged.
+The direct PTY harness initially failed to recognize the launcher's selection
+marker. The tmux harness initially waited for inner synchronized-update markers
+that tmux does not forward; it now waits for completed, quiet client output.
+Both corrections retain the interaction and no-unsolicited-access assertions.
+
+The final artifact diagnostic correction passed `diagnostic-tests.log` and
+`browser-final-analysis.log`. Existing demo/input/signal-restoration and nested
+workspace regressions passed in `tui-compatibility.log` and
+`workspace-compatibility.log`; the demo Symbols assertion now expects the real
+empty draft rather than the superseded placeholder. Final UI analysis passed in
+`ui-final-analysis.log`; the final keyboard/Vim Source-row-menu workflow passed
+in `ui-final-workflow.log`. Normal `make` updated `build/the-bugger` in
+`final-build.log`. Documentation checks resolved 563 local links and anchors,
+and `git diff --check` passed.
+
+These are focused local results, not the complete fortified baseline, hosted CI,
+human visual acceptance, physical ARM/Xtensa/RISC-V qualification or release
+acceptance. The full host run, all-test fortified compilation and complete
+analysis remain pending, together with the interactive review in the
+[testing guide](testing.md#offline-symbols-and-source-ui-se11).

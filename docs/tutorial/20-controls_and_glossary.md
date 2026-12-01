@@ -115,13 +115,14 @@ Start/Connect; pane header → F2 → row → Enter/Shift+F10; row menu → Pane
 → Resize dividers → Tab/arrows/Enter; lower partner toggle or peek; field →
 Review/Apply → separate Verify; Console field → Enter; q/Ctrl+Q → lifecycle
 confirmation. The full map remains in Config and the compact help/menu hints
-provide discovery without a permanent wall of shortcuts. Symbols/Peripherals
-remain unimplemented views, not keyboard-accessibility omissions to emulate.
+provide discovery without a permanent wall of shortcuts. Peripherals
+remains an unimplemented view, not keyboard-accessibility omissions to emulate.
 
 ## View actions at a glance
 
 | View | Important controls | Full reference |
 |---|---|---|
+| Symbols | Options → Artifacts, explicit Search/Enter, Previous/Next, Details; `i` in content opens details when unassigned globally | [Offline Symbols](07-source_and_disassembly.md#offline-symbols-and-recorded-source) |
 | Source | Actions, Stopped, + File, file tabs/x, fullscreen Restore | [Code browsing](07-source_and_disassembly.md) |
 | Disassembly | Actions, Mixed, `<`/`>` explicit paging, ELF mapping indicator | [Code browsing](07-source_and_disassembly.md) |
 | Breakpoints | Manage; add/enable/disable/remove/condition/ignore/hardware policy/watchpoint/Refresh | [Breakpoints](08-breakpoints_and_watchpoints.md) |

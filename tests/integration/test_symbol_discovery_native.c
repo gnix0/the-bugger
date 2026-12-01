@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "symbol/discovery.h"
+#include "symbol/record_details.h"
 #include "symbol/helper.h"
 #include "symbol/protocol.h"
 #include "symbol/worker.h"
@@ -26,6 +27,7 @@ typedef struct {
     TbSymbolDwarfSourceSelection_t selections[16];
     TbSymbolDwarfInfoAssociation_t associations[16];
     char                           root[64];
+    TbSymbolRecordId_t             selected;
     uint64_t                       sequence;
     uint64_t                       query_generation;
     uint64_t                       committed_query;
@@ -265,7 +267,8 @@ static TbSymbolWorkIdentity_t submit(Fixture_t *fixture, uint32_t operation, siz
     CHECK(tb_symbol_helper_submit(fixture->helper, &(TbSymbolHelperRequest_t) {
         .identity  = request,
         .operation = operation,
-        .priority  = operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD ?
+        .priority  = (operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD ||
+                      operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) ?
                      TB_SYMBOL_CONSTRUCTION : TB_SYMBOL_INTERACTIVE,
         .heavy     = operation != TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
                      operation != TB_SYMBOL_OPERATION_DISCOVERY_USAGE,
@@ -401,11 +404,89 @@ static TbSymbolOutcome_e window(Fixture_t *fixture, uint64_t handle, const char 
         CHECK(tb_symbol_window_row(result, i, &row) && row.identity.content_id == 7);
         if (row.identity.kind == TB_SYMBOL_RECORD_DIE)
             CHECK(row.source_count > 0);
+        fixture->selected = row.identity;
     }
     tb_symbol_window_destroy(result);
     CHECK(!account.used);
 
     return TB_SYMBOL_SUCCESS;
+}
+
+
+static void detail(Fixture_t *fixture)
+{
+    TbSymbolRecordId_t selected = fixture->selected;
+    uint64_t record[] = {selected.content_id, selected.kind, selected.section_index,
+                         selected.unit_offset, selected.record_offset};
+    for (size_t i = 0; i < 5; ++i)
+        tb_symbol_protocol_put(arguments + i * 8, record[i], 8);
+    size_t bytes = tb_symbol_discovery_build_size(fixture->build);
+    CHECK(bytes && bytes <= sizeof(arguments) - 40);
+    CHECK(tb_symbol_discovery_build_encode(fixture->build, arguments + 40, bytes));
+    TbSymbolWorkIdentity_t request = submit(fixture, TB_SYMBOL_OPERATION_DISCOVERY_DETAILS, bytes + 40);
+    wait_for(fixture, request.request, true);
+    if (fixture->outcomes[request.request] != TB_SYMBOL_SUCCESS)
+        fprintf(stderr, "detail outcome %u diagnostics %u\n", fixture->outcomes[request.request],
+                fixture->details[request.request]);
+    CHECK(fixture->outcomes[request.request] == TB_SYMBOL_SUCCESS);
+    TbSymbolMatchText_t packet = {
+        .data  = payload,
+        .bytes = fixture->length
+    };
+    TbSymbolDetailView_t view;
+    size_t offset;
+    CHECK(tb_symbol_detail_header(packet, &view, &offset));
+    CHECK(tb_symbol_record_equal(&view.record, &selected));
+    CHECK(view.capture.context == fixture->build.capture.context);
+    CHECK(view.fields[0].bytes && (view.flags & TB_SYMBOL_DETAIL_NAME_PRESENT));
+
+    size_t saved_offset = offset;
+    uint64_t saved_length = tb_symbol_protocol_get(payload + 184, 8);
+    tb_symbol_protocol_put(payload + 184, UINT64_MAX, 8);
+    CHECK(!tb_symbol_detail_header(packet, &view, &offset) && offset == saved_offset);
+    CHECK(tb_symbol_record_equal(&view.record, &selected));
+    tb_symbol_protocol_put(payload + 184, saved_length, 8);
+    CHECK(!tb_symbol_detail_header((TbSymbolMatchText_t) {
+        .data  = payload,
+        .bytes = TB_SYMBOL_DETAIL_HEADER - 1
+    }, &view, &offset) && offset == saved_offset);
+
+    if (view.record.kind == TB_SYMBOL_RECORD_DIE) {
+        CHECK(view.sources);
+        if (view.kind == TB_SYMBOL_ENTITY_FUNCTION)
+            CHECK(view.flags & TB_SYMBOL_DETAIL_SIGNATURE_PRESENT);
+    }
+    for (size_t i = 0; i < view.sources; ++i) {
+        TbSymbolDetailSource_t source;
+        size_t begin = offset;
+        uint64_t path_bytes = tb_symbol_protocol_get(payload + begin + 80, 8);
+        tb_symbol_protocol_put(payload + begin + 80, UINT64_MAX, 8);
+        CHECK(!tb_symbol_detail_source(packet, &offset, &source) && offset == begin);
+        tb_symbol_protocol_put(payload + begin + 80, path_bytes, 8);
+        CHECK(tb_symbol_detail_source(packet, &offset, &source));
+        CHECK(source.owner.content_id == selected.content_id && source.path.bytes && source.has_line);
+    }
+    for (size_t i = 0; i < view.relationships; ++i) {
+        TbSymbolDetailRelation_t relation;
+        size_t begin = offset;
+        uint64_t kind = tb_symbol_protocol_get(payload + begin + 80, 8);
+        tb_symbol_protocol_put(payload + begin + 80, UINT64_MAX, 8);
+        CHECK(!tb_symbol_detail_relation(packet, &offset, &relation) && offset == begin);
+        tb_symbol_protocol_put(payload + begin + 80, kind, 8);
+        CHECK(tb_symbol_detail_relation(packet, &offset, &relation));
+        CHECK(relation.source.content_id == selected.content_id);
+    }
+    for (size_t i = 0; i < view.inline_instances; ++i) {
+        TbSymbolDetailInline_t instance;
+        size_t begin = offset;
+        uint64_t available = tb_symbol_protocol_get(payload + begin + 168, 8);
+        tb_symbol_protocol_put(payload + begin + 168, 2, 8);
+        CHECK(!tb_symbol_detail_inline(packet, &offset, &instance) && offset == begin);
+        tb_symbol_protocol_put(payload + begin + 168, available, 8);
+        CHECK(tb_symbol_detail_inline(packet, &offset, &instance));
+        CHECK(instance.record.content_id == selected.content_id);
+    }
+    CHECK(offset == packet.bytes);
 }
 
 
@@ -514,7 +595,10 @@ static void run(const char *executable, const char *path, bool extended)
     usage(&fixture, 1);
     uint64_t total = 0;
     CHECK(window(&fixture, 1, "", NULL, &total) == TB_SYMBOL_SUCCESS && total > 0 && total <= records);
+    detail(&fixture);
     if (extended) {
+        CHECK(window(&fixture, 1, "method", NULL, &total) == TB_SYMBOL_SUCCESS && total == 2);
+        detail(&fixture);
         fixture.committed_query = 1234;
         CHECK(window(&fixture, 1, "duplicate_counter", NULL, &total) == TB_SYMBOL_SUCCESS && total == 2);
         CHECK(window(&fixture, 1, "duplicate_counter", NULL, &total) == TB_SYMBOL_SUCCESS && total == 2);
@@ -530,6 +614,8 @@ static void run(const char *executable, const char *path, bool extended)
         fixture.build.selection_count = 0;
         fixture.build.association_count = 0;
         (void)build(&fixture, false);
+        CHECK(window(&fixture, 2, "", NULL, &total) == TB_SYMBOL_SUCCESS && total);
+        detail(&fixture);
         fixture.build.handle = 3;
         size_t bytes = tb_symbol_discovery_build_size(fixture.build);
         CHECK(tb_symbol_discovery_build_encode(fixture.build, arguments, bytes));

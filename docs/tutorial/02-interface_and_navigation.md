@@ -29,7 +29,7 @@ The initial six pane groups are:
 | Middle | Disassembly / Call Stack | Locals / Watches |
 | Right | Registers / Peripherals | Console / Breakpoints |
 
-Threads can be added through a pane's `...` selector. **Symbols** and **Peripherals** are labeled unavailable in live sessions; their tab names do not imply working inspectors. A pane may hold several tabs, and the same supported view can appear in more than one pane. Memory locations and many browsing positions are pane-specific.
+Threads can be added through a pane's `...` selector. **Symbols** provides [offline artifact discovery](07-source_and_disassembly.md#offline-symbols-and-recorded-source), including during a live session. **Peripherals** remains unavailable; its tab name does not imply a working inspector. A pane may hold several tabs, and the same supported view can appear in more than one pane. Memory locations and many browsing positions are pane-specific.
 
 The active view tab is promoted to the left. Clicking another tab activates it and removes selection styling from the previous one. Source has its own file tabs inside the view; those are separate from pane view tabs.
 

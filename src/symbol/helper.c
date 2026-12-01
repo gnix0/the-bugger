@@ -480,6 +480,15 @@ TbSymbolAdmission_e tb_symbol_helper_submit(TbSymbolHelper_t *helper, const TbSy
         return TB_SYMBOL_INVALID;
     }
 
+    if (operation == TB_SYMBOL_OPERATION_BACKING_READ && (priority != TB_SYMBOL_INTERACTIVE || heavy))
+        return TB_SYMBOL_INVALID;
+
+    if ((operation == TB_SYMBOL_OPERATION_CATALOG_PLAN ||
+         operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) &&
+        (priority != TB_SYMBOL_CONSTRUCTION || !heavy)) {
+        return TB_SYMBOL_INVALID;
+    }
+
     if ((operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
          (priority != TB_SYMBOL_CONSTRUCTION || !heavy)) ||
         ((operation == TB_SYMBOL_OPERATION_DISCOVERY_QUERY ||

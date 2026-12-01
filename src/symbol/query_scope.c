@@ -442,3 +442,21 @@ bool tb_symbol_query_scope_discard(TbSymbolQueryScope_t *scope)
 
     return true;
 }
+
+
+bool tb_symbol_query_scope_contains(const TbSymbolQueryScope_t *scope, uint64_t context)
+{
+    if (!scope || !context || scope->discarding)
+        return false;
+
+    for (size_t i = 0; i < scope->primary_count; ++i) {
+        if (scope->inventories[i].primary && scope->inventories[i].primary->context == context)
+            return true;
+    }
+    for (size_t i = 0; i < scope->count; ++i) {
+        if (scope->members[i].member.capture.context == context)
+            return true;
+    }
+
+    return false;
+}

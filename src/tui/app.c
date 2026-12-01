@@ -14,6 +14,8 @@
 #include "model/images.h"
 #include "symbol/helper.h"
 #include "symbol/artifact.h"
+#include "model/symbol_browser.h"
+#include "symbol/wire.h"
 
 #include <curses.h>
 #include <errno.h>
@@ -32,6 +34,8 @@ enum {
     MAX_CONTROLS = 1024,
     FIELD_SIZE   = 256,
     FORM_FIELDS  = 9,
+    SYMBOL_TEXT_PAGE = 256,
+    SYMBOL_TEXT_ROW = 16,
     KEYBIND_HALF = (TB_BIND_COUNT + 1) / 2
 };
 
@@ -103,7 +107,11 @@ typedef enum {
     ROW_MENU,
     HELP_MENU,
     TRANSFER_REVIEW,
-    ROW_DETAILS
+    ROW_DETAILS,
+    SYMBOL_MENU,
+    SYMBOL_ARTIFACTS,
+    SYMBOL_DETAILS,
+    SYMBOL_INPUT
 } Page_e;
 
 typedef enum {
@@ -204,6 +212,7 @@ typedef enum {
     REGISTER_FORMAT,
     REGISTER_EDIT_ACTION,
     MEMORY_ACTION,
+    SYMBOL_ACTION,
     MEMORY_FIELD,
     MEMORY_RANGE_ACTION,
     MEMORY_RANGE_PICK,
@@ -285,12 +294,98 @@ typedef struct {
     bool        toggle;
 } Field_t;
 
+typedef enum {
+    SYMBOL_OFFLINE,
+    SYMBOL_OPTIONS,
+    SYMBOL_ARTIFACT_LIST,
+    SYMBOL_OPEN,
+    SYMBOL_SELECT,
+    SYMBOL_CLOSE,
+    SYMBOL_RESTART,
+    SYMBOL_CLEANUP,
+    SYMBOL_DISCOVER,
+    SYMBOL_ATTACH,
+    SYMBOL_DETACH,
+    SYMBOL_NAME,
+    SYMBOL_PATH,
+    SYMBOL_SEARCH,
+    SYMBOL_MODE,
+    SYMBOL_CASE,
+    SYMBOL_PROVIDER,
+    SYMBOL_KIND,
+    SYMBOL_ROLE,
+    SYMBOL_ORIGIN,
+    SYMBOL_SCOPE,
+    SYMBOL_PREVIOUS,
+    SYMBOL_NEXT,
+    SYMBOL_RECONSTRUCT,
+    SYMBOL_CANCEL,
+    SYMBOL_DETAIL,
+    SYMBOL_SECTION,
+    SYMBOL_ITEM_NEXT,
+    SYMBOL_ITEM_PREVIOUS,
+    SYMBOL_TEXT_NEXT,
+    SYMBOL_TEXT_PREVIOUS,
+    SYMBOL_SOURCE,
+    SYMBOL_MAPPING,
+    SYMBOL_RETURN,
+    SYMBOL_SOURCE_CANCEL,
+    SYMBOL_ARTIFACT_PREVIOUS,
+    SYMBOL_ARTIFACT_NEXT,
+    SYMBOL_OPEN_CANCEL,
+    SYMBOL_COMPANION_CANCEL,
+    SYMBOL_SOURCE_OPTIONS,
+    SYMBOL_SOURCE_CLEANUP,
+    SYMBOL_COVERAGE,
+    SYMBOL_ARTIFACT_INFO,
+    SYMBOL_ATTACH_ID
+} SymbolAction_e;
+
+typedef struct {
+    TbSymbolBrowserSearch_t draft;
+    char                    name[TB_SYMBOL_BROWSER_TEXT + 1];
+    char                    path[TB_SYMBOL_BROWSER_TEXT + 1];
+    uint64_t                publication;
+    uint64_t                begin;
+    uint64_t                source;
+    uint64_t                pane_identity;
+    uint64_t                revision;
+    uint64_t                detail_context;
+    TbSymbolRecordId_t      detail_record;
+    bool                    query_visible;
+    bool                    query_historical;
+    bool                    source_visible;
+    bool                    source_historical;
+    int                     saved_scroll;
+    int                     saved_row;
+    int                     saved_horizontal;
+    bool                    preview;
+    bool                    all;
+    TbSymbolOutcome_e       query_outcome;
+    TbSymbolOutcome_e       detail_outcome;
+    TbSymbolOutcome_e       source_outcome;
+} SymbolPane_t;
+
 typedef struct {
     TbSymbolBudget_t      storage;
     TbSymbolHelper_t     *helper;
     TbSymbolArtifacts_t  *artifacts;
+    TbSymbolBrowser_t    *browser;
     TbSymbolArtifactIds_t identities;
+    SymbolPane_t         *panes[TB_MAX_PANES];
+    int                   pane;
+    int                   input;
+    int                   detail_section;
+    size_t                detail_item;
+    size_t                detail_byte;
+    size_t                artifact_page;
+    uint64_t              selected;
+    uint64_t              cleanup_grace_ms;
+    bool                  offline;
+    bool                  closing;
+    char                  status[256];
 } SymbolFrontend_t;
+
 
 // one heap-owned application object; field grouping follows subsystem ownership.
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
@@ -436,7 +531,7 @@ typedef struct {
     bool             leave_session;
     bool             exit_after_close;
     bool             follow_log[TB_MAX_PANES];
-    wchar_t          input[FIELD_SIZE];
+    wchar_t          input[TB_CODE_PATH];
     bool             instruction_mode;
     int              code_pane;
     int              file_page;
@@ -567,6 +662,17 @@ typedef struct {
     bool                  restore_confirmed;
 } App_t;
 
+static SymbolPane_t *symbol_pane(App_t *app, int pane);
+static bool symbol_preview(const App_t *app, int pane);
+static void symbol_choices(App_t *app);
+static void draw_symbol_pane(App_t *app, int pane, TbRect_t rect);
+static void prepare_symbol_pane(App_t *app, int pane, TbRect_t rect);
+static void symbol_action(App_t *app, Control_t control);
+static const char *symbol_unavailable(const App_t *app, Control_t control);
+static void symbol_input_submit(App_t *app, const char *text);
+static bool symbol_service(App_t *app);
+static bool field_utf8(const wchar_t *value, char *target, size_t capacity);
+
 static void draw_vim_fields(App_t *app, bool underlay);
 static void interaction(App_t *app, Control_t control);
 static void transfer_action(App_t *app, Control_t control);
@@ -599,7 +705,7 @@ static bool editing_page(const App_t *app)
            app->page == CODE_FILES || app->page == BREAK_INPUT || app->page == MEMORY_INPUT ||
            app->page == WATCH_INPUT || app->page == DATA_WATCH_INPUT || app->page == PROFILE_TEXT ||
            app->page == MEMORY_RANGE_INPUT || app->page == STACK_INPUT || app->page == VARIABLE_EDIT ||
-           app->page == REGISTER_EDIT;
+           app->page == REGISTER_EDIT || app->page == SYMBOL_INPUT;
 }
 
 
@@ -629,7 +735,7 @@ static bool contextual_page(Page_e current)
 {
     return current == RESET_CONFIRM || current == SAVE_INPUT || current == CLOSE_CONFIRM ||
            (current >= CODE_MENU && current <= DATA_WATCH_INPUT) ||
-           (current >= MEMORY_RANGES && current <= ROW_DETAILS);
+           (current >= MEMORY_RANGES && current <= SYMBOL_INPUT);
 }
 
 
@@ -638,7 +744,8 @@ static bool dropdown_page(Page_e current)
     return current == CODE_MENU || current == MEMORY_MENU || current == VARIABLE_MENU ||
            current == BREAK_MENU || current == STACK_MENU || current == STACK_NAMES_PAGE ||
            current == STACK_POINTS_PAGE || current == ROW_MENU || current == HELP_MENU ||
-           current == TRANSFER_REVIEW;
+           current == TRANSFER_REVIEW || current == SYMBOL_MENU || current == SYMBOL_ARTIFACTS ||
+           current == SYMBOL_DETAILS;
 }
 
 
@@ -1474,6 +1581,7 @@ static void draw_launcher(App_t *app)
 
     int actions = top + height - 1;
     button(app, actions, left + 2, 12, "[ Config ]", CONFIG_OPEN, 0, 0);
+    button(app, rule + 2, left + width - 23, 21, "[ Offline artifacts ]", SYMBOL_ACTION, 0, 0);
     if (app->previewed)
         button(app, actions, left + 15, width - 28, "[ Return to preview ]", BACK, 0, 0);
 
@@ -2315,10 +2423,25 @@ static TbScroll_t axis_scroll(int total, int visible, int offset)
 
 static TbScroll_t workspace_scroll(const App_t *app, const TbDemoPane_t *pane, int visible)
 {
+    int index = (int)(pane - app->demo.panes);
+    TbView_e selected_view = pane->tabs[pane->active];
+    if (selected_view == TB_SYMBOLS) {
+        TbSymbolMergedView_t window;
+        bool historical;
+        int rows = tb_symbol_browser_view(app->symbols.browser, (size_t)index, &window, &historical)
+            ? (int)(window.end - window.begin) : 0;
+        return axis_scroll(rows, app->body_height[index], pane->scroll[selected_view]);
+    }
+    if (symbol_preview(app, index)) {
+        TbSourcePreviewView_t source;
+        int rows = tb_symbol_browser_source_view(app->symbols.browser, (size_t)index, &source)
+            ? (int)source.lines : 0;
+        return axis_scroll(rows, app->body_height[index], pane->scroll[selected_view]);
+    }
+    if (app->symbols.offline)
+        return axis_scroll(0, visible, 0);
     if (!app->live)
         return tb_demo_scrollbar(&app->demo, pane, visible);
-
-    int index = (int)(pane - app->demo.panes);
     /* A prepared zero-row viewport must not borrow the fallback pane height. */
     if (app->body_width[index] > 0)
         visible = app->body_height[index];
@@ -2506,10 +2629,12 @@ static int body_top(const App_t *app, int pane)
     const TbDemoPane_t *p    = &app->demo.panes[pane];
     TbView_e            view = p->tabs[p->active];
 
-    if (app->live && view == TB_SOURCE && tb_code_tab_count(tb_session_code(app->debugger), pane) > 1)
+    if (!symbol_preview(app, pane) && app->live && view == TB_SOURCE &&
+        tb_code_tab_count(tb_session_code(app->debugger), pane) > 1)
         return 3;
 
-    return app->live && view == TB_MEMORY ? 4
+    return view == TB_SYMBOLS ? 3
+        : app->live && view == TB_MEMORY ? 4
         : app->live && (view == TB_LOCALS || view == TB_WATCHES) ? 3
         : 2;
 }
@@ -2717,7 +2842,7 @@ static int assembly_rows(const TbCodeView_t *view)
 
 static void code_focus(App_t *app, int pane)
 {
-    if (!app->live)
+    if (!app->live || pane < 0 || pane >= TB_MAX_PANES || symbol_preview(app, pane))
         return;
 
     TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
@@ -3281,7 +3406,7 @@ static void frame_display_begin(App_t *app, int target)
     (void)snprintf(app->frame_display.thread, sizeof(app->frame_display.thread), "%s", c->selected_thread);
     for (int i = 0; i < TB_MAX_PANES; ++i) {
         const TbDemoPane_t *p = &app->demo.panes[i];
-        if (!exposed_pane(app, i))
+        if (!exposed_pane(app, i) || symbol_preview(app, i))
             continue;
 
         TbView_e v = p->tabs[p->active];
@@ -3390,6 +3515,10 @@ static void frame_display_present(App_t *app)
 
 static void select_context_row(App_t *app, int pane_index)
 {
+    if (pane_index < 0 || pane_index >= TB_MAX_PANES || symbol_preview(app, pane_index))
+        return;
+    if (app->demo.panes[pane_index].tabs[app->demo.panes[pane_index].active] == TB_SYMBOLS)
+        return;
     if (!app->live || app->frame_display.active)
         return;
 
@@ -4005,7 +4134,8 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
         int  tab = (pane->active + pass) % pane->count;
         char label[64];
 
-        bool stepping = app->live && pane_index == app->execution_pane && tab == pane->active &&
+        bool stepping = app->live && !symbol_preview(app, pane_index) &&
+                        pane_index == app->execution_pane && tab == pane->active &&
             pane->tabs[tab] == (app->instruction_mode ? TB_DISASSEMBLY : TB_SOURCE);
         (void)snprintf(label, sizeof(label), " %s%s ", tb_view_names[pane->tabs[tab]],
                        stepping ? " [step]" : "");
@@ -4061,7 +4191,10 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
         if (!exposed_pane(app, pane_index))
             return;
 
-        if (app->live)
+        bool native_metadata = pane->tabs[pane->active] == TB_SYMBOLS || symbol_preview(app, pane_index);
+        if (native_metadata)
+            prepare_symbol_pane(app, pane_index, rect);
+        else if (app->live)
             prepare_scrollbars(app, pane_index, rect);
         else
             resize_viewport(app, pane_index, rect.h - 3);
@@ -4070,17 +4203,22 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
                           (TbRect_t) {
                               rect.x + 1,
                               rect.y + body_top(app, pane_index),
-                              app->live ? app->body_width[pane_index] : rect.w - 3,
-                              app->live ? app->body_height[pane_index] : rect.h - 3
+                              app->live || native_metadata ? app->body_width[pane_index] : rect.w - 3,
+                              app->live || native_metadata ? app->body_height[pane_index] : rect.h - 3
                           },
                           BODY, 0, pane_index);
-        if (app->live) {
+        if (native_metadata) {
+            draw_symbol_pane(app, pane_index, rect);
+        } else if (app->symbols.offline) {
+            tb_text(rect.y + 2, rect.x + 1, rect.w - 2, TB_MUTED, 0,
+                    "Offline workspace. Choose Symbols to inspect an artifact.");
+        } else if (app->live) {
             draw_native_pane(app, pane_index, rect);
         } else {
             tb_render_demo(&app->demo, pane_index, rect);
         }
 
-        if (app->live) {
+        if (app->live || native_metadata) {
             draw_scrollbars(app, pane_index, rect);
             return;
         }
@@ -4117,12 +4255,14 @@ static void draw_workspace_status(const App_t *app, int y)
 {
     char description[192];
     bool owner_visible = app->live && app->execution_pane >= 0 && app->execution_pane < TB_MAX_PANES &&
-        exposed_pane(app, app->execution_pane) && app->panes[app->execution_pane].w >=
+        exposed_pane(app, app->execution_pane) && !symbol_preview(app, app->execution_pane) &&
+        app->panes[app->execution_pane].w >=
             (app->instruction_mode ? 30 : 25) &&
         app->demo.panes[app->execution_pane].tabs[app->demo.panes[app->execution_pane].active] ==
             (app->instruction_mode ? TB_DISASSEMBLY : TB_SOURCE);
-    (void)snprintf(description, sizeof(description), "%s%s%s", session_names[app->session],
-                   !app->live ? " | DEMO: all values simulated"
+    (void)snprintf(description, sizeof(description), "%s%s%s",
+                   app->symbols.offline ? "Offline artifacts | no debugger" : session_names[app->session],
+                   app->symbols.offline ? "" : !app->live ? " | DEMO debugger values simulated"
                        : owner_visible ? "" : " | ",
                    !app->live || owner_visible ? ""
                        : app->instruction_mode ? "instruction stepping (code pane hidden)"
@@ -4252,7 +4392,8 @@ static void draw_workspace(App_t *app)
             bool     visible = exposed_pane(app, pane);
             TbView_e view    = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
 
-            tb_code_visible(tb_session_code(app->debugger), pane, visible && view == TB_SOURCE,
+            tb_code_visible(tb_session_code(app->debugger), pane,
+                            visible && view == TB_SOURCE && !symbol_preview(app, pane),
                             visible && view == TB_DISASSEMBLY);
             tb_memory_visible(tb_session_memory(app->debugger), pane, visible && view == TB_MEMORY);
             tb_stack_visible(tb_session_stack(app->debugger), pane, visible && view == TB_STACK);
@@ -4821,6 +4962,20 @@ static void draw_input(App_t *app)
                 "Catalog metadata only; no configuration script is executed.");
     }
 
+    if (app->page == SYMBOL_INPUT) {
+        static const char *const labels[] = {
+            "Open artifact: complete absolute ELF path", "Search text (empty browses the committed scope)",
+            "Source path filter (empty clears)", "Attach companion: complete absolute path",
+            "GNU discovery: additional absolute root (empty uses standard locations)",
+            "Source mapping: complete absolute local file path",
+            "Attach companion: complete absolute build-ID candidate path"
+        };
+        draw_header(app, "Native metadata / offline Source");
+        tb_text(top + 1, left, width, TB_CYAN, A_BOLD, labels[app->symbols.input]);
+        tb_text(top + 3, left, width, TB_MUTED, 0,
+                "Explicit local operation. No GDB evaluation, target read, or live action.");
+    }
+
     TbRect_t field = {
         left,
         top + 5,
@@ -4849,7 +5004,12 @@ static void draw_input(App_t *app)
         tb_text(top + 7, left, width, TB_ORANGE, 0, app->memory_input_error);
 
     button(app, top + card.h - 2, left, 14,
-           profile_text || app->page == SCRIPT_FILTER || app->page == MEMORY_RANGE_INPUT ? "[ Apply ]"
+           app->page == SYMBOL_INPUT ? (app->symbols.input == 0 ? "[ Open ]"
+               : app->symbols.input == 1 ? "[ Search ]"
+               : app->symbols.input == 3 || app->symbols.input == 6 ? "[ Attach ]"
+               : app->symbols.input == 4 ? "[ Discover ]"
+               : app->symbols.input == 5 ? "[ Browse ]" : "[ Apply ]")
+               : profile_text || app->page == SCRIPT_FILTER || app->page == MEMORY_RANGE_INPUT ? "[ Apply ]"
                : data_watch ? "[ Create ]"
                : watch ? "[ Add ]"
                : memory_edit ? (app->memory_edit_confirm ? "[ Apply ]" : "[ Review ]")
@@ -5381,6 +5541,1223 @@ static void popup_item(App_t *app, const char *label, ControlKind_e kind, int va
 }
 
 
+static const char *symbol_outcome(TbSymbolOutcome_e outcome)
+{
+    static const char *const names[] = {
+        "pending", "ready", "unsupported", "cancelled", "stale", "resource exhausted", "malformed", "failed"};
+
+    return (unsigned)outcome < sizeof(names) / sizeof(names[0]) ? names[outcome] : "unavailable";
+}
+
+
+static SymbolPane_t *symbol_pane(App_t *app, int pane)
+{
+    if (pane < 0 || pane >= TB_MAX_PANES || !app->symbols.browser)
+        return NULL;
+    if (app->symbols.panes[pane])
+        return app->symbols.panes[pane];
+    if (!tb_symbol_budget_reserve(&app->symbols.storage, sizeof(SymbolPane_t)))
+        return NULL;
+
+    SymbolPane_t *state = calloc(1, sizeof(*state));
+    if (!state) {
+        (void)tb_symbol_budget_release(&app->symbols.storage, sizeof(*state));
+        return NULL;
+    }
+    TbSymbolSearchRequest_t defaults;
+    tb_symbol_search_defaults(&defaults);
+    state->pane_identity            = app->layout.identities[pane];
+    state->revision                 = 1;
+    state->draft.selected           = app->symbols.selected;
+    state->draft.origin             = TB_SYMBOL_COMPANION_ORIGIN_ALL;
+    state->draft.filters.kinds      = defaults.kinds;
+    state->draft.filters.roles      = defaults.roles;
+    state->draft.filters.provenance = defaults.provenance;
+    state->draft.filters.origins    = defaults.origins;
+    state->draft.filters.name.mode  = TB_SYMBOL_MATCH_SUBSTRING;
+    state->draft.filters.path.mode  = TB_SYMBOL_MATCH_SUBSTRING;
+    app->symbols.panes[pane]        = state;
+
+    return state;
+}
+
+
+static bool symbol_preview(const App_t *app, int pane)
+{
+    return pane >= 0 && pane < TB_MAX_PANES && app->symbols.panes[pane] &&
+           app->symbols.panes[pane]->preview &&
+           app->demo.panes[pane].tabs[app->demo.panes[pane].active] == TB_SOURCE;
+}
+
+
+static void symbol_note(App_t *app, const char *text)
+{
+    popup_item(app, text, MENU_NOTE, 0, app->symbols.pane);
+}
+
+
+static void symbol_menu_item(App_t *app, const char *text, SymbolAction_e action)
+{
+    popup_item(app, text, SYMBOL_ACTION, action, app->symbols.pane);
+}
+
+
+/* Byte summaries are escaped before rendering. Original lengths and coordinates
+ * remain available in Details; display text never becomes an action argument. */
+static void symbol_text(char *target, size_t capacity, TbSymbolMatchText_t text, size_t offset)
+{
+    if (offset > text.bytes)
+        offset = text.bytes;
+    size_t count = text.bytes - offset;
+    if (count > 256)
+        count = 256;
+    tb_code_safe(target, capacity, count ? (const char *)text.data + offset : "", count);
+}
+
+
+static void prepare_symbol_pane(App_t *app, int index, TbRect_t rect)
+{
+    if (index < 0 || index >= TB_MAX_PANES)
+        return;
+    int height                    = rect.h - body_top(app, index) - 1;
+    app->body_width[index]        = rect.w - 3;
+    app->horizontal_scroll[index] = (TbScroll_t) {0};
+    TbSourcePreviewView_t source;
+    if (symbol_preview(app, index) &&
+        tb_symbol_browser_source_view(app->symbols.browser, (size_t)index, &source)) {
+        int      columns = source.columns > INT_MAX ? INT_MAX : (int)source.columns;
+        int      visible = rect.w - 10;
+        TbRect_t track   = pane_scrollbar_track(app, index, true);
+        app->horizontal_scroll[index] =
+            tb_scrollbar_layout(axis_scroll(columns, visible, app->horizontal[index][TB_SOURCE]), track.w);
+        app->horizontal[index][TB_SOURCE] = app->horizontal_scroll[index].offset;
+        if (columns > visible)
+            height = height > 1 ? height - 2 : 0;
+    }
+    resize_viewport(app, index, height > 0 ? height : 0);
+}
+
+
+static void draw_symbol_pane(App_t *app, int index, TbRect_t rect)
+{
+    if (index < 0 || index >= TB_MAX_PANES)
+        return;
+    TbDemoPane_t *pane   = &app->demo.panes[index];
+    SymbolPane_t *state  = app->symbols.panes[index];
+    bool          source = symbol_preview(app, index);
+    int           top    = source ? 2 : 3;
+    int           height = app->body_height[index];
+
+    if (source) {
+        TbSourcePreviewView_t preview;
+        if (!tb_symbol_browser_source_view(app->symbols.browser, (size_t)index, &preview)) {
+            tb_text(rect.y + 1, rect.x + 1, rect.w - 2, TB_ORANGE, 0,
+                    tb_symbol_browser_source_error(app->symbols.browser, (size_t)index));
+        } else {
+            char header[256];
+            (void)snprintf(
+                header, sizeof(header), "%s | %s%s%s | line %llu | %s",
+                preview.historical ? "HISTORICAL" : "OFFLINE SOURCE",
+                preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MATCH      ? "MD5 matches displayed bytes"
+                : preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MISMATCH ? "MD5 MISMATCH"
+                                                                            : "recorded, unverified",
+                preview.raw.complete ? "" : " | byte limit", preview.line_limit ? " | line limit" : "",
+                (unsigned long long)preview.selected_line,
+                symbol_outcome(tb_symbol_browser_source_outcome(app->symbols.browser, (size_t)index)));
+            tb_text(rect.y + 1, rect.x + 1, rect.w - 2,
+                    preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MISMATCH ? TB_ORANGE : TB_MUTED, 0,
+                    header);
+            TbScroll_t scroll = workspace_scroll(app, pane, height);
+            for (int i = 0; i < height && i + scroll.offset < scroll.total; ++i) {
+                TbSymbolMatchText_t line;
+                if (!tb_symbol_browser_source_text(app->symbols.browser,
+                                                   (TbSymbolBrowserPosition_t) {
+                                                       .pane = (size_t)index,
+                                                       .item = (size_t)(i + scroll.offset),
+                                                   },
+                                                   &line))
+                    continue;
+                size_t offset = (size_t)app->horizontal[index][TB_SOURCE];
+                if (offset > line.bytes)
+                    offset = line.bytes;
+                const char *text = (const char *)line.data + offset;
+                char        number[24];
+                (void)snprintf(number, sizeof(number), "%6d ", i + scroll.offset + 1);
+                attr_t selected = pane->row[TB_SOURCE] == i + scroll.offset ? A_REVERSE : 0;
+                tb_text(rect.y + top + i, rect.x + 1, 7, TB_MUTED, selected, number);
+                tb_text(rect.y + top + i, rect.x + 8, rect.w - 10, TB_PANEL, selected, text);
+            }
+        }
+        button(app, rect.y + rect.h - 1, rect.x + 1, rect.w > 20 ? 18 : rect.w - 2, " Source options ",
+               SYMBOL_ACTION, SYMBOL_SOURCE_OPTIONS, index);
+        return;
+    }
+
+    char                draft[1100];
+    char                header[1200];
+    TbSymbolMatchText_t name = {
+        .data  = (const unsigned char *)(state ? state->name : ""),
+        .bytes = state ? strlen(state->name) : 0,
+    };
+    symbol_text(draft, sizeof(draft), name, 0);
+    (void)snprintf(header, sizeof(header), "Draft: %s%s", *draft ? draft : "<empty browse>",
+                   name.bytes > 256 ? " [summary]" : "");
+    button(app, rect.y + 1, rect.x + 1, rect.w - 2, header, SYMBOL_ACTION, SYMBOL_NAME, index);
+
+    TbSymbolMergedView_t window;
+    bool                 historical;
+    bool available = tb_symbol_browser_view(app->symbols.browser, (size_t)index, &window, &historical);
+    if (available) {
+        (void)snprintf(header, sizeof(header), "%s | %llu-%llu / %llu | %s",
+                       historical ? "HISTORICAL" : "RETAINED METADATA",
+                       (unsigned long long)(window.end > window.begin ? window.begin + 1 : 0),
+                       (unsigned long long)window.end, (unsigned long long)window.total,
+                       symbol_outcome(tb_symbol_browser_query_outcome(app->symbols.browser, (size_t)index)));
+    } else {
+        (void)snprintf(header, sizeof(header), "Search explicitly | %s",
+                       symbol_outcome(tb_symbol_browser_query_outcome(app->symbols.browser, (size_t)index)));
+    }
+    tb_text(rect.y + 2, rect.x + 1, rect.w - 2, TB_MUTED, 0, header);
+    TbScroll_t scroll = workspace_scroll(app, pane, height);
+    for (int i = 0; i < height && i + scroll.offset < scroll.total; ++i) {
+        TbSymbolWindowRow_t  row;
+        TbSymbolWindowView_t scope;
+        size_t               member;
+        if (!tb_symbol_browser_row(app->symbols.browser,
+                                   (TbSymbolBrowserPosition_t) {
+                                       .pane = (size_t)index,
+                                       .item = (size_t)(i + scroll.offset),
+                                   },
+                                   &member, &scope, &row))
+            continue;
+        int  field = row.fields[TB_SYMBOL_INDEX_QUALIFIED].available ? TB_SYMBOL_INDEX_QUALIFIED
+                     : row.fields[TB_SYMBOL_INDEX_NAME].available    ? TB_SYMBOL_INDEX_NAME
+                                                                     : TB_SYMBOL_INDEX_LINKAGE;
+        char label[1100];
+        char path[1100];
+        symbol_text(label, sizeof(label), row.fields[field].text, 0);
+        symbol_text(path, sizeof(path), row.fields[TB_SYMBOL_INDEX_SOURCE_PATH].text, 0);
+        char text[2400];
+        (void)snprintf(text, sizeof(text), "%s%s | %s%s:%llu | %s C%llu S%llu +0x%llx",
+                       *label ? label : "<unnamed>", row.fields[field].truncated ? " [truncated]" : "", path,
+                       row.source_ambiguous    ? " [ambiguous]"
+                       : row.source_incomplete ? " [partial]"
+                                               : "",
+                       (unsigned long long)row.line,
+                       row.identity.kind == TB_SYMBOL_RECORD_DIE      ? "DIE"
+                       : row.identity.kind == TB_SYMBOL_RECORD_SYMTAB ? "symtab"
+                                                                      : "dynsym",
+                       (unsigned long long)row.identity.content_id,
+                       (unsigned long long)row.identity.section_index,
+                       (unsigned long long)row.identity.record_offset);
+        size_t offset = (size_t)app->horizontal[index][TB_SYMBOLS];
+        size_t bytes  = strlen(text);
+        if (offset > bytes)
+            offset = bytes;
+        tb_text(rect.y + top + i, rect.x + 1, rect.w - 3, historical ? TB_MUTED : TB_PANEL,
+                pane->row[TB_SYMBOLS] == i + scroll.offset ? A_REVERSE : 0, text + offset);
+    }
+    int                  y         = rect.y + rect.h - 1;
+    const char *const    labels[]  = {" Search ", " Options ", " < ", " > "};
+    const SymbolAction_e actions[] = {SYMBOL_SEARCH, SYMBOL_OPTIONS, SYMBOL_PREVIOUS, SYMBOL_NEXT};
+    int                  x         = rect.x + 1;
+    for (size_t i = 0; i < 4; ++i) {
+        int width = (int)strlen(labels[i]);
+        if (x + width > rect.x + rect.w - 1)
+            break;
+        button(app, y, x, width, labels[i], SYMBOL_ACTION, actions[i], index);
+        x += width;
+    }
+}
+
+
+static const char *symbol_name_status(uint64_t status)
+{
+    static const char *const names[] = {
+        "pending",     "ready",     "partial",          "missing dependency",  "unsupported",
+        "conflicting", "malformed", "resource failure", "operational failure", "invalid",
+        "cancelled"};
+
+    return status < sizeof(names) / sizeof(names[0]) ? names[status] : "unavailable";
+}
+
+
+static const char *symbol_signature_status(uint64_t status)
+{
+    static const char *const names[] = {"pending",
+                                        "ready",
+                                        "partial",
+                                        "unsupported",
+                                        "conflicting",
+                                        "missing dependency",
+                                        "malformed",
+                                        "resource failure",
+                                        "operational failure",
+                                        "invalid",
+                                        "cancelled"};
+
+    return status < sizeof(names) / sizeof(names[0]) ? names[status] : "unavailable";
+}
+
+
+static const char *symbol_source_status(uint64_t status)
+{
+    static const char *const names[] = {"pending",          "ready",
+                                        "partial",          "absent",
+                                        "conflicting",      "missing dependency",
+                                        "unsupported",      "malformed",
+                                        "resource failure", "operational failure",
+                                        "invalid",          "cancelled"};
+
+    return status < sizeof(names) / sizeof(names[0]) ? names[status] : "unavailable";
+}
+
+
+static void symbol_detail_choices(App_t *app)
+{
+    int pane = app->symbols.pane;
+    if (app->symbols.detail_section == 9) {
+        SymbolPane_t             *state    = app->symbols.panes[pane];
+        TbSymbolBrowserArtifact_t artifact = {0};
+        bool                      found    = false;
+        for (size_t i = 0; state && i < tb_symbol_browser_count(app->symbols.browser); ++i) {
+            if (tb_symbol_browser_artifact(app->symbols.browser, i, &artifact) &&
+                artifact.context == state->draft.selected) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            symbol_note(app, "Selected context is closed or unavailable; reopening does not retarget it.");
+            return;
+        }
+        char text[160];
+        (void)snprintf(text, sizeof(text), "Context %llu; %llu admitted bytes; %s",
+                       (unsigned long long)artifact.context, (unsigned long long)artifact.bytes,
+                       symbol_outcome(artifact.outcome));
+        symbol_note(app, text);
+        symbol_note(app, "Frozen retained bytes; atomic source-acquisition coherence remains unproven.");
+        if (artifact.limitations)
+            symbol_note(
+                app,
+                "Section-name/role coverage is limited. Search coverage applies only to examined scopes.");
+        size_t length = strlen(artifact.origin);
+        size_t offset = app->symbols.detail_byte < length ? app->symbols.detail_byte : length;
+        size_t end    = length - offset > SYMBOL_TEXT_PAGE ? offset + SYMBOL_TEXT_PAGE : length;
+        (void)snprintf(text, sizeof(text), "Complete origin bytes %zu-%zu / %zu", offset, end, length);
+        symbol_note(app, text);
+        while (offset < end) {
+            size_t bytes = end - offset;
+            if (bytes > SYMBOL_TEXT_ROW)
+                bytes = SYMBOL_TEXT_ROW;
+            tb_code_safe(text, sizeof(text), artifact.origin + offset, bytes);
+            symbol_note(app, text);
+            offset += bytes;
+        }
+        if (app->symbols.detail_byte)
+            symbol_menu_item(app, "Previous origin page", SYMBOL_TEXT_PREVIOUS);
+        if (end < length)
+            symbol_menu_item(app, "Next origin page", SYMBOL_TEXT_NEXT);
+        return;
+    }
+    if (app->symbols.detail_section == 8) {
+        char text[160];
+        symbol_menu_item(app, "Section: Captured inventory coverage (cycle)", SYMBOL_SECTION);
+        TbSymbolDiscoveryReceipt_t receipt;
+        size_t                     member = app->symbols.detail_item;
+        if (!tb_symbol_browser_coverage(app->symbols.browser,
+                                        (TbSymbolBrowserPosition_t) {
+                                            .pane = (size_t)pane,
+                                            .item = member,
+                                        },
+                                        &receipt)) {
+            symbol_note(app,
+                        "No current coverage receipt for this member; empty/historical/unavailable scope.");
+        } else {
+            (void)snprintf(text, sizeof(text),
+                           "Member %zu: C%llu content %llu | origin %u provider %u records %llu", member + 1,
+                           (unsigned long long)receipt.capture.context,
+                           (unsigned long long)receipt.capture.content, receipt.origin, receipt.provenance,
+                           (unsigned long long)receipt.records);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text),
+                           "DWARF: %zu/%zu scopes unsupported; %zu available, %zu unsupported units",
+                           receipt.dwarf.sources.unsupported_scopes, receipt.dwarf.sources.scopes,
+                           receipt.dwarf.sources.available_units, receipt.dwarf.sources.unsupported_units);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text),
+                           "%zu dependent units; %zu unsupported records; partial names %zu, Sources %zu",
+                           receipt.dwarf.sources.dependent_units, receipt.dwarf.unsupported_records,
+                           receipt.dwarf.partial_names, receipt.dwarf.partial_sources);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text),
+                           "ELF: %llu tables validated, %llu unsupported; %llu unsupported entries",
+                           (unsigned long long)receipt.elf.validated_tables,
+                           (unsigned long long)receipt.elf.unsupported_tables,
+                           (unsigned long long)receipt.elf.unsupported_entries);
+            symbol_note(app, text);
+            symbol_note(
+                app,
+                "Coverage applies to these examined scopes; it never implies artifact-wide completeness.");
+            TbSymbolDiscoveryReceipt_t next;
+            if (member && member < SIZE_MAX)
+                symbol_menu_item(app, "Previous inventory", SYMBOL_ITEM_PREVIOUS);
+            if (member < SIZE_MAX && tb_symbol_browser_coverage(app->symbols.browser,
+                                                                (TbSymbolBrowserPosition_t) {
+                                                                    .pane = (size_t)pane,
+                                                                    .item = member + 1,
+                                                                },
+                                                                &next))
+                symbol_menu_item(app, "Next inventory", SYMBOL_ITEM_NEXT);
+        }
+        return;
+    }
+    TbSymbolDetailView_t detail;
+    bool                 historical;
+    if (!tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical)) {
+        symbol_note(app,
+                    symbol_outcome(tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane)));
+        return;
+    }
+    char text[160];
+    (void)snprintf(text, sizeof(text), "%s | context %llu content %llu | %s",
+                   historical ? "HISTORICAL" : "METADATA ONLY", (unsigned long long)detail.capture.context,
+                   (unsigned long long)detail.record.content_id,
+                   symbol_outcome(tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane)));
+    symbol_note(app, text);
+    (void)snprintf(text, sizeof(text), "Physical kind %u; section %llu", detail.record.kind,
+                   (unsigned long long)detail.record.section_index);
+    symbol_note(app, text);
+    (void)snprintf(text, sizeof(text), "Unit 0x%llx; record 0x%llx",
+                   (unsigned long long)detail.record.unit_offset,
+                   (unsigned long long)detail.record.record_offset);
+    symbol_note(app, text);
+    static const char *const sections[] = {"Overview",
+                                           "Ordinary name",
+                                           "Qualified name",
+                                           "Raw linkage name",
+                                           "Descriptive signature",
+                                           "Source derivations",
+                                           "Relationships",
+                                           "Concrete inline references (selected CU)",
+                                           "Captured inventory coverage"};
+    int                      section    = app->symbols.detail_section;
+    (void)snprintf(text, sizeof(text), "Section: %s (cycle)", sections[section]);
+    symbol_menu_item(app, text, SYMBOL_SECTION);
+    TbSymbolMatchText_t field = {0};
+    size_t              count = 0;
+    size_t              item  = app->symbols.detail_item;
+    if (section >= 1 && section <= 4) {
+        field = detail.fields[section - 1];
+    } else if (section == 5) {
+        count = detail.sources;
+        TbSymbolDetailSource_t source;
+        if (tb_symbol_browser_detail_source(app->symbols.browser,
+                                            (TbSymbolBrowserPosition_t) {
+                                                .pane = (size_t)pane,
+                                                .item = item,
+                                            },
+                                            &source)) {
+            field = source.path;
+            (void)snprintf(text, sizeof(text), "Source %zu/%zu line %llu column %llu derivation %llu%s%s",
+                           item + 1, count, (unsigned long long)source.line,
+                           (unsigned long long)source.column, (unsigned long long)source.derivation,
+                           source.ambiguous ? " ambiguous" : "", source.partial ? " partial" : "");
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Metadata %s; %s", symbol_source_status(source.status),
+                           source.md5_available ? "recorded MD5 available" : "no recorded MD5");
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Owner content %llu; section %llu",
+                           (unsigned long long)source.owner.content_id,
+                           (unsigned long long)source.owner.section_index);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Owner unit 0x%llx; record 0x%llx",
+                           (unsigned long long)source.owner.unit_offset,
+                           (unsigned long long)source.owner.record_offset);
+            symbol_note(app, text);
+            symbol_menu_item(app, "Browse this exact recorded source (local file access)", SYMBOL_SOURCE);
+            symbol_menu_item(app, "Browse with explicitly reviewed local file mapping...", SYMBOL_MAPPING);
+        }
+    } else if (section == 6) {
+        count = detail.relationships;
+        TbSymbolDetailRelation_t relation;
+        if (tb_symbol_browser_detail_relation(app->symbols.browser,
+                                              (TbSymbolBrowserPosition_t) {
+                                                  .pane = (size_t)pane,
+                                                  .item = item,
+                                              },
+                                              &relation)) {
+            (void)snprintf(text, sizeof(text), "Relationship %zu/%zu kind %u", item + 1, count,
+                           relation.kind);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "From C%llu S%llu U%llx R%llx",
+                           (unsigned long long)relation.source.content_id,
+                           (unsigned long long)relation.source.section_index,
+                           (unsigned long long)relation.source.unit_offset,
+                           (unsigned long long)relation.source.record_offset);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "To C%llu S%llu U%llx R%llx",
+                           (unsigned long long)relation.target.content_id,
+                           (unsigned long long)relation.target.section_index,
+                           (unsigned long long)relation.target.unit_offset,
+                           (unsigned long long)relation.target.record_offset);
+            symbol_note(app, text);
+        }
+    } else if (section == 8) {
+        return;
+    } else if (section == 7) {
+        count = detail.inline_instances;
+        TbSymbolDetailInline_t instance;
+        if (tb_symbol_browser_detail_inline(app->symbols.browser,
+                                            (TbSymbolBrowserPosition_t) {
+                                                .pane = (size_t)pane,
+                                                .item = item,
+                                            },
+                                            &instance)) {
+            (void)snprintf(text, sizeof(text), "Instance %zu/%zu C%llu S%llu U%llx R%llx", item + 1, count,
+                           (unsigned long long)instance.record.content_id,
+                           (unsigned long long)instance.record.section_index,
+                           (unsigned long long)instance.record.unit_offset,
+                           (unsigned long long)instance.record.record_offset);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Parent R%llx; origin R%llx (%s)",
+                           (unsigned long long)instance.parent.record_offset,
+                           (unsigned long long)instance.origin.record_offset,
+                           instance.origin_available ? "available" : "unresolved");
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Call file/line/column: %llu/%llu/%llu | statuses %u/%u/%u",
+                           (unsigned long long)instance.coordinates[0],
+                           (unsigned long long)instance.coordinates[1],
+                           (unsigned long long)instance.coordinates[2], instance.status[0],
+                           instance.status[1], instance.status[2]);
+            symbol_note(app, text);
+        }
+        symbol_note(app,
+                    detail.flags & (unsigned)TB_SYMBOL_DETAIL_INLINE_EXAMINED
+                        ? "Exact references in selected compilation unit; no standalone entry-point claim."
+                        : "Inline inventory not examined / unsupported.");
+    } else {
+        static const char *const kinds[] = {"other", "function", "data", "inline instance"};
+        static const char *const roles[] = {"other", "definition", "declaration", "inline instance"};
+        (void)snprintf(
+            text, sizeof(text), "%s; %s",
+            (unsigned)detail.kind < sizeof(kinds) / sizeof(kinds[0]) ? kinds[detail.kind] : "unknown kind",
+            (unsigned)detail.role < sizeof(roles) / sizeof(roles[0]) ? roles[detail.role] : "unknown role");
+        symbol_note(app, text);
+        (void)snprintf(text, sizeof(text), "Names: %s",
+                       detail.record.kind == TB_SYMBOL_RECORD_DIE ? symbol_name_status(detail.name_status)
+                                                                  : "ELF linkage only");
+        symbol_note(app, text);
+        (void)snprintf(text, sizeof(text), "Signature: %s",
+                       detail.record.kind == TB_SYMBOL_RECORD_DIE
+                           ? (detail.kind == TB_SYMBOL_ENTITY_FUNCTION
+                                  ? symbol_signature_status(detail.signature_status) : "not applicable")
+                           : "not provided by ELF");
+        symbol_note(app, text);
+        (void)snprintf(text, sizeof(text), "Source: %s",
+                       detail.record.kind == TB_SYMBOL_RECORD_DIE ? symbol_source_status(detail.source_status)
+                                                                  : "not provided by ELF");
+        symbol_note(app, text);
+        (void)snprintf(text, sizeof(text), "%zu source derivations, %zu relationships, %zu inline references",
+                       detail.sources, detail.relationships, detail.inline_instances);
+        symbol_note(app, text);
+        int                  selected = app->demo.panes[pane].row[TB_SYMBOLS];
+        TbSymbolWindowRow_t  row;
+        TbSymbolWindowView_t scope;
+        size_t               member;
+        if (selected >= 0 &&
+            tb_symbol_browser_row(app->symbols.browser,
+                                  (TbSymbolBrowserPosition_t) {
+                                      .pane = (size_t)pane,
+                                      .item = (size_t)selected,
+                                  },
+                                  &member, &scope, &row) &&
+            scope.cursor.capture.context == detail.capture.context &&
+            tb_symbol_record_equal(&row.identity, &detail.record)) {
+            (void)snprintf(text, sizeof(text), "Matched fields:%s%s%s",
+                           row.matched_fields & (unsigned)TB_SYMBOL_SEARCH_NAME ? " ordinary" : "",
+                           row.matched_fields & (unsigned)TB_SYMBOL_SEARCH_QUALIFIED ? " qualified" : "",
+                           row.matched_fields & (unsigned)TB_SYMBOL_SEARCH_LINKAGE ? " linkage" : "");
+            symbol_note(app, text);
+        }
+        symbol_note(
+            app, "Names/signatures do not prove expression selection, runtime mapping or access permission.");
+    }
+    if (count > 1) {
+        symbol_menu_item(app, "Previous item", SYMBOL_ITEM_PREVIOUS);
+        symbol_menu_item(app, "Next item", SYMBOL_ITEM_NEXT);
+    }
+    if (section >= 1 && section <= 5) {
+        size_t offset = app->symbols.detail_byte;
+        if (offset > field.bytes)
+            offset = field.bytes;
+        (void)snprintf(
+            text, sizeof(text), "Raw bytes %zu-%zu / %zu (escaped, no truncation of retained field)", offset,
+            field.bytes - offset > SYMBOL_TEXT_PAGE ? offset + SYMBOL_TEXT_PAGE : field.bytes, field.bytes);
+        symbol_note(app, text);
+        for (unsigned i = 0; i < 16 && offset < field.bytes; ++i) {
+            size_t bytes = field.bytes - offset;
+            if (bytes > SYMBOL_TEXT_ROW)
+                bytes = SYMBOL_TEXT_ROW;
+            tb_code_safe(text, sizeof(text), (const char *)field.data + offset, bytes);
+            symbol_note(app, text);
+            offset += bytes;
+        }
+        if (app->symbols.detail_byte)
+            symbol_menu_item(app, "Previous text page", SYMBOL_TEXT_PREVIOUS);
+        if (offset < field.bytes)
+            symbol_menu_item(app, "Next text page", SYMBOL_TEXT_NEXT);
+    }
+}
+
+
+static void symbol_choices(App_t *app)
+{
+    int           pane  = app->symbols.pane;
+    SymbolPane_t *state = symbol_pane(app, pane);
+    if (!state) {
+        symbol_note(app, "Symbol Engine unavailable: frontend budget exhausted.");
+        return;
+    }
+    if (app->page == SYMBOL_DETAILS) {
+        (void)snprintf(app->popup.title, sizeof(app->popup.title), "Native symbol details");
+        symbol_detail_choices(app);
+    } else if (app->page == SYMBOL_ARTIFACTS) {
+        (void)snprintf(app->popup.title, sizeof(app->popup.title), "Open artifacts (frozen bytes)");
+        size_t count = tb_symbol_browser_count(app->symbols.browser);
+        for (size_t i = app->symbols.artifact_page; i < count && i < app->symbols.artifact_page + 8; ++i) {
+            TbSymbolBrowserArtifact_t artifact;
+            if (!tb_symbol_browser_artifact(app->symbols.browser, i, &artifact))
+                continue;
+            char escaped[1100];
+            symbol_text(escaped, sizeof(escaped),
+                        (TbSymbolMatchText_t) {
+                            .data  = (const unsigned char *)artifact.origin,
+                            .bytes = strlen(artifact.origin),
+                        },
+                        0);
+            char label[160];
+            (void)snprintf(label, sizeof(label), "%sC%llu %lluB %s | %.90s",
+                           artifact.primary                            ? "companion "
+                           : artifact.context == state->draft.selected ? "* "
+                                                                       : "",
+                           (unsigned long long)artifact.context, (unsigned long long)artifact.bytes,
+                           artifact.state == TB_SYMBOL_BROWSER_OPEN          ? "open"
+                           : artifact.state == TB_SYMBOL_BROWSER_OPENING     ? "opening"
+                           : artifact.state == TB_SYMBOL_BROWSER_UNAVAILABLE ? "invalid backing"
+                           : artifact.state == TB_SYMBOL_BROWSER_BLOCKED     ? "cleanup blocked"
+                                                                             : "closing",
+                           escaped);
+            popup_item(app, label, SYMBOL_ACTION, SYMBOL_SELECT, (int)i);
+        }
+        if (!count)
+            symbol_note(app, "No artifacts. Open explicitly; changing tabs never discovers files.");
+        symbol_menu_item(app, "Open artifact...", SYMBOL_OPEN);
+        symbol_menu_item(app, "Close selected primary and its companion", SYMBOL_CLOSE);
+        symbol_menu_item(app, "Discover local GNU companion...", SYMBOL_DISCOVER);
+        symbol_menu_item(app, "Attach selected companion path (debuglink CRC)...", SYMBOL_ATTACH);
+        symbol_menu_item(app, "Attach selected companion path (build-ID)...", SYMBOL_ATTACH_ID);
+        symbol_menu_item(app, "Selected artifact: complete origin and limits", SYMBOL_ARTIFACT_INFO);
+        symbol_menu_item(app, "Detach selected primary's companion", SYMBOL_DETACH);
+        symbol_menu_item(app, "Cancel artifact Open", SYMBOL_OPEN_CANCEL);
+        symbol_menu_item(app, "Cancel companion operation", SYMBOL_COMPANION_CANCEL);
+        symbol_menu_item(app, "Explicitly restart failed helper (no automatic retry)", SYMBOL_RESTART);
+        symbol_menu_item(app, "Retry selected artifact cleanup", SYMBOL_CLEANUP);
+        symbol_menu_item(app, "Retry blocked Source backing cleanup", SYMBOL_SOURCE_CLEANUP);
+        if (app->symbols.artifact_page)
+            symbol_menu_item(app, "Previous artifacts", SYMBOL_ARTIFACT_PREVIOUS);
+        if (app->symbols.artifact_page + 8 < count)
+            symbol_menu_item(app, "Next artifacts", SYMBOL_ARTIFACT_NEXT);
+        symbol_note(app, tb_symbol_browser_status(app->symbols.browser));
+    } else if (symbol_preview(app, pane)) {
+        (void)snprintf(app->popup.title, sizeof(app->popup.title), "Offline Source");
+        symbol_note(app, "Recorded source bytes; live Source actions remain separate consumer gates.");
+        TbSourcePreviewView_t preview;
+        if (tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &preview)) {
+            symbol_note(
+                app, preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MATCH
+                         ? "Recorded MD5 matches the exact complete retained source bytes."
+                     : preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MISMATCH
+                         ? "SOURCE CHECKSUM MISMATCH: displayed bytes differ from the compiled file record."
+                         : "Recorded Source browsing: displayed-byte correspondence is unverified.");
+            if (!preview.raw.complete || preview.line_limit)
+                symbol_note(app, "Source display is limited by the existing byte/line ceilings.");
+            char text[160];
+            (void)snprintf(
+                text, sizeof(text), "Context %llu; content %llu; source snapshot %llu; %zu raw bytes",
+                (unsigned long long)preview.artifact.context, (unsigned long long)preview.record.content_id,
+                (unsigned long long)preview.raw.identity, preview.raw.bytes);
+            symbol_note(app, text);
+            size_t length = strlen(preview.local_path);
+            size_t offset = app->symbols.detail_byte < length ? app->symbols.detail_byte : length;
+            size_t end    = length - offset > SYMBOL_TEXT_PAGE ? offset + SYMBOL_TEXT_PAGE : length;
+            (void)snprintf(text, sizeof(text), "Complete local path bytes %zu-%zu / %zu", offset, end,
+                           length);
+            symbol_note(app, text);
+            while (offset < end) {
+                size_t bytes = end - offset;
+                if (bytes > SYMBOL_TEXT_ROW)
+                    bytes = SYMBOL_TEXT_ROW;
+                tb_code_safe(text, sizeof(text), preview.local_path + offset, bytes);
+                symbol_note(app, text);
+                offset += bytes;
+            }
+            if (app->symbols.detail_byte)
+                symbol_menu_item(app, "Previous path page", SYMBOL_TEXT_PREVIOUS);
+            if (end < length)
+                symbol_menu_item(app, "Next path page", SYMBOL_TEXT_NEXT);
+        }
+        symbol_note(app, tb_symbol_browser_source_error(app->symbols.browser, (size_t)pane));
+        symbol_menu_item(app, "Cancel pending Source preview", SYMBOL_SOURCE_CANCEL);
+        symbol_menu_item(app, "Retry Source backing cleanup", SYMBOL_SOURCE_CLEANUP);
+        symbol_menu_item(app, "Close offline Source preview", SYMBOL_RETURN);
+    } else {
+        (void)snprintf(app->popup.title, sizeof(app->popup.title), "Symbols: draft query controls");
+        symbol_menu_item(app, "Artifacts: Open / Close / companions / recovery", SYMBOL_ARTIFACT_LIST);
+        symbol_menu_item(app, "Edit name query (Enter commits Search)...", SYMBOL_NAME);
+        symbol_menu_item(app, "Edit source-path filter (does not search)...", SYMBOL_PATH);
+        char              label[160];
+        const char *const modes[] = {"Exact", "Prefix", "Substring"};
+        (void)snprintf(label, sizeof(label), "Matching: %s", modes[state->draft.filters.name.mode]);
+        symbol_menu_item(app, label, SYMBOL_MODE);
+        symbol_menu_item(app,
+                         state->draft.filters.name.ascii_insensitive ? "Case: deterministic ASCII-insensitive"
+                                                                     : "Case: sensitive",
+                         SYMBOL_CASE);
+        symbol_menu_item(app,
+                         state->draft.filters.provenance == TB_SYMBOL_SEARCH_DWARF
+                             ? "Provider: DWARF (default)"
+                             : "Provider: ELF .symtab + .dynsym",
+                         SYMBOL_PROVIDER);
+        symbol_menu_item(app,
+                         state->draft.filters.kinds == 3   ? "Kind: functions + nonlocal data"
+                         : state->draft.filters.kinds == 1 ? "Kind: functions"
+                                                           : "Kind: nonlocal data",
+                         SYMBOL_KIND);
+        symbol_menu_item(app,
+                         state->draft.filters.roles == 1 ? "Roles: definitions only"
+                                                         : "Roles: definitions + declarations (opt-in)",
+                         SYMBOL_ROLE);
+        symbol_menu_item(app,
+                         state->draft.origin == TB_SYMBOL_COMPANION_ORIGIN_ALL ? "Origin: primary + companion"
+                         : state->draft.origin == TB_SYMBOL_COMPANION_ORIGIN_PRIMARY
+                             ? "Origin: primary only"
+                             : "Origin: companion only",
+                         SYMBOL_ORIGIN);
+        (void)snprintf(label, sizeof(label), "Scope: %s C%llu",
+                       state->all ? "All Open (fixed on Search)" : "selected primary",
+                       (unsigned long long)state->draft.selected);
+        symbol_menu_item(app, label, SYMBOL_SCOPE);
+        symbol_menu_item(app, "Search / commit complete draft", SYMBOL_SEARCH);
+        symbol_menu_item(app, "Cancel this pane's pending query/details", SYMBOL_CANCEL);
+        symbol_menu_item(app, "Details for selected physical record", SYMBOL_DETAIL);
+        symbol_menu_item(app, "Captured coverage and limitations", SYMBOL_COVERAGE);
+        symbol_menu_item(app, "Reconstruct this captured window (after explicit helper restart)",
+                         SYMBOL_RECONSTRUCT);
+    }
+    symbol_menu_item(app, "Back to workspace", SYMBOL_OPTIONS);
+}
+
+
+static void symbol_edit(App_t *app, int operation, const char *initial)
+{
+    app->symbols.input = operation;
+    size_t count       = mbstowcs(app->input, initial ? initial : "", TB_CODE_PATH);
+    if (count == (size_t)-1 || count >= TB_CODE_PATH) {
+        app->input[0] = 0;
+        status(app, "This path cannot be edited in the current locale; enter a complete local mapping.");
+    }
+    page(app, SYMBOL_INPUT);
+    app->cursor = wcslen(app->input);
+}
+
+
+static void symbol_source_request(App_t *app, const char *mapping)
+{
+    int                  pane    = app->symbols.pane;
+    SymbolPane_t        *state   = symbol_pane(app, pane);
+    size_t               ordinal = app->symbols.detail_section == 5 ? app->symbols.detail_item : 0;
+    TbSymbolDetailView_t detail;
+    bool                 historical;
+    if (!state || !tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical) ||
+        historical || (app->symbols.detail_section != 5 && detail.sources != 1)) {
+        status(app, "Choose one exact Source derivation in Details before browsing.");
+        return;
+    }
+    TbSymbolOutcome_e outcome = tb_symbol_browser_source(app->symbols.browser,
+                                                         (TbSymbolBrowserPosition_t) {
+                                                             .pane = (size_t)pane,
+                                                             .item = ordinal,
+                                                         },
+                                                         mapping, (size_t)pane);
+    if (outcome == TB_SYMBOL_SUCCESS) {
+        if (!state->preview) {
+            state->source           = 0;
+            state->saved_scroll     = app->demo.panes[pane].scroll[TB_SOURCE];
+            state->saved_row        = app->demo.panes[pane].row[TB_SOURCE];
+            state->saved_horizontal = app->horizontal[pane][TB_SOURCE];
+        }
+        state->preview = true;
+        app->demo.pane = pane;
+        tb_demo_view(&app->demo, TB_SOURCE);
+        page(app, WORKSPACE);
+    }
+    status(app, outcome == TB_SYMBOL_SUCCESS ? "Opening recorded Source snapshot through helper..."
+                                             : symbol_outcome(outcome));
+}
+
+
+static void symbol_input_submit(App_t *app, const char *text)
+{
+    int           pane  = app->symbols.pane;
+    SymbolPane_t *state = symbol_pane(app, pane);
+    if (!state)
+        return;
+    size_t            bytes   = strlen(text);
+    TbSymbolOutcome_e outcome = TB_SYMBOL_SUCCESS;
+    if (app->symbols.input == 0) {
+        TbSymbolAdmission_e admission = tb_symbol_browser_open(app->symbols.browser, text);
+        if (admission != TB_SYMBOL_ADMITTED) {
+            status(app, admission == TB_SYMBOL_BUSY ? "Artifact management busy; retry explicitly."
+                        : admission == TB_SYMBOL_UNAVAILABLE
+                            ? "Helper unavailable; restart explicitly."
+                            : "Open requires a complete absolute path and available admission resources.");
+            return;
+        }
+        page(app, WORKSPACE);
+        status(app, "Opening artifact through supervised helper...");
+        return;
+    }
+    if (app->symbols.input == 1 || app->symbols.input == 2) {
+        if (bytes > TB_SYMBOL_BROWSER_TEXT) {
+            status(app, "Query/filter exceeds 1024 raw bytes; nothing was truncated or committed.");
+            return;
+        }
+        char *destination = app->symbols.input == 1 ? state->name : state->path;
+        memcpy(destination, text, bytes + 1);
+        if (app->symbols.input == 1) {
+            symbol_action(app, (Control_t) {
+                                   .kind  = SYMBOL_ACTION,
+                                   .value = SYMBOL_SEARCH,
+                                   .pane  = pane,
+                               });
+            return;
+        }
+        page(app, WORKSPACE);
+        status(app, "Path-filter draft updated. Search explicitly to commit it.");
+        return;
+    }
+    if (app->symbols.input == 3 || app->symbols.input == 6) {
+        outcome = tb_symbol_browser_attach(app->symbols.browser, state->draft.selected, text,
+                                           app->symbols.input == 3 ? TB_SYMBOL_COMPANION_BY_DEBUGLINK
+                                                                   : TB_SYMBOL_COMPANION_BY_BUILD_ID);
+    } else if (app->symbols.input == 4) {
+        outcome =
+            tb_symbol_browser_discover(app->symbols.browser, state->draft.selected, *text ? text : NULL);
+    } else if (app->symbols.input == 5) {
+        symbol_source_request(app, text);
+        return;
+    }
+    if (outcome == TB_SYMBOL_SUCCESS)
+        page(app, WORKSPACE);
+    status(app, outcome == TB_SYMBOL_SUCCESS ? tb_symbol_browser_status(app->symbols.browser)
+                                             : symbol_outcome(outcome));
+}
+
+
+static void symbol_action(App_t *app, Control_t control)
+{
+    const char *unavailable = symbol_unavailable(app, control);
+    if (unavailable) {
+        status(app, unavailable);
+        return;
+    }
+    if (control.value == SYMBOL_OFFLINE) {
+        app->symbols.offline = true;
+        app->live            = false;
+        app->previewed       = true;
+        reset_lower(app);
+        app->demo.pane = 0;
+        tb_demo_view(&app->demo, TB_SYMBOLS);
+        page(app, WORKSPACE);
+        status(app, "Offline artifacts: Options > Artifacts > Open. No debugger is started.");
+        return;
+    }
+    if (!app->symbols.browser) {
+        status(app, "Symbol Engine unavailable; existing debugger workflows remain available.");
+        return;
+    }
+    int           pane  = control.value == SYMBOL_SELECT ? app->symbols.pane : control.pane;
+    SymbolPane_t *state = symbol_pane(app, pane);
+    if (!state) {
+        status(app, "Symbol pane allocation failed within frontend budget.");
+        return;
+    }
+    app->symbols.pane         = pane;
+    TbSymbolOutcome_e outcome = TB_SYMBOL_SUCCESS;
+    switch ((SymbolAction_e)control.value) {
+    case SYMBOL_OPTIONS:
+        page(app, app->page == SYMBOL_MENU ? WORKSPACE : SYMBOL_MENU);
+        return;
+    case SYMBOL_SOURCE_OPTIONS:
+        app->symbols.detail_byte = 0;
+        page(app, SYMBOL_MENU);
+        return;
+    case SYMBOL_ARTIFACT_LIST:
+        page(app, SYMBOL_ARTIFACTS);
+        return;
+    case SYMBOL_OPEN:
+        symbol_edit(app, 0, "");
+        return;
+    case SYMBOL_NAME:
+        symbol_edit(app, 1, state->name);
+        return;
+    case SYMBOL_PATH:
+        symbol_edit(app, 2, state->path);
+        return;
+    case SYMBOL_ATTACH:
+        symbol_edit(app, 3, "");
+        return;
+    case SYMBOL_ATTACH_ID:
+        symbol_edit(app, 6, "");
+        return;
+    case SYMBOL_DISCOVER:
+        symbol_edit(app, 4, "");
+        return;
+    case SYMBOL_MAPPING:
+        symbol_edit(app, 5, "");
+        return;
+    case SYMBOL_SELECT: {
+        TbSymbolBrowserArtifact_t artifact;
+        if (control.pane < 0 ||
+            !tb_symbol_browser_artifact(app->symbols.browser, (size_t)control.pane, &artifact))
+            return;
+        state->draft.selected = artifact.primary ? artifact.primary : artifact.context;
+        app->symbols.selected = state->draft.selected;
+        state->all            = false;
+        page(app, SYMBOL_MENU);
+        return;
+    }
+    case SYMBOL_CLOSE:
+        if (!tb_symbol_browser_close(app->symbols.browser, state->draft.selected))
+            outcome = TB_SYMBOL_STALE;
+        break;
+    case SYMBOL_RESTART:
+        if (!tb_symbol_browser_restart(app->symbols.browser))
+            outcome = TB_SYMBOL_OPERATIONAL_FAILURE;
+        break;
+    case SYMBOL_CLEANUP:
+        if (!tb_symbol_browser_retry_cleanup(app->symbols.browser, state->draft.selected))
+            outcome = TB_SYMBOL_STALE;
+        break;
+    case SYMBOL_DETACH:
+        outcome = tb_symbol_browser_detach(app->symbols.browser, state->draft.selected);
+        break;
+    case SYMBOL_SEARCH: {
+        if (!state->all && !state->draft.selected) {
+            status(app, "Select an open primary artifact first.");
+            return;
+        }
+        TbSymbolBrowserSearch_t query = state->draft;
+        query.selected                = state->all ? 0 : query.selected;
+        query.filters.name.text       = (TbSymbolMatchText_t) {
+            .data  = (const unsigned char *)state->name,
+            .bytes = strlen(state->name),
+        };
+        query.filters.path.text = (TbSymbolMatchText_t) {
+            .data  = (const unsigned char *)state->path,
+            .bytes = strlen(state->path),
+        };
+        query.filters.filter_path = state->path[0] != 0;
+        outcome                   = tb_symbol_browser_search(app->symbols.browser, (size_t)pane, query);
+        if (outcome == TB_SYMBOL_SUCCESS) {
+            app->demo.pane = pane;
+            tb_demo_view(&app->demo, TB_SYMBOLS);
+        }
+        break;
+    }
+    case SYMBOL_MODE:
+        state->draft.filters.name.mode = (TbSymbolMatchMode_e)((state->draft.filters.name.mode + 1) % 3);
+        return;
+    case SYMBOL_CASE:
+        state->draft.filters.name.ascii_insensitive = !state->draft.filters.name.ascii_insensitive;
+        state->draft.filters.path.ascii_insensitive = state->draft.filters.name.ascii_insensitive;
+        return;
+    case SYMBOL_PROVIDER:
+        state->draft.filters.provenance =
+            state->draft.filters.provenance == TB_SYMBOL_SEARCH_DWARF
+                ? (unsigned)TB_SYMBOL_SEARCH_SYMTAB | (unsigned)TB_SYMBOL_SEARCH_DYNSYM
+                : TB_SYMBOL_SEARCH_DWARF;
+        return;
+    case SYMBOL_KIND:
+        state->draft.filters.kinds = state->draft.filters.kinds == 3   ? 1
+                                     : state->draft.filters.kinds == 1 ? 2
+                                                                       : 3;
+        return;
+    case SYMBOL_ROLE:
+        state->draft.filters.roles = state->draft.filters.roles == 1 ? 3 : 1;
+        return;
+    case SYMBOL_ORIGIN:
+        state->draft.origin = (TbSymbolCompanionOrigin_e)((state->draft.origin + 1) % 3);
+        return;
+    case SYMBOL_SCOPE:
+        state->all = !state->all;
+        return;
+    case SYMBOL_PREVIOUS:
+    case SYMBOL_NEXT:
+    case SYMBOL_RECONSTRUCT: {
+        TbSymbolMergedView_t view;
+        bool                 historical;
+        if (!tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &view, &historical) || historical) {
+            outcome = TB_SYMBOL_STALE;
+            break;
+        }
+        uint64_t begin = view.begin;
+        if (control.value == SYMBOL_PREVIOUS) {
+            if (!begin) {
+                outcome = TB_SYMBOL_UNSUPPORTED;
+                break;
+            }
+            begin = begin > TB_SYMBOL_WINDOW_ROWS ? begin - TB_SYMBOL_WINDOW_ROWS : 0;
+        } else if (control.value == SYMBOL_NEXT) {
+            if (view.end == view.total) {
+                outcome = TB_SYMBOL_UNSUPPORTED;
+                break;
+            }
+            begin = view.end;
+        }
+        outcome = tb_symbol_browser_navigate(app->symbols.browser, (size_t)pane, begin,
+                                             control.value == SYMBOL_RECONSTRUCT);
+        break;
+    }
+    case SYMBOL_CANCEL:
+        tb_symbol_browser_cancel(app->symbols.browser, (size_t)pane);
+        break;
+    case SYMBOL_ARTIFACT_INFO:
+        app->symbols.detail_section = 9;
+        app->symbols.detail_byte    = 0;
+        page(app, SYMBOL_DETAILS);
+        return;
+    case SYMBOL_COVERAGE:
+        app->symbols.detail_section = 8;
+        app->symbols.detail_item    = 0;
+        page(app, SYMBOL_DETAILS);
+        return;
+    case SYMBOL_DETAIL: {
+        int row = app->demo.panes[pane].row[TB_SYMBOLS];
+        outcome = row < 0 ? TB_SYMBOL_STALE
+                          : tb_symbol_browser_details(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+                                                                                .pane = (size_t)pane,
+                                                                                .item = (size_t)row,
+                                                                            });
+        if (outcome == TB_SYMBOL_SUCCESS) {
+            app->symbols.detail_section = 0;
+            app->symbols.detail_item    = 0;
+            app->symbols.detail_byte    = 0;
+            page(app, SYMBOL_DETAILS);
+            return;
+        }
+        break;
+    }
+    case SYMBOL_SECTION:
+        app->symbols.detail_section = (app->symbols.detail_section + 1) % 9;
+        app->symbols.detail_item    = 0;
+        app->symbols.detail_byte    = 0;
+        return;
+    case SYMBOL_ITEM_NEXT:
+    case SYMBOL_ITEM_PREVIOUS: {
+        if (app->symbols.detail_section == 8) {
+            TbSymbolDiscoveryReceipt_t next;
+            if (control.value == SYMBOL_ITEM_PREVIOUS && app->symbols.detail_item)
+                --app->symbols.detail_item;
+            if (control.value == SYMBOL_ITEM_NEXT && app->symbols.detail_item < SIZE_MAX &&
+                tb_symbol_browser_coverage(app->symbols.browser,
+                                           (TbSymbolBrowserPosition_t) {
+                                               .pane = (size_t)pane,
+                                               .item = app->symbols.detail_item + 1,
+                                           },
+                                           &next))
+                ++app->symbols.detail_item;
+            return;
+        }
+        TbSymbolDetailView_t detail;
+        bool                 historical;
+        if (!tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical))
+            return;
+        size_t count = app->symbols.detail_section == 5   ? detail.sources
+                       : app->symbols.detail_section == 6 ? detail.relationships
+                                                          : detail.inline_instances;
+        if (control.value == SYMBOL_ITEM_PREVIOUS && app->symbols.detail_item)
+            --app->symbols.detail_item;
+        if (control.value == SYMBOL_ITEM_NEXT && app->symbols.detail_item < count &&
+            count - app->symbols.detail_item > 1)
+            ++app->symbols.detail_item;
+        app->symbols.detail_byte = 0;
+        return;
+    }
+    case SYMBOL_TEXT_NEXT:
+        if (app->symbols.detail_byte <= TB_SYMBOL_WIRE_MAX_PAYLOAD - SYMBOL_TEXT_PAGE)
+            app->symbols.detail_byte += SYMBOL_TEXT_PAGE;
+        return;
+    case SYMBOL_TEXT_PREVIOUS:
+        app->symbols.detail_byte =
+            app->symbols.detail_byte > SYMBOL_TEXT_PAGE ? app->symbols.detail_byte - SYMBOL_TEXT_PAGE : 0;
+        return;
+    case SYMBOL_SOURCE:
+        symbol_source_request(app, NULL);
+        return;
+    case SYMBOL_RETURN:
+        state->preview                          = false;
+        app->demo.panes[pane].scroll[TB_SOURCE] = state->saved_scroll;
+        app->demo.panes[pane].row[TB_SOURCE]    = state->saved_row;
+        app->horizontal[pane][TB_SOURCE]        = state->saved_horizontal;
+        break;
+    case SYMBOL_SOURCE_CANCEL:
+        tb_symbol_browser_source_cancel(app->symbols.browser, (size_t)pane);
+        break;
+    case SYMBOL_ARTIFACT_PREVIOUS:
+        app->symbols.artifact_page = app->symbols.artifact_page > 8 ? app->symbols.artifact_page - 8 : 0;
+        return;
+    case SYMBOL_ARTIFACT_NEXT:
+        app->symbols.artifact_page += 8;
+        return;
+    case SYMBOL_OPEN_CANCEL:
+        tb_symbol_browser_cancel_open(app->symbols.browser);
+        break;
+    case SYMBOL_COMPANION_CANCEL:
+        tb_symbol_browser_cancel_companion(app->symbols.browser);
+        break;
+    case SYMBOL_SOURCE_CLEANUP: {
+        bool retried = false;
+        for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+            if (tb_symbol_browser_source_cleanup(app->symbols.browser, i))
+                retried = true;
+        }
+        if (!retried)
+            outcome = TB_SYMBOL_STALE;
+        break;
+    }
+    case SYMBOL_OFFLINE:
+        return;
+    }
+    page(app, WORKSPACE);
+    status(app, outcome == TB_SYMBOL_SUCCESS ? tb_symbol_browser_status(app->symbols.browser)
+                                             : symbol_outcome(outcome));
+}
+
+
+static bool symbol_service(App_t *app)
+{
+    SymbolFrontend_t *symbols = &app->symbols;
+    if (!symbols->browser)
+        return false;
+    bool changed = false;
+    /* Bound frontend reconstruction/ownership work independently of GDB. Helper
+     * acquisition and decoding never run on this execution path. */
+    uint64_t start = tb_gdb_now_ms();
+    tb_symbol_helper_pump_with_release(symbols->helper, tb_symbol_browser_receive, tb_symbol_browser_released,
+                                       symbols->browser);
+    for (unsigned i = 0; i < 64; ++i) {
+        (void)tb_symbol_browser_step(symbols->browser);
+        if (tb_gdb_now_ms() - start >= 5)
+            break;
+    }
+    if (strcmp(symbols->status, tb_symbol_browser_status(symbols->browser)) != 0) {
+        (void)snprintf(symbols->status, sizeof(symbols->status), "%s",
+                       tb_symbol_browser_status(symbols->browser));
+        changed = true;
+    }
+    if (!symbols->selected) {
+        for (size_t i = 0; i < tb_symbol_browser_count(symbols->browser); ++i) {
+            TbSymbolBrowserArtifact_t artifact;
+            if (tb_symbol_browser_artifact(symbols->browser, i, &artifact) && !artifact.primary &&
+                artifact.state == TB_SYMBOL_BROWSER_OPEN) {
+                symbols->selected = artifact.context;
+                changed           = true;
+                break;
+            }
+        }
+    }
+    for (int i = 0; i < TB_MAX_PANES; ++i) {
+        SymbolPane_t *state = symbols->panes[i];
+        if (!state)
+            continue;
+        if (!tb_layout_has_pane(&app->layout, i) || state->pane_identity != app->layout.identities[i]) {
+            tb_symbol_browser_retire_pane(symbols->browser, (size_t)i);
+            free(state);
+            symbols->panes[i] = NULL;
+            (void)tb_symbol_budget_release(&symbols->storage, sizeof(SymbolPane_t));
+            changed = true;
+            continue;
+        }
+        if (!state->draft.selected && !state->all)
+            state->draft.selected = symbols->selected;
+        bool                 pane_changed = false;
+        TbSymbolMergedView_t view;
+        bool                 historical = false;
+        bool available = tb_symbol_browser_view(symbols->browser, (size_t)i, &view, &historical);
+        if (available != state->query_visible || (available && historical != state->query_historical)) {
+            state->query_visible    = available;
+            state->query_historical = historical;
+            pane_changed            = true;
+        }
+        if (available && (state->publication != view.query.request || state->begin != view.begin)) {
+            state->publication                    = view.query.request;
+            state->begin                          = view.begin;
+            app->demo.panes[i].scroll[TB_SYMBOLS] = 0;
+            app->demo.panes[i].row[TB_SYMBOLS]    = 0;
+            pane_changed                          = true;
+        }
+        TbSourcePreviewView_t source;
+        bool source_available = tb_symbol_browser_source_view(symbols->browser, (size_t)i, &source);
+        if (source_available != state->source_visible ||
+            (source_available && source.historical != state->source_historical)) {
+            state->source_visible    = source_available;
+            state->source_historical = source_available && source.historical;
+            pane_changed             = true;
+        }
+        if (source_available && state->preview && state->source != source.raw.identity) {
+            state->source                     = source.raw.identity;
+            app->demo.panes[i].row[TB_SOURCE] = (int)source.selected_line - 1;
+            app->demo.panes[i].scroll[TB_SOURCE] =
+                source.selected_line > 4 ? (int)source.selected_line - 4 : 0;
+            pane_changed = true;
+        }
+        TbSymbolDetailView_t detail_view;
+        bool                 detail_historical;
+        if (tb_symbol_browser_detail_view(symbols->browser, (size_t)i, &detail_view, &detail_historical) &&
+            (state->detail_context != detail_view.capture.context ||
+             !tb_symbol_record_equal(&state->detail_record, &detail_view.record))) {
+            state->detail_context = detail_view.capture.context;
+            state->detail_record  = detail_view.record;
+            if (app->page == SYMBOL_DETAILS && app->symbols.pane == i && app->symbols.detail_section < 8) {
+                app->symbols.detail_section = 0;
+                app->symbols.detail_item    = 0;
+                app->symbols.detail_byte    = 0;
+            }
+            pane_changed = true;
+        }
+        if (pane_changed) {
+            if (state->revision < UINT64_MAX)
+                ++state->revision;
+            changed = true;
+        }
+        TbSymbolOutcome_e query   = tb_symbol_browser_query_outcome(symbols->browser, (size_t)i);
+        TbSymbolOutcome_e detail  = tb_symbol_browser_detail_outcome(symbols->browser, (size_t)i);
+        TbSymbolOutcome_e preview = tb_symbol_browser_source_outcome(symbols->browser, (size_t)i);
+        if (state->query_outcome != query || state->detail_outcome != detail ||
+            state->source_outcome != preview) {
+            state->query_outcome  = query;
+            state->detail_outcome = detail;
+            state->source_outcome = preview;
+            changed               = true;
+        }
+    }
+
+    return changed;
+}
+
+
 static bool transfer_expression(const App_t *app, int pane, char *text, size_t capacity)
 {
     if (!app->live || pane < 0 || pane >= TB_MAX_PANES || !capacity)
@@ -5490,7 +6867,8 @@ static int action_shortcut(Control_t control)
         key = 'f';
     } else if (control.kind == REGISTER_EDIT_ACTION && !control.value) {
         key = 'e';
-    } else if (control.kind == FRAME_DETAILS ||
+    } else if ((control.kind == SYMBOL_ACTION && control.value == SYMBOL_DETAIL) ||
+               control.kind == FRAME_DETAILS ||
                (control.kind == DETAILS_ACTION && control.value == 0)) {
         key = 'i';
     } else if (control.kind == TOOL && control.value == TB_BREAKPOINT) {
@@ -5529,6 +6907,11 @@ static int action_shortcut(Control_t control)
 
 static uint64_t row_revision(const App_t *app, TbView_e view)
 {
+    if (app->row_pane >= 0 && app->row_pane < TB_MAX_PANES &&
+        (view == TB_SYMBOLS || symbol_preview(app, app->row_pane))) {
+        const SymbolPane_t *pane = app->symbols.panes[app->row_pane];
+        return pane ? pane->revision : 0;
+    }
     if (!app->live)
         return 0;
 
@@ -5551,8 +6934,77 @@ static uint64_t row_revision(const App_t *app, TbView_e view)
 }
 
 
+static const char *symbol_unavailable(const App_t *app, Control_t control)
+{
+    if (control.value == SYMBOL_OFFLINE)
+        return NULL;
+    if (!app->symbols.browser)
+        return "Symbol Engine is unavailable; existing debugger workflows remain available.";
+    if (control.value == SYMBOL_SELECT)
+        return NULL;
+    int pane = control.pane;
+    if (pane < 0 || pane >= TB_MAX_PANES)
+        return "This pane is unavailable.";
+    const SymbolPane_t *state = app->symbols.panes[pane];
+    if (state && state->revision == UINT64_MAX)
+        return "Pane revision exhausted; restart the frontend before further native metadata actions.";
+    bool helper_operation = control.value == SYMBOL_SEARCH || control.value == SYMBOL_DETAIL ||
+        control.value == SYMBOL_PREVIOUS || control.value == SYMBOL_NEXT ||
+        control.value == SYMBOL_RECONSTRUCT || control.value == SYMBOL_SOURCE ||
+        control.value == SYMBOL_MAPPING;
+    if (helper_operation && tb_symbol_helper_state(app->symbols.helper) != TB_SYMBOL_HELPER_READY)
+        return "The helper must be ready. Restart explicitly after worker failure; no operation is retried.";
+    if (control.value == SYMBOL_DETAIL || control.value == SYMBOL_PREVIOUS || control.value == SYMBOL_NEXT ||
+        control.value == SYMBOL_RECONSTRUCT) {
+        TbSymbolMergedView_t view;
+        bool historical;
+        if (!tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &view, &historical) || historical)
+            return "A current captured search is required; historical results cannot be advanced or inspected.";
+        if (control.value == SYMBOL_PREVIOUS && !view.begin)
+            return "Already at the first result window.";
+        if (control.value == SYMBOL_NEXT && view.end == view.total)
+            return "Already at the final result window.";
+        if (control.value == SYMBOL_DETAIL) {
+            int selected = app->demo.panes[pane].row[TB_SYMBOLS];
+            if (selected < 0 || (uint64_t)selected >= view.end - view.begin)
+                return "Select a physical symbol record first.";
+            if (tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING)
+                return "Wait for this pane's pending detail operation or cancel it explicitly.";
+        } else if (tb_symbol_browser_query_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING) {
+            return "Wait for this pane's pending Search/window request or cancel it explicitly.";
+        }
+    }
+    if (control.value == SYMBOL_SEARCH && (!state || (!state->all && !state->draft.selected)))
+        return "Select an admitted primary artifact, or explicitly choose All Open.";
+    if (control.value == SYMBOL_SOURCE || control.value == SYMBOL_MAPPING) {
+        TbSymbolDetailView_t detail;
+        TbSymbolDetailSource_t source;
+        bool historical;
+        size_t item = app->symbols.detail_section == 5 ? app->symbols.detail_item : 0;
+        if (tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING)
+            return "Wait for the requested details; the previous accepted record is still displayed.";
+        if (!tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical) ||
+            historical ||
+            !tb_symbol_browser_detail_source(app->symbols.browser,
+                (TbSymbolBrowserPosition_t) {
+                    .pane = (size_t)pane,
+                    .item = item,
+                }, &source) || !source.has_line || !source.line || source.line > INT_MAX ||
+            !source.path.bytes || source.path.bytes >= TB_CODE_PATH)
+            return "A current supported native file/line derivation within Source limits is required.";
+        if (tb_symbol_browser_source_busy(app->symbols.browser, (size_t)pane))
+            return "Wait for this pane's Source operation and confirmed backing cleanup.";
+    }
+
+    return NULL;
+}
+
+
 static const char *action_unavailable(const App_t *app, Control_t control)
 {
+    if (control.kind == TOOL && (app->symbols.offline ||
+        (control.value == TB_BREAKPOINT && symbol_preview(app, app->demo.pane))))
+        return "Offline metadata does not authorize live debugger actions.";
     int pane = control.pane;
     if (app->page == ROW_MENU && control.kind != BACK && control.kind != INTERACTION &&
         control.kind != MENU_NOTE && !(control.kind == TOOL && control.pane < 0)) {
@@ -5570,6 +7022,8 @@ static const char *action_unavailable(const App_t *app, Control_t control)
             generation.context != app->row_context.generation.context)
             return "The selected content changed; dismiss and reopen row actions.";
     }
+    if (control.kind == SYMBOL_ACTION)
+        return symbol_unavailable(app, control);
     if (control.kind == TRANSFER_ACTION && control.value < 3) {
         char expression[FIELD_SIZE];
         return transfer_expression(app, pane, expression, sizeof(expression)) ? NULL
@@ -5705,6 +7159,14 @@ static void row_choices(App_t *app)
     int pane = app->row_pane;
     TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
     (void)snprintf(app->popup.title, sizeof(app->popup.title), "%s row actions", tb_view_names[view]);
+    if (view == TB_SYMBOLS || symbol_preview(app, pane)) {
+        popup_item(app,
+                   view == TB_SYMBOLS ? "Details for selected physical record" : "Offline Source options",
+                   SYMBOL_ACTION, view == TB_SYMBOLS ? SYMBOL_DETAIL : SYMBOL_SOURCE_OPTIONS, pane);
+        if (view == TB_SYMBOLS)
+            popup_item(app, "Symbols query options", SYMBOL_ACTION, SYMBOL_OPTIONS, pane);
+        return;
+    }
     if (view == TB_LOCALS || view == TB_WATCHES) {
         popup_item(app, "Read selected root", VARIABLE_ACTION, 0, pane);
         popup_item(app, "Expand / collapse", VARIABLE_ACTION, 1, pane);
@@ -5797,7 +7259,9 @@ static void help_choices(App_t *app)
 static void context_choices(App_t *app)
 {
     app->popup.count = 0;
-    if (app->page == TRANSFER_REVIEW) {
+    if (app->page == SYMBOL_MENU || app->page == SYMBOL_ARTIFACTS || app->page == SYMBOL_DETAILS) {
+        symbol_choices(app);
+    } else if (app->page == TRANSFER_REVIEW) {
         transfer_choices(app);
     } else if (app->page == ROW_MENU) {
         row_choices(app);
@@ -5810,7 +7274,8 @@ static void context_choices(App_t *app)
             "Resize dividers", "Fullscreen Source"
         };
         (void)snprintf(app->popup.title, sizeof(app->popup.title), "%s",
-                       app->menu_actions ? "PANE ACTIONS" : app->live ? "SHOW VIEW" : "SHOW VIEW (DEMO)");
+                       app->menu_actions ? "PANE ACTIONS"
+                       : app->live || app->symbols.offline ? "SHOW VIEW" : "SHOW VIEW (DEMO)");
         int count = app->menu_actions
             ? (app->demo.panes[pane].tabs[app->demo.panes[pane].active] == TB_SOURCE ? 6 : 5)
             : TB_VIEW_COUNT;
@@ -5818,7 +7283,7 @@ static void context_choices(App_t *app)
             char label[160];
             (void)snprintf(label, sizeof(label), "%s%s",
                            app->menu_actions ? actions[i] : tb_view_names[i],
-                           !app->menu_actions && (i == TB_SYMBOLS || i == TB_PERIPHERALS)
+                           !app->menu_actions && i == TB_PERIPHERALS
                                ? " [not implemented]" : "");
             popup_item(app, label, app->menu_actions ? PANE_ACTION : SHOW_VIEW, i, pane);
         }
@@ -5956,12 +7421,20 @@ static void draw_context_list(App_t *app)
     context_choices(app);
     int count = app->popup.count;
     if (retain) {
-        app->popup.selected = count - 1;
-        for (int i = 0; i < count; ++i) {
-            const PopupItem_t *item = &app->popup.items[i];
-            if (item->kind == previous.kind && item->value == previous.value && item->pane == previous.pane) {
-                app->popup.selected = i;
-                break;
+        int selected = app->popup.selected;
+        /* Informational rows have no action identity. Preserve their ordinal
+         * instead of repeatedly selecting the first note on each redraw. */
+        bool same_note = previous.kind == MENU_NOTE && selected < count &&
+            app->popup.items[selected].kind == MENU_NOTE;
+        if (!same_note) {
+            app->popup.selected = count - 1;
+            for (int i = 0; i < count; ++i) {
+                const PopupItem_t *item = &app->popup.items[i];
+                if (item->kind == previous.kind && item->value == previous.value &&
+                    item->pane == previous.pane) {
+                    app->popup.selected = i;
+                    break;
+                }
             }
         }
     }
@@ -9246,6 +10719,7 @@ static bool start_session(App_t *app)
     memset(app->source_revision, 0, sizeof(app->source_revision));
     tb_setup_restore_destroy(app->restoration);
     app->restoration = tb_setup_restore_create();
+    app->symbols.offline = false;
     app->live        = true;
     app->previewed   = true;
     if (app->restore_confirmed && app->restore_selected && (!app->restore_definition || !app->restoration)) {
@@ -9761,6 +11235,9 @@ static void activate(App_t *app, Control_t control)
     case PROFILE_ITEM:
         profile_activate(app, control);
         break;
+    case SYMBOL_ACTION:
+        symbol_action(app, control);
+        break;
     case CHOOSE_SESSION:
         if (control.value < 0 || control.value >= 3)
             break;
@@ -9783,6 +11260,7 @@ static void activate(App_t *app, Control_t control)
         page(app, REVIEW);
         break;
     case PREVIEW:
+        app->symbols.offline = false;
         if (!app->demo_mode) {
             app->restore_confirmed = false;
             if (tb_profiles_has_setup(app->profiles, app->profile->name)) {
@@ -9801,6 +11279,11 @@ static void activate(App_t *app, Control_t control)
         page_result(app, WORKSPACE);
         break;
     case BACK:
+        if (app->page == SYMBOL_MENU || app->page == SYMBOL_ARTIFACTS || app->page == SYMBOL_DETAILS ||
+            app->page == SYMBOL_INPUT) {
+            page(app, WORKSPACE);
+            break;
+        }
         if (app->page == ROW_MENU || app->page == HELP_MENU || app->page == TRANSFER_REVIEW ||
             app->page == ROW_DETAILS) {
             page(app, WORKSPACE);
@@ -9978,6 +11461,10 @@ static void activate(App_t *app, Control_t control)
         break;
     }
     case TOOL:
+        if (app->symbols.offline || (control.value == TB_BREAKPOINT && symbol_preview(app, app->demo.pane))) {
+            status(app, "Offline metadata has no live execution or breakpoint actions.");
+            break;
+        }
         if (app->live) {
             if (control.value != TB_PAUSE && tb_setup_restore_active(app->restoration)) {
                 status(app, "Wait for active setup restoration; Pause and close remain available.");
@@ -10940,6 +12427,14 @@ static void activate(App_t *app, Control_t control)
         break;
     }
     case INPUT_SUBMIT: {
+        if (app->page == SYMBOL_INPUT) {
+            char symbol_input[TB_CODE_PATH * 4];
+            if (field_utf8(app->input, symbol_input, sizeof(symbol_input)))
+                symbol_input_submit(app, symbol_input);
+            else
+                status(app, "Invalid text encoding.");
+            break;
+        }
         char input[FIELD_SIZE * 4];
         if (!field_utf8(app->input, input, sizeof(input))) {
             status(app, "Invalid text encoding.");
@@ -11403,7 +12898,7 @@ static void popup_choose(App_t *app)
         .value = item.value,
         .pane  = item.pane
     });
-    if (app->page == previous && app->menu == menu && item.kind != MENU_SECTION)
+    if (app->page == previous && app->menu == menu && item.kind != MENU_SECTION && item.kind != SYMBOL_ACTION)
         page_result(app, WORKSPACE);
     app->popup.stack_feedback = item.kind == STACK_ACTION;
 }
@@ -11490,11 +12985,12 @@ static bool edit_field(App_t *app, Control_t control, wint_t key, bool special)
     if (editing) {
         tb_editor_edit(value, &app->cursor, action);
     } else if (!special && iswprint(key) && wcwidth((wchar_t)key) > 0) {
-        if (length < FIELD_SIZE - 1U) {
+        size_t capacity = app->page == SYMBOL_INPUT ? TB_CODE_PATH : FIELD_SIZE;
+        if (length < capacity - 1U) {
             wmemmove(value + app->cursor + 1, value + app->cursor, length - app->cursor + 1);
             value[app->cursor++] = (wchar_t)key;
         } else {
-            status(app, "Field is full (255 characters).");
+            status(app, "Input field is full.");
         }
     } else {
         return false;
@@ -12070,7 +13566,9 @@ static void mouse_event(App_t *app, MEVENT event)
                 if (app->live && target < scroll.total)
                     select_context_row(app, control.pane);
 
-                if (app->live && target < scroll.total && view == TB_SOURCE && event.x < control.rect.x + 2)
+                if (app->live && target < scroll.total && view == TB_SOURCE &&
+                    !symbol_preview(app, control.pane) &&
+                    event.x < control.rect.x + 2)
                     (void)toggle_breakpoint(app);
 
                 const TbVariable_t *value =
@@ -12225,7 +13723,8 @@ static void paste_character(App_t *app, wint_t key)
 
     size_t  *cursor;
     wchar_t *value = editable_value(app, app->paste_control, &cursor);
-    if (wcslen(value) >= FIELD_SIZE - 1U) {
+    size_t capacity = app->page == SYMBOL_INPUT ? TB_CODE_PATH : FIELD_SIZE;
+    if (wcslen(value) >= capacity - 1U) {
         app->paste_truncated = true;
         return;
     }
@@ -12261,7 +13760,8 @@ static bool paste_event(App_t *app, wint_t key, bool special)
             if (app->paste_truncated) {
                 char message[80];
                 (void)snprintf(message, sizeof(message),
-                               "Paste truncated: field limit is %u characters.", FIELD_SIZE - 1U);
+                               "Paste truncated: field limit is %u characters.",
+                               (unsigned)(app->page == SYMBOL_INPUT ? TB_CODE_PATH : FIELD_SIZE) - 1U);
                 status(app, message);
             }
             if (app->page == CODE_FILES)
@@ -12939,6 +14439,15 @@ static void key_event(App_t *app, wint_t key, bool special)
     }
 
     if ((!special && (key == '\n' || key == '\r' || key == ' ')) || (special && key == KEY_ENTER)) {
+        if (app->page == WORKSPACE && app->content_pane >= 0 && control.kind == BODY &&
+            app->demo.panes[control.pane].tabs[app->demo.panes[control.pane].active] == TB_SYMBOLS) {
+            symbol_action(app, (Control_t) {
+                .kind  = SYMBOL_ACTION,
+                .value = SYMBOL_DETAIL,
+                .pane  = control.pane
+            });
+            return;
+        }
         if (app->live && app->page == WORKSPACE && control.kind == BODY) {
             TbDemoPane_t *pane = &app->demo.panes[control.pane];
             TbView_e      view = pane->tabs[pane->active];
@@ -12988,7 +14497,9 @@ static void key_event(App_t *app, wint_t key, bool special)
     }
 
     if (special && app->page == WORKSPACE && app->menu < 0) {
-        if (app->live && (control.kind == BODY || control.kind == HSCROLLBAR || control.kind == SCROLLBAR) &&
+        if ((app->live || symbol_preview(app, control.pane) ||
+             app->demo.panes[control.pane].tabs[app->demo.panes[control.pane].active] == TB_SYMBOLS) &&
+            (control.kind == BODY || control.kind == HSCROLLBAR || control.kind == SCROLLBAR) &&
             (key == KEY_LEFT || key == KEY_RIGHT)) {
             TbDemoPane_t *pane = &app->demo.panes[control.pane];
             TbView_e      view = pane->tabs[pane->active];
@@ -13090,25 +14601,45 @@ static void initialize_symbols(App_t *app)
         status(app, "Symbol Engine unavailable: invalid startup resource configuration.");
         return;
     }
+    app->symbols.cleanup_grace_ms = config.ready_ns / UINT64_C(1000000);
     if (tb_symbol_budget_init(&app->symbols.storage, config.frontend_bytes) &&
-        tb_symbol_budget_reserve(&app->symbols.storage, sizeof(app->symbols))) {
+        tb_symbol_budget_reserve(&app->symbols.storage, sizeof(app->symbols) + sizeof(app->input))) {
         app->symbols.artifacts = tb_symbol_artifacts_create(artifact_config.file_bytes,
                                                            artifact_config.aggregate_bytes,
                                                            &app->symbols.identities, &app->symbols.storage);
         if (app->symbols.artifacts)
             app->symbols.helper = tb_symbol_helper_create(&config, &app->symbols.storage);
+        if (app->symbols.helper)
+            app->symbols.browser = tb_symbol_browser_create(app->symbols.helper, app->symbols.artifacts,
+                &app->symbols.storage, artifact_config.file_bytes);
     }
-    if (!app->symbols.helper)
+    if (!app->symbols.browser)
         status(app, "Symbol Engine unavailable: frontend allocation budget exhausted.");
 }
 
 
-static bool discard_symbol_result(void *context, const TbSymbolWorkIdentity_t *identity,
-                                  TbSymbolHelperResult_t result)
+/* Closing keeps the supervisor and exact release consumers alive until all
+ * backing cleanup has completed. Failure remains visible and charged through
+ * process exit; it is never converted into a successful deletion claim. */
+static bool shutdown_symbols(App_t *app)
 {
-    (void)context;
-    (void)identity;
-    (void)result;
+    if (!app->symbols.browser)
+        return true;
+
+    tb_symbol_browser_shutdown(app->symbols.browser);
+    uint64_t started = tb_gdb_now_ms();
+    while (!tb_symbol_browser_destroy(app->symbols.browser)) {
+        (void)symbol_service(app);
+        if (tb_gdb_now_ms() - started >= app->symbols.cleanup_grace_ms ||
+            tb_symbol_helper_state(app->symbols.helper) == TB_SYMBOL_HELPER_UNAVAILABLE) {
+            return false;
+        }
+        struct pollfd fds[2];
+        size_t count = tb_symbol_helper_pollfds(app->symbols.helper, fds);
+        (void)poll(fds, (nfds_t)count, tb_symbol_helper_timeout(app->symbols.helper, 1));
+    }
+    app->symbols.browser = NULL;
+
     return true;
 }
 
@@ -13270,7 +14801,8 @@ int tb_tui_run(bool demo)
 
         while (!app.quit) {
             TbSymbolHelperState_e symbol_state = tb_symbol_helper_state(app.symbols.helper);
-            tb_symbol_helper_pump(app.symbols.helper, NULL, NULL);
+            if (symbol_service(&app))
+                draw(&app);
             if (symbol_state != tb_symbol_helper_state(app.symbols.helper) &&
                 tb_symbol_helper_state(app.symbols.helper) == TB_SYMBOL_HELPER_UNAVAILABLE) {
                 status(&app, tb_symbol_helper_error(app.symbols.helper));
@@ -13377,31 +14909,56 @@ int tb_tui_run(bool demo)
             }
             count += (nfds_t)tb_symbol_helper_pollfds(app.symbols.helper, fds + count);
             timeout = tb_symbol_helper_timeout(app.symbols.helper, timeout);
+            if (tb_symbol_browser_pending(app.symbols.browser) && timeout > 5)
+                timeout = 5;
 
             if (poll(fds, count, timeout) < 0 && errno != EINTR)
                 interrupted = SIGTERM;
         }
 
         frame_display_clear(&app);
-        tb_symbol_helper_close(app.symbols.helper);
         if (app.debugger) {
             tb_session_close(app.debugger);
             while (tb_session_active(app.debugger)) {
                 tb_session_pump(app.debugger, 20);
-                tb_symbol_helper_pump(app.symbols.helper, discard_symbol_result, NULL);
+                (void)symbol_service(&app);
             }
-
             (void)tb_session_destroy(app.debugger);
         }
+        bool symbol_cleaned = shutdown_symbols(&app);
+        char pending_storage[128] = "";
+        if (!symbol_cleaned) {
+            (void)snprintf(pending_storage, sizeof(pending_storage), "%s",
+                tb_symbol_browser_storage(app.symbols.browser));
+        }
+        tb_symbol_helper_close(app.symbols.helper);
+        uint64_t symbol_close_started = tb_gdb_now_ms();
         while (!tb_symbol_helper_destroy(app.symbols.helper)) {
-            tb_symbol_helper_pump(app.symbols.helper, discard_symbol_result, NULL);
+            if (app.symbols.browser) {
+                tb_symbol_helper_pump_with_release(app.symbols.helper, tb_symbol_browser_receive,
+                    tb_symbol_browser_released, app.symbols.browser);
+                (void)tb_symbol_browser_step(app.symbols.browser);
+            } else {
+                tb_symbol_helper_pump(app.symbols.helper, NULL, NULL);
+            }
+            if (tb_gdb_now_ms() - symbol_close_started >= app.symbols.cleanup_grace_ms) {
+                symbol_cleaned = false;
+                break;
+            }
             struct pollfd fds[2];
             size_t count = tb_symbol_helper_pollfds(app.symbols.helper, fds);
             (void)poll(fds, (nfds_t)count, tb_symbol_helper_timeout(app.symbols.helper, 20));
         }
-        (void)tb_symbol_artifacts_destroy(app.symbols.artifacts);
-        if (app.symbols.storage.limit) {
-            (void)tb_symbol_budget_release(&app.symbols.storage, sizeof(app.symbols));
+        if (symbol_cleaned) {
+            (void)tb_symbol_artifacts_destroy(app.symbols.artifacts);
+            for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+                if (app.symbols.panes[i]) {
+                    free(app.symbols.panes[i]);
+                    (void)tb_symbol_budget_release(&app.symbols.storage, sizeof(SymbolPane_t));
+                }
+            }
+            if (app.symbols.storage.limit)
+                (void)tb_symbol_budget_release(&app.symbols.storage, sizeof(app.symbols) + sizeof(app.input));
         }
 
         if (bracketed_paste)
@@ -13415,10 +14972,15 @@ int tb_tui_run(bool demo)
         (void)curs_set(1);
         (void)endwin();
         delscreen(screen);
-        result = input_failed || !app.profile || !app.profiles || !app.debugger || !app.session_profile
+        result = input_failed || !symbol_cleaned || !app.profile || !app.profiles ||
+            !app.debugger || !app.session_profile
             ? EXIT_FAILURE
             : interrupted == 0 ? EXIT_SUCCESS
             : 128 + interrupted;
+        if (!symbol_cleaned) {
+            (void)fprintf(stderr, "the-bugger: Symbol Engine cleanup unconfirmed; retained namespace: %s\n",
+                *pending_storage ? pending_storage : "unavailable");
+        }
         free(app.server_plan);
         free(app.catalog);
         tb_profiles_destroy(app.profiles);

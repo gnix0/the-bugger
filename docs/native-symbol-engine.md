@@ -3,12 +3,16 @@
 ## Status and scope
 
 This is the accepted design and implementation plan for native symbol discovery
-and F07. It defines planned contracts, not shipped functionality. The accepted
-decision set is **1A / 2A / 3A / 4A / 5A / 6B / 7A**, including cancellable
-Console review, centralized command provenance, safe retirement while running
+and F07. It defines the subsystem contracts; implementation and acceptance
+progress are distinguished below. The accepted decision set is
+**1A / 2A / 3A / 4A / 5A / 6B / 7A**, including cancellable Console review, centralized command provenance, safe retirement while running
 and close-on-exec for received descriptors. Planning approval establishes no
 implementation completion, production verification, physical validation or F07
-acceptance. SE01 now provides the [independent bounded primitives](architecture.md#symbol-engine-primitives-se01);
+acceptance. The [SE11 offline consumer](architecture.md#offline-artifact-and-source-workspace-se11)
+now connects the foundations to explicit artifact searches, exact-record details
+and recorded Source browsing; its [verification record](validation.md#se11-offline-discovery-ui--2026-12-01)
+distinguishes focused checks from pending full validation and acceptance.
+SE01 now provides the [independent bounded primitives](architecture.md#symbol-engine-primitives-se01);
 SE02 adds the [supervised helper foundation](architecture.md#symbol-engine-helper-se02).
 SE03 has [artifact resource components](architecture.md#artifact-admission-accounting-se03-partial)
 for admission accounting, private byte copying and complete backing equality,
@@ -688,7 +692,7 @@ at most 256 bounded tree, graph-node or constant-decoder actions. No allocation,
 I/O, recursion or discovery occurs in the core. Outer jobs own revisions,
 consumer interests, cancellation and deadlines. A complete borrowed unit
 inventory is not frontend publication. Multi-unit search coverage, reusable
-indexes and result windows are composed by SE09; explicit UI details remain SE11 work.
+indexes and result windows are composed by SE09; SE11 supplies explicit UI details.
 Composed capacities follow the [resource policy](#measured-metadata-capacities).
 
 ### Line-program foundation (SE07, partial)
@@ -2401,6 +2405,10 @@ Existing acquisition/ELF replies and discovery-build schemas are unchanged.
 All timing settings are startup-configurable and parent-enforced with monotonic
 time; cooperative targets also require helper checkpoints. Raising a setting
 never makes progress heartbeats sufficient or permits replacement before reap.
+The SE11 frontend also uses the configured ready-operation interval for each
+bounded exit-cleanup drain and helper-reap wait. Expiry reports unconfirmed
+cleanup and the retained namespace after terminal restoration; it never releases
+charges or claims file removal/reap without confirmation.
 
 ### Available startup configuration
 

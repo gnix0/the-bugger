@@ -685,10 +685,14 @@ a completed backend error reply, but cannot clear an unresolved transport.
 ## Planned native symbol discovery (F07)
 
 The accepted [Native Symbol Engine design](native-symbol-engine.md) establishes
-planned requirements for F07, not current capabilities. “Native” means
+requirements for F07. The implemented SE11 [offline workflow](tutorial/07-source_and_disassembly.md#offline-symbols-and-recorded-source)
+provides explicit artifact/companion management, committed searches, exact-record
+details and independently retained Source previews. Complete host validation and
+maintainer acceptance are pending; runtime bindings, native live consumer actions,
+setup persistence and F07 acceptance remain later gates. “Native” means
 project-owned C17 artifact decoding across supported target formats. GDB/MI
 continues supported live debugger operations; no replacement debugger, new
-runtime dependency or public SDK is introduced by this planning work.
+runtime dependency or public SDK is introduced.
 
 F07 shall discover supported functions and nonlocal data from explicitly admitted
 ELF/DWARF artifacts, preserving exact physical identities, provenance,

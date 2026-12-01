@@ -4,6 +4,11 @@
 
 ### Added
 
+- Offline artifact browsing and explicit native DWARF/ELF symbol searches, with
+  independent pane filters, bounded result windows, exact-record details and
+  retained Source previews. Local debug companions can be discovered or attached
+  explicitly; metadata browsing does not evaluate expressions or access targets.
+
 - Keyboard content entry (F2), selected-row menus (Shift+F10/right-click),
   interaction help (F1) and temporary lower-pane peek (F4 or Alt+1/2/3).
 - Contextual action shortcuts, cached safety details and reviewed inert transfers

@@ -141,7 +141,7 @@ int main(int argc, char *argv[])
     /* Seven tools + Help/Session/Quit, then the first pane's two tabs and menu. */
     for (int i = 0; i < 11; ++i) { test_terminal_send(&term, "\t"); }
     test_terminal_send(&term, "\r");
-    test_terminal_expect(&term, "NOT IMPLEMENTED");
+    test_terminal_expect(&term, "Draft: <empty browse>");
     test_terminal_send(&term, "\033OC\r");
     test_terminal_expect(&term, "main.c | Cortex-M4F sample");
     /* Focus follows the promoted Source tab; skip Symbols to reach its menu. */

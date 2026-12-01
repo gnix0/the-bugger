@@ -81,6 +81,18 @@ int main(int argc, char *argv[])
         const char *prompt = "(gdb) \r\n";
         for (size_t i = 0; prompt[i] != '\0'; ++i) { (void)putchar(prompt[i]); (void)fflush(stdout); delay(1); }
     } else { puts("(gdb)"); (void)fflush(stdout); }
+    const char *trace_path = getenv("TB_FAKE_TRACE");
+    FILE *trace = NULL;
+    if (trace_path) {
+        int descriptor = open(trace_path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600);
+        if (descriptor < 0)
+            return 4;
+        trace = fdopen(descriptor, "w");
+        if (!trace) {
+            (void)close(descriptor);
+            return 4;
+        }
+    }
     char *line = NULL;
     size_t capacity = 0;
     char held[32] = {0};
@@ -95,6 +107,11 @@ int main(int argc, char *argv[])
     unsigned data_mode = 0; bool data_watch = false;
     char data_expression[512] = {0}, data_type[64] = "hw watchpoint";
     while (getline(&line, &capacity, stdin) >= 0) {
+        if (trace && (fputs(line, trace) == EOF || fflush(trace) == EOF)) {
+            free(line);
+            (void)fclose(trace);
+            return 4;
+        }
         size_t digits = strspn(line, "0123456789");
         if (digits == 0 || digits >= sizeof held) { free(line); return 3; }
         char token[32];
@@ -718,6 +735,10 @@ int main(int argc, char *argv[])
             (void)printf("%s^done,bytes=\"%zu\"\n", token, bytes);
         } else { reply(token, "^done"); }
         (void)fflush(stdout);
+    }
+    if (trace && fclose(trace) == EOF) {
+        free(line);
+        return 4;
     }
     free(line);
     return 0;

@@ -8,6 +8,7 @@ Source shows the program as written. Disassembly shows the instructions GDB deco
 
 - [Orient yourself at a stop](#orient-yourself-at-a-stop)
 - [Open source files without losing the current frame](#open-source-files-without-losing-the-current-frame)
+- [Offline Symbols and recorded Source](#offline-symbols-and-recorded-source)
 - [Repair source lookup](#repair-source-lookup)
 - [Read disassembly](#read-disassembly)
 - [Ordinary scrolling, explicit paging and raw inspection](#ordinary-scrolling-explicit-paging-and-raw-inspection)
@@ -40,6 +41,83 @@ For a native executable already Loaded, you can open GDB-known source before sta
 Use **Actions → Find in current file** for case-sensitive literal text in the active source, or **Go to line** for a line number. Find searches after the selected row and wraps through the file. For the code fixture, search for `CODE_FIND_MARKER` to locate the initialization used in the first exercise. These actions move browsing selection and leave the selected execution frame and PC unchanged.
 
 Scroll with the wheel, focused-body arrows/Page keys or scrollbars. Left/Right pans long source text while the line-number gutter stays fixed. Each pane can load up to 1 MiB and 32,768 lines of source; larger files show a limited preview.
+
+## Offline Symbols and recorded Source
+
+Choose **Offline artifacts** on the launcher to browse local files without
+starting GDB. In a debugging session or demo, choose a pane's **Symbols** tab;
+real artifact metadata remains separate from live or simulated debugger values.
+Each Symbols pane has its own draft, committed query, selection and result window.
+
+1. Open **Options → Artifacts → Open artifact...** and enter a complete absolute
+   path to a linked ELF. Paths containing spaces remain literal. Open freezes and
+   admits the bytes through the helper; changing tabs does not open files.
+2. Select the primary artifact in the artifact list. The default provider is
+   DWARF, with supported functions and nonlocal data definitions. Choose the
+   explicit ELF provider to search `.symtab` and `.dynsym` instead.
+3. Edit **Draft** and press Enter to commit Search. An empty query browses the
+   selected inventory. Options changes to matching, case, kind, declaration
+   inclusion, source-path filter, metadata origin or scope take effect on the
+   next Search. Applying a path filter alone does not search.
+4. Use **Previous/Next** for result windows of at most 256 physical records.
+   Duplicate names remain distinct; inspect content, section, unit and record
+   coordinates rather than choosing by name alone. **All Open** captures a fixed
+   set of currently admitted contexts at Search, not a directory scan.
+5. Open **Details for selected physical record**. Cycle **Section** for complete
+   ordinary/qualified/linkage names, descriptive signatures, separate Source
+   derivations, relationships, concrete inline references and captured coverage.
+   Text pages preserve full raw-byte lengths and escape nonprinting bytes.
+   Previous/Next item selects among derivations or references; text pages select
+   another portion of the same field. Inline coverage is confined to exact
+   references in the selected record's compilation unit.
+6. In **Source derivations**, select one exact derivation and choose **Browse this
+   exact recorded source**. If the recorded absolute path is unavailable, use
+   **Browse with explicitly reviewed local file mapping...**. This opens a
+   retained local file; it does not install a GDB substitution rule.
+
+Offline Source has its own viewport, selected line and horizontal scrolling. F2
+enters its content; Escape returns to controls. Existing row menus, keyboard,
+mouse and configurable bindings apply. **Source options** describes whether the
+complete retained bytes match the recorded DWARF MD5, mismatch it, or remain
+unverified. A recorded location without a checksum can still be browsed with
+that qualification. A checksum match is not runtime correspondence or permission
+for a live action. The preview retains up to 1 MiB and 32,768 lines; limited
+previews are labelled; a byte-limited snapshot cannot claim a complete-file
+checksum match. Tabs and
+nonprinting bytes use the same safe display rules as the existing Source view.
+**Close offline Source preview** restores the previous Source viewport. Native
+breakpoint, run-to, Watch, Memory and Disassembly actions remain later consumer
+work; this metadata-only preview does not offer them. Global execution controls retain their existing
+session behavior.
+
+### Companions, cancellation and recovery
+
+Companion discovery is a deliberate artifact-list action. It checks the GNU
+locations beside the primary, its `.debug` directory, and debuglink mirrors or
+`.build-id` entries under `/usr/lib/debug`, plus an optional absolute root.
+It performs no recursive search, environment expansion, network access or
+`debuginfod` request. Manual attachment chooses either debuglink complete-file
+CRC validation or build-ID correspondence. Missing, mismatched or unaffordable
+companions leave a successfully opened primary available. Detach and attachment
+change inventory revisions; commit a new Search to include the new inventory.
+The default new DWARF query includes the selected primary and companion, with
+explicit origin narrowing available.
+
+Cancel affects the pane's pending work without replacing valid displayed
+results. Closing an artifact cancels its dependent work and makes retained valid
+results historical: old queries cannot advance, and reopening does not reactivate
+them. Invalid supporting metadata is withdrawn rather than presented as trusted
+history. Worker loss preserves independently valid snapshots; use **Explicitly
+restart failed helper**, then explicitly Search or reconstruct a still-valid
+captured window. Restart does not repeat the previous operation automatically.
+
+Artifact and Source cleanup remains charged until confirmed. The artifact menu
+provides explicit cleanup retry actions. If cleanup cannot be confirmed during
+exit, the terminal reports the retained private directory and the exit fails;
+do not interpret helper death as proof that files were removed. Existing live
+GDB workflows remain independent of helper or artifact-admission failure.
+These native selections and offline previews are not restored by saved setups;
+versioned inert native-intent persistence belongs to SE16.
 
 ## Repair source lookup
 

@@ -1397,8 +1397,9 @@ or hardware debugging acceptance.
    explicit simulated run state, PC markers, `*` breakpoints and `+` changes.
    Reset asks before resetting the sample; cancel preserves it.
 7. Click secondary tabs and `...`; choose Watches, Call Stack or Threads and
-   return to Source. Use Tab/arrows/Enter for the same changes. Symbols,
-   Peripherals and Stack say NOT IMPLEMENTED rather than inventing values.
+   return to Source. Use Tab/arrows/Enter for the same changes. Symbols opens
+   real offline artifact discovery without simulated results; Peripherals remains
+   unavailable rather than inventing values.
    Select source rows or click the gutter to toggle sample breakpoints. Wheel
    scrolls the pane under the pointer; a focused body supports arrows/Page keys.
 8. Minimize the lower groups and resize to compact dimensions. Expect a single
@@ -4817,3 +4818,62 @@ For interactive review:
 
 The existing every-release native/three-SoC matrix remains required before a
 release. Host PTY and fake-MI tests do not establish physical memory-access safety.
+
+## Offline Symbols and Source UI (SE11)
+
+The focused targets use maintained native DWARF/C++ and GNU companion fixtures:
+
+```sh
+make test-symbol-catalog-plan test-symbol-inspect
+make test-symbol-browser test-symbol-discovery-native
+make test-symbol-browser-tui test-symbol-browser-tmux
+```
+
+The catalog planner checks native section-role selection, bounded receipts,
+unsupported coverage and malformed packet boundaries. Retained-byte reads include
+whole-file, nonzero-offset and out-of-range requests. Native discovery tests
+cover complete selected-record names, signatures, Source derivations and concrete
+inline references without replacing physical identities.
+
+The browser model test composes explicit Open and cancellation, malformed-file
+rejection, independent contexts and pane queries, default DWARF/explicit ELF,
+companions, exact details and retained Source. It checks binary/empty/long files,
+byte and line ceilings, missing-file preservation, raw-byte MD5 match/mismatch,
+scoped evidence withdrawal, allocation failure, cancellation, worker loss,
+explicit restart/cleanup, historical closure, exact window reconstruction and
+pane retirement/reuse. Final destruction requires zero retained frontend charges.
+Synthetic MD5 evidence in this harness tests the consumer; it does not establish
+that arbitrary real builds contain corresponding checksums.
+
+The PTY test exercises mouse and keyboard/Vim paths with a custom row-menu
+binding, literal paths containing spaces, Backspace/Enter, details-section
+navigation, offline Source focus restoration, 80×20 and two-column resizing, and
+confirmed terminal/shutdown cleanup. A separately configured fake MI peer records
+commands after live-session startup; artifact/search/details/Source operations
+must issue no value-producing, memory, execution, arbitrary Console or GDB symbol
+discovery requests. This is an instrumented backend contract check, not physical
+target validation. The same keyboard/Vim Symbols workflow also runs through tmux. Existing
+interaction and popup suites cover the shared menu,
+input and rendering paths both directly and through tmux.
+
+For interactive review:
+
+1. Open **Offline artifacts**, admit a DWARF fixture and explicitly Search for
+   duplicate file statics. Confirm separate physical identities and provenance.
+2. Edit matching/filter/scope drafts without Search; verify the previous result
+   stays visible. Commit an empty ELF browse with over 256 matches and traverse
+   windows in both directions.
+3. Inspect full field pages and multiple Source derivations at 80×20. Browse a
+   recorded file, then a reviewed mapping; inspect checksum/limited-preview
+   status and horizontal scrolling. Close the preview and check the old viewport.
+4. Discover/attach and detach a local companion. Check primary survival on a
+   missing or mismatched candidate and recommit searches after inventory changes.
+5. Use keyboard, mouse, Vim/custom bindings, split panes and repeated three/two/
+   one-column transitions. Confirm independent queries and selected-row menus.
+6. Cancel and replace pending work, close a selected artifact and explicitly
+   restart a failed helper. Check historical non-advanceability, exact eligible
+   reconstruction, cleanup retry diagnostics and unrelated live GDB operation.
+
+Recorded automated results do not replace human visual review, full fortified
+host validation or the release hardware matrix. Native live bindings/actions and
+saved native intent remain SE12–SE16/F07 work.

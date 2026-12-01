@@ -36,7 +36,8 @@ also need the [request audit](#value-producing-request-audit) and
 
 The [Native Symbol Engine](native-symbol-engine.md) is an accepted design for
 bounded project-owned ELF/DWARF metadata discovery supporting F07. Foundations
-are progressing below; symbol discovery and live native actions remain unavailable.
+are described below. The [offline SE11 consumer](#offline-artifact-and-source-workspace-se11)
+connects discovery to the workspace; native live actions remain later gates.
 The module inventory above describes the existing frontend; existing libelf image
 consumers remain in place. GDB retains
 instruction decoding and supported live target operations, with explicit
@@ -93,7 +94,7 @@ Callers remain responsible for input lifetime and bounded update/scan allowances
 `worker.c` provides the private early executable entry. The frontend event loop
 pumps the helper and polls its channel/process descriptor independently of GDB.
 Initialization and opening/editing Symbols start no process or acquisition.
-Artifact Open will explicitly start work when the SE11 workflow is introduced.
+Artifact Open explicitly starts work through the SE11 browser.
 The worker dispatches bounded artifact storage operations; unknown operation IDs
 remain Unsupported. Decoders and artifact UI are separate foundations.
 
@@ -239,7 +240,7 @@ is distinct from persistence and namespace cleanup.
 The component takes a ready owned namespace, fresh slot and explicit file ceiling.
 Helper offer/grant framing and the frontend registry now connect its ownership
 contracts. Explicit Open workflow and positive reflink/coherence profile qualification remain
-separate work; this does not make Symbols functional.
+separate work; the offline consumer is described under SE11.
 
 `src/symbol/equal.c` compares two pinned frozen backings independently of their
 fingerprints. Positive equality requires every byte of both inputs; differing
@@ -294,7 +295,7 @@ and any established storage identity. A failed result serialization uses reserve
 failure framing and publishes no candidate prefix. Worker state and outgoing
 descriptors retire before cleanup acknowledgement. The frontend registry below
 owns contexts, backing and scoped sharing; explicit Open orchestration and the
-artifact UI remain SE11 work.
+artifact UI are composed by SE11.
 
 ### Frontend artifact registry (SE03, partial)
 
@@ -330,7 +331,7 @@ to a replacement. Each independently open context keeps its full logical charge.
 
 Frontend initialization creates only empty registry/helper owners and reads the
 [startup settings](native-symbol-engine.md#available-startup-configuration).
-The explicit Open workflow and artifact browser remain SE11 work; initialization,
+The SE11 browser supplies the explicit Open workflow; initialization,
 Symbols navigation and editing controls still perform no acquisition. Decoding,
 validation evidence, source correspondence and live-action consumers remain
 separate foundations.
@@ -1492,8 +1493,8 @@ ownership arrangements, not production cache or sizing policies.
 
 Structured callable recipes complete this part of SE06's metadata interpretation.
 The [SE06 closeout](validation.md#se06-delivery-closeout--2026-11-22) records composed
-local host verification and delivery acceptance; there is no functional Symbols
-UI or live consumer integration yet.
+local host verification and delivery acceptance. SE11 composes the offline
+Symbols UI; native live consumer integration remains separate.
 
 ### Concrete-inline inventories (SE06)
 
@@ -1775,7 +1776,7 @@ native dispatcher now drives per-inventory catalog/query work in the supervised
 helper. The publication owner below adds atomic frontend results and explicit
 supervised reconstruction. The combined verification exercises those boundaries
 with independent consumers and shared work.
-Existing Symbols UI behavior remains unchanged.
+The later SE11 consumer supplies the Symbols UI.
 
 ### Captured discovery scopes and evidence (SE09, partial)
 
@@ -1810,7 +1811,7 @@ arguments, decoders and outgoing frames retire. The measured decoder/cache defau
 are available without starting work or admitting an artifact. The
 [dispatch contract](native-symbol-engine.md#supervised-discovery-dispatch-se09-partial)
 defines schemas, scope, timing and failure behavior. Combined frontend publication
-is owned separately below; native Symbols UI and target operations remain unavailable.
+is owned separately below; the offline Symbols UI is composed by SE11 and target operations remain separate.
 
 
 ### Native result publication and reconstruction (SE09, partial)
@@ -1845,7 +1846,7 @@ composes 32 independent result owners with the shared helper, cancellation,
 saturation, allocation pressure, evidence/membership withdrawal and process death.
 It verifies metadata ownership and publication before TUI/live integration;
 explicit dispatcher sharing does not infer equivalence between separate Search
-commits. SE10 supplies measured resource profiles; the functional offline UI remains SE11.
+commits. SE10 supplies measured resource profiles; SE11 supplies the functional offline UI.
 
 ### Metadata resource profiles and measurements (SE10)
 
@@ -1873,6 +1874,56 @@ capacities and expose expensive cold construction; they do not establish a usabl
 Symbols tab, live-action safety, physical hardware qualification or F07 acceptance.
 See [measurement commands](testing.md#native-metadata-sizing-se10) and
 [recorded evidence](validation.md#se10-production-sizing--2026-11-30).
+
+### Offline artifact and Source workspace (SE11)
+
+`model/symbol_browser` composes the existing artifact, companion, evidence,
+query-scope and result owners. It allocates one shared request-identity domain,
+services explicit artifact operations and owns independently lazy per-pane query,
+details and Source consumers. Pane removal retires borrowed work before its
+ordinal can be reused. Construction is inert; only explicit Open starts an idle
+helper. Failed workers require explicit restart, without hidden retries.
+
+`symbol/catalog_plan` identifies supported section roles in the frozen ELF
+through the native decoder. It produces bounded physical inventory recipes;
+missing or conflicting roles remain coverage limitations. Search uses those
+retained recipes and captures current primary/companion membership. Companion
+attachment uses the existing relationship/lifetime machinery, including candidate
+preflight, separate admission charges and confirmed retirement.
+
+`symbol/record_details` interprets an exact selected physical record over the
+captured inventory. `detail_results` imports the complete bounded packet into
+independently supported immutable facts. Full names, descriptive signatures,
+Source derivations, physical relationships and selected-CU concrete-inline
+references retain their own coverage. No details request acquires another file,
+resolves a runtime location or evaluates a debugger expression.
+
+`model/source_preview` retains a chosen Source derivation and its independent
+supporting evidence. Explicit local file acquisition uses the same helper and
+artifact admission ledger. A bounded retained-backing operation reads at most
+64 KiB per request, with exact context/key/range validation and supervised
+completion/release. Raw bytes remain separate from the escaped display cache;
+MD5 correspondence uses only complete raw retained bytes. The existing Source
+byte/line/path ceilings apply. Display construction reuses `tb_code_safe`, checks
+actual charged lengths, and yields between bounded fragments. The composed
+operation retains its absolute deadline across acquisition and window reads.
+
+The TUI reuses shared panes, menus, field editing, theme roles and compositor.
+Its offline launcher starts no GDB; live and demo sessions expose the same
+metadata-only workflow. Per-pane revisions protect row actions and track
+historical or withdrawn publications. Offline Source has an independent viewport
+and restores the previous Source position when closed. Source navigation does
+not establish live Source-action eligibility. Shared menu redraws preserve the
+ordinal of informational rows, which have no actionable identity.
+
+All frontend buffers, references, old/candidate snapshots and escaped Source
+storage count within the existing accounts. Artifact and Source backing stays
+charged until helper-confirmed cleanup; shutdown uncertainty reports the retained
+namespace after terminal restoration. Helper failure leaves the GDB controller
+independent. See the [workflow](tutorial/07-source_and_disassembly.md#offline-symbols-and-recorded-source),
+[focused tests](testing.md#offline-symbols-and-source-ui-se11) and
+[verification record](validation.md#se11-offline-discovery-ui--2026-12-01).
+Live native consumers, native saved intent and F07 acceptance remain separate.
 
 ### Event loop and text rendering
 

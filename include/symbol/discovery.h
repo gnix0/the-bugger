@@ -69,6 +69,9 @@ enum {
  * paths, admits companions, invokes GDB or reopens an origin. */
 size_t tb_symbol_discovery_build_size(TbSymbolDiscoveryBuild_t request);
 bool tb_symbol_discovery_build_encode(TbSymbolDiscoveryBuild_t request, void *output, size_t bytes);
+/* DETAILS: five u64 physical-record coordinates followed by an exact BUILD
+ * recipe. Reconstructs that record over frozen backing without adopting an index
+ * or changing handle lookup. record_details defines the complete result packet. */
 size_t tb_symbol_discovery_window_size(TbSymbolDiscoveryWindow_t request);
 bool tb_symbol_discovery_window_encode(TbSymbolDiscoveryWindow_t request, void *output, size_t bytes);
 

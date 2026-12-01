@@ -212,22 +212,23 @@ planned GDB-query discovery direction with bounded project-native ELF/DWARF
 metadata discovery. GDB/MI retains supported live operations. This is planned
 work: no implementation, production verification, physical validation or F07
 acceptance is established by the design decision. Foundation progress is recorded
-independently below; symbol discovery and live native actions remain unavailable.
+independently below. SE11 connects offline discovery to the workspace; live native
+actions and F07 acceptance remain separate.
 
 | Foundation group | Capability and consumer dependency | Status |
 |---|---|---|
 | D04 | Bounded MI rejection recovery before live integration acceptance | Planned |
 | SE01 | Checked readers, physical record coordinates and streaming SHA-256 | Implemented; local verification recorded; integration review pending |
 | SE02 | Supervised helper | Transport, scheduling, process supervision and lazy event-loop integration implemented; artifact/decoder operations follow in their own gates |
-| SE03 | Retained-artifact ownership | In progress: supervised acquisition, bounded reflink fallback and frontend ownership/lease/sharing components integrated; explicit Open workflow and acquisition-profile qualification remain |
-| SE04 | ELF foundation | In progress: retained-file reads, ELF records and scoped directory/symbol validation integrated with the helper; frontend evidence and production qualification remain |
-| SE05 | DWARF structure | In progress: bounded DWARF 4–5 headers, selected header inventories, abbreviation tables, attribute forms, selected DIE trees, reference targeting, unique attribute selection and composed string dependencies; semantic consumers and shared evidence ownership follow |
+| SE03 | Retained-artifact ownership | In progress: supervised acquisition, bounded reflink fallback and frontend ownership/lease/sharing components integrated; SE11 supplies explicit Open; acquisition-profile qualification remains |
+| SE04 | ELF foundation | In progress: retained-file reads, ELF records and scoped directory/symbol validation integrated with the helper; SE09/SE11 compose frontend evidence; production qualification remains |
+| SE05 | DWARF structure | In progress: bounded DWARF 4–5 headers, selected header inventories, abbreviation tables, attribute forms, selected DIE trees, reference targeting, unique attribute selection and composed string dependencies; SE06–SE09 compose semantic consumers and shared evidence |
 | SE06 | DWARF definitions and names | Complete within the documented metadata profile; [local verification and maintainer acceptance recorded](validation.md#se06-delivery-closeout--2026-11-22) |
-| SE07 | Native line tables and ranges | Complete within the documented metadata profile; [local verification and maintainer acceptance recorded](validation.md#se07-delivery-closeout--2026-11-23). Native UI/live actions remain SE11/15 |
-| SE08 | Explicit debug companions | Complete within the [documented attachment/lifetime profile](native-symbol-engine.md#companion-attachment-and-lifetime-foundation-se08); [local verification and maintainer acceptance recorded](validation.md#se08-attachment-baseline-and-analyzer-closeout--2026-11-28). UI/search integration remains SE09/11 |
+| SE07 | Native line tables and ranges | Complete within the documented metadata profile; [local verification and maintainer acceptance recorded](validation.md#se07-delivery-closeout--2026-11-23). Offline UI is composed by SE11; native live actions remain SE15 |
+| SE08 | Explicit debug companions | Complete within the [documented attachment/lifetime profile](native-symbol-engine.md#companion-attachment-and-lifetime-foundation-se08); [local verification and maintainer acceptance recorded](validation.md#se08-attachment-baseline-and-analyzer-closeout--2026-11-28). Search/UI integration is composed by SE09/SE11 |
 | SE09 | Complete bounded discovery/publication | Implemented within the documented metadata profile: catalogs, complete queries/windows, captured scopes/evidence, shared dispatch, atomic publication and explicit reconstruction. [Combined cancellation/resource/failure verification and maintainer acceptance recorded](validation.md#se09-delivery-closeout--2026-11-30). UI/live consumers remain separate gates |
 | SE10 | Actual production sizing | Accepted: measured bounded decoder/index/detail and frontend profiles; unchanged combined-tree baseline passed all 210 commands, complete analysis and fortified test compilation ([closeout](validation.md#ux-and-se10-host-closeout--2026-12-01)). Consumer and physical acceptance remain separate. |
-| SE11 | Offline artifact/Symbols/Source UI; may be accepted before runtime resolution | Planned |
+| SE11 | Offline artifact/Symbols/Source UI; may be accepted before runtime resolution | Implemented; focused verification recorded, complete host baseline and maintainer acceptance pending. See [workflow](tutorial/07-source_and_disassembly.md#offline-symbols-and-recorded-source) and [evidence](validation.md#se11-offline-discovery-ui--2026-12-01) |
 | SE12–SE15 | Runtime preparation, native Watches, Memory drafts, exact Source actions and guarded Console/DSO integration | Planned |
 | SE16 | Inert native-intent setup compatibility | Planned |
 | F07 | Consumer and safety acceptance after applicable foundations | Planned; separate feature gate |

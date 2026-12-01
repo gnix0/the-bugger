@@ -40,6 +40,9 @@ TbSymbolOutcome_e tb_symbol_query_scope_begin(TbSymbolQueryScopes_t *owner,
  * construction runs make the candidate stale; new arrivals after SUCCESS do not
  * enter or invalidate it. Any required inventory failure fails the whole capture. */
 TbSymbolOutcome_e tb_symbol_query_scope_step(TbSymbolQueryScope_t *scope);
+/* Captured primary or physical inventory membership, including an empty narrowed
+ * inventory. No currentness/authority claim; useful before explicit closure. */
+bool tb_symbol_query_scope_contains(const TbSymbolQueryScope_t *scope, uint64_t context);
 bool tb_symbol_query_scope_current(const TbSymbolQueryScope_t *scope);
 bool tb_symbol_query_scope_count(const TbSymbolQueryScope_t *scope, size_t *count);
 bool tb_symbol_query_scope_member(const TbSymbolQueryScope_t *scope, size_t index,

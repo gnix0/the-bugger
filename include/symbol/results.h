@@ -61,6 +61,9 @@ void tb_symbol_results_cancel(TbSymbolResults_t *owner);
  * in bounded steps; historical windows never authorize navigation or actions.
  * Reopening cannot reactivate them. False preserves an already withdrawn result. */
 bool tb_symbol_results_close(TbSymbolResults_t *owner);
+/* Historical closure/cancellation only for plans containing this captured
+ * context. Unrelated published and pending plans retain their state. */
+void tb_symbol_results_close_context(TbSymbolResults_t *owner, uint64_t context);
 /* Supporting malformed metadata/integrity loss withdraws display immediately;
  * reclamation is separate. No false historical retention of known invalid facts. */
 void tb_symbol_results_withdraw(TbSymbolResults_t *owner);
