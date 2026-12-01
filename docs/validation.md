@@ -10829,3 +10829,45 @@ above. The [post-Symbols follow-up](roadmap.md#native-workflow-follow-up-after-s
 documents native refresh, batches, RAM profiles, maps, lifecycle, threads/events
 and module integration as future investigations; none of those policies or
 capabilities is implemented by this update.
+
+
+## Register edit cleanup readiness — 2026-12-01
+
+The complete combined UX/SE10 run in `build/ux-se10-owner-20261201/` used
+`5de622100fe9b18d2bbf64dc7c0e3e62e267b896` with no changed inputs. Of 210 test
+commands, 209 passed and one failed: the Vim-mode register edit workflow through
+tmux. All 127 production units passed full analysis, and fortified test-source
+compilation passed. The failed command prevents full acceptance despite zero
+stage exits from the failure-collecting test driver.
+
+The failure occurred while opening another register edit after cancellation.
+A bounded diagnostic reproduction recorded an outstanding probe object, its
+cleanup request and one pending controller token, while the selected register
+sample remained fresh. The model correctly refused the edit. The UI had checked
+sample freshness without the same idle/cleanup condition, and the PTY test
+assumed a fixed delay was sufficient. This is distinct from the earlier
+selected-frame invalidation correction.
+
+A pure model admission query now feeds both UI availability and edit preparation.
+The unchanged safety conditions still reject pending cleanup, controller work,
+invalid context and incomplete samples. The PTY waits, with a six-second deadline,
+for the row menu's actual availability before invoking the existing keyboard or
+Edit-button path. It does not retry a probe or write. The model regression checks
+that readiness inspection changes no revision or request state and remains false
+through cancellation cleanup.
+
+Focused correction evidence is retained under `build/ux-register-fix-20261201/`.
+The original failure and full passing analysis/test-compilation evidence remain
+unchanged. Correction verification and the next complete baseline are recorded
+separately; no hosted CI, physical validation, SE11 continuation or release
+acceptance is established by this record.
+
+The focused fortified model and native register-edit tests passed, as did the
+normal and Vim PTY workflows. The failed Vim/tmux path passed three consecutive
+runs after the correction (`verify-tmux-vim.log`, `tmux-race-1.log` and
+`tmux-race-2.log`). The unchanged Review/Apply, cancellation, compact pagination,
+explicit Verify, quarantine and terminal-cleanup assertions remain in place.
+`make analyze SOURCES="src/model/registers.c src/tui/app.c"` passed without
+project diagnostics (`analysis-focused.log`). The normal `make` build passed and
+updated `build/the-bugger` (`normal-build.log`). Complete corrected-tree
+validation and maintainer acceptance remain pending.

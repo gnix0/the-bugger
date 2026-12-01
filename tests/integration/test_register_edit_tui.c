@@ -7,6 +7,7 @@
 #include <signal.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 static char tmux_socket[80];
@@ -60,16 +61,50 @@ static void start(TestTerminal *term, const char *binary)
 }
 
 
+static long long now_ms(void)
+{
+    struct timespec value;
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &value) == 0);
+
+    return (long long)value.tv_sec * 1000 + value.tv_nsec / 1000000;
+}
+
+
+static void edit_available(TestTerminal *term)
+{
+    long long deadline = now_ms() + 6000;
+    do {
+        test_terminal_send(term, "\033[21;2~");
+        test_terminal_expect(term, "Registers row actions");
+        int row;
+        CHECK(test_terminal_find(term, "Review selected register edit", NULL, &row));
+        bool available = strstr(term->cells[row], "[unavailable]") == NULL;
+        test_terminal_send(term, "\033");
+        test_terminal_expect(term, "LIVE | registers");
+        if (available)
+            return;
+
+        test_terminal_pump(term, 20);
+    } while (now_ms() < deadline);
+
+    CHECK(false);
+}
+
+
 static void prepared(TestTerminal *term)
 {
     static bool keyboard_checked;
     if (!keyboard_checked) {
         test_terminal_click(term, "rax");
-        test_terminal_send(term, "\033OB\033OA\r");
+        test_terminal_send(term, "\033OB\033OA");
+        edit_available(term);
+        test_terminal_send(term, "\r");
         keyboard_checked = true;
     } else {
+        edit_available(term);
         test_terminal_click(term, "Edit");
     }
+
     test_terminal_expect(term, "CPU register edit");
     test_terminal_expect(term, "GDB reports an editable register object");
 }

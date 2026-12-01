@@ -5644,6 +5644,14 @@ static const char *action_unavailable(const App_t *app, Control_t control)
                 (size_t)app->demo.panes[pane].row[TB_REGISTERS]);
             if (!row || !row->fresh || !row->available || row->truncated)
                 return "Refresh and select a complete CPU-register sample first.";
+
+            const TbRegisterEdit_t *edit = tb_registers_edit(tb_session_registers(app->debugger));
+            bool retained = edit->state == TB_REGISTER_EDIT_UNCERTAIN ||
+                edit->state == TB_REGISTER_EDIT_PENDING ||
+                (edit->state == TB_REGISTER_EDIT_ACKNOWLEDGED && (!edit->verified || !edit->matches));
+            if (!retained && !tb_registers_edit_available(tb_session_registers(app->debugger),
+                                                         (size_t)app->demo.panes[pane].row[TB_REGISTERS]))
+                return "Wait for probe cleanup and an idle stopped frame-0 context before editing.";
         }
     } else if (stack_read) {
         const TbStackView_t *view = tb_stack_view(tb_session_stack(app->debugger), pane);

@@ -16,6 +16,9 @@
 
 ### Fixed
 
+- CPU-register Edit stays unavailable until cancelled probe cleanup and other
+  required debugger work finish; readiness never queues an edit.
+
 - Ctrl+arrow pane movement works from controls as well as content. Menus retain
   their action/row context and report unavailable actions without bypassing checks.
 - Input decoding no longer implicitly refreshes a partially composed screen;

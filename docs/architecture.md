@@ -3168,6 +3168,12 @@ focus. Draft buffers are not copied into another model or evaluated. Model-drive
 staleness and resize redistribution still apply, rather than restoring obsolete
 values or overriding a significant real terminal resize.
 
+Register Edit availability uses the model's pure admission check, including
+pending probe cleanup, controller work, frame-zero identity and complete current
+samples. Beginning an edit rechecks it before preparing a probe. Retained pending
+or uncertain mutation reviews keep their existing entry path; availability grants
+no write permission and never queues an automatic retry.
+
 Revealing a code column reuses a fresh selected-frame snapshot; visibility alone
 does not invalidate a prepared edit. The context model still invalidates real
 execution/selection changes. Model-only revisions do not replace an explicit

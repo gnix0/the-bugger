@@ -53,3 +53,8 @@ truncated, stale and nonnumeric values remain unavailable. A numeric value is
 not proof of valid mapped memory. Choose the destination, then use its separate
 Go/Submit action under existing validation; transfer itself performs no target
 access, dereference or execution change.
+
+Edit remains unavailable while a previous register probe is being cleaned up or
+the stopped inspection context is busy. The row menu explains the restriction;
+wait for it to become available before starting another review. No edit is queued
+for later, and becoming available never authorizes or applies a write.
