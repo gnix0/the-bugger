@@ -10987,3 +10987,45 @@ human visual acceptance, physical ARM/Xtensa/RISC-V qualification or release
 acceptance. The full host run, all-test fortified compilation and complete
 analysis remain pending, together with the interactive review in the
 [testing guide](testing.md#offline-symbols-and-source-ui-se11).
+
+
+## SE11 host delivery closeout — 2026-12-01
+
+The maintainer reported PASS for the complete SE11 host run. Inspection of
+`build/se11-offline-owner-20261201/` confirms:
+
+- All 215 test commands returned zero, including native discovery, browser
+  ownership/recovery, mouse and keyboard/Vim/custom-binding workflows, the
+  Symbols workflow through tmux, existing interaction/popup checks and nested
+  workspace/terminal-restoration regressions.
+- Complete clang-analyzer/bugprone analysis of all 132 production units passed
+  without project diagnostics. Generated/suppressed system-header and existing
+  NOLINT counts do not represent project findings.
+- All 200 C test/support sources have strict `_FORTIFY_SOURCE=3` compilation
+  evidence across the fresh baseline and subsequent all-test compilation stage.
+- The three stage exit statuses are zero. No failed test commands or changed
+  inputs were recorded. Rechecking all 573 recorded input hashes against the
+  working tree before closeout found no changes.
+
+The run began from the clean committed SE11 implementation with
+`TERM=xterm-256color`, a fresh build directory and `CPPFLAGS=-D_FORTIFY_SOURCE=3`.
+Its `tree-commit.txt`, empty `tree-status.txt`/`tree-diff.txt`, `inputs.json`,
+`environment.json`, complete tests/analysis/test-compilation logs, per-command
+exit records and `summary.json` identify the tested configuration and results.
+The hosted-CI-equivalent command was the fresh fortified `make test-ci` baseline,
+followed by complete `make analyze` and compilation of every C test source.
+No additional application run or implementation correction was needed after
+reviewing the passing evidence.
+
+The native fixed-extent reflink profile was unavailable on this filesystem;
+its streaming fallback passed. This does not establish reflink/coherence support
+on other filesystems. Authored transport/target fixtures and pre-initialization
+OpenOCD checks remain distinct from physical hardware validation.
+
+This closes SE11 implementation and host delivery within the documented offline
+profile. The earlier pending-baseline entry remains historical evidence. Human
+visual review has not been reported, and no new hosted CI or physical
+ARM/Xtensa/RISC-V result is claimed. Runtime preparation, live native actions,
+native setup persistence, F07 consumer acceptance and release qualification
+remain their separate gates. The release matrix still requires all three
+physical target architectures.

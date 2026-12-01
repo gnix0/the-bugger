@@ -10,8 +10,9 @@ and close-on-exec for received descriptors. Planning approval establishes no
 implementation completion, production verification, physical validation or F07
 acceptance. The [SE11 offline consumer](architecture.md#offline-artifact-and-source-workspace-se11)
 now connects the foundations to explicit artifact searches, exact-record details
-and recorded Source browsing; its [verification record](validation.md#se11-offline-discovery-ui--2026-12-01)
-distinguishes focused checks from pending full validation and acceptance.
+and recorded Source browsing. Its [host closeout](validation.md#se11-host-delivery-closeout--2026-12-01)
+records complete local verification separately from human visual review, live
+consumer acceptance and physical qualification.
 SE01 now provides the [independent bounded primitives](architecture.md#symbol-engine-primitives-se01);
 SE02 adds the [supervised helper foundation](architecture.md#symbol-engine-helper-se02).
 SE03 has [artifact resource components](architecture.md#artifact-admission-accounting-se03-partial)
