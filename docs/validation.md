@@ -10871,3 +10871,29 @@ explicit Verify, quarantine and terminal-cleanup assertions remain in place.
 project diagnostics (`analysis-focused.log`). The normal `make` build passed and
 updated `build/the-bugger` (`normal-build.log`). Complete corrected-tree
 validation and maintainer acceptance remain pending.
+
+
+## UX and SE10 host closeout — 2026-12-01
+
+The maintainer reported PASS for the corrected combined tree at
+`507c18ce8439dd83e18f2ca3ae120b2610192e0d`. Review of
+`build/ux-se10-fixed-owner-20261201/` confirms:
+
+- All 210 test commands passed, including the previously failing Vim/tmux
+  register-edit workflow.
+- Complete clang-analyzer/bugprone analysis of all 127 production units passed
+  without project diagnostics.
+- Fortified compilation of all C test sources passed.
+- The aggregate result is PASS, with no failed commands or changed inputs.
+  The input hashes still matched the tested tree at review.
+
+The run started from a clean tree with `TERM=xterm-256color`,
+`CPPFLAGS=-D_FORTIFY_SOURCE=3` and a fresh build directory. Its `tests.log`,
+`analysis.log`, `test-compilation.log`, command exit records, input manifest and
+`summary.json` retain the full evidence. Earlier failures and blocked runs remain
+historical records; this result closes their combined-tree host verification gap.
+
+The maintainer's acceptance closes the current interaction implementation and
+SE10 production-sizing delivery. It does not establish new human visual checks,
+hosted CI, physical ARM/Xtensa/RISC-V validation, F07 consumer acceptance or
+release readiness. Those boundaries remain unchanged. SE11 has not started.

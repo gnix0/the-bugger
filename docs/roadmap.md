@@ -51,8 +51,12 @@ workspace organization on November 10. The six root groups, tab discovery,
 splits, resizing and compact-terminal behavior remain the baseline for later views.
 No separate workspace redesign remains under F06.
 
-The current follow-up extends terminal-style editing bindings and Vim-like
-`dd`/`D`, preserving custom assignments; acceptance is pending. The interaction update adds keyboard content entry, selected-row actions and temporary dock peek; final regression and acceptance remain pending. F07 follows the accepted [Native Symbol Engine foundations](#native-symbol-engine-foundations),
+The terminal editing and interaction follow-up is implemented and accepted:
+custom assignments are preserved, and keyboard content entry, selected-row actions
+and temporary dock peek share the existing interaction model. The unchanged-tree
+fortified baseline, complete analysis and test-source compilation passed on
+December 1; see the [host closeout](validation.md#ux-and-se10-host-closeout--2026-12-01).
+F07 follows the accepted [Native Symbol Engine foundations](#native-symbol-engine-foundations),
 then F08 globals/statics. Later gates include F09 Quick
 Watch, F11 register metadata/groups, F12 shareable setups, F34 peripheral/SVD
 inspection and F35 Cortex-M fault diagnosis, retaining their recorded dependencies.
@@ -222,7 +226,7 @@ independently below; symbol discovery and live native actions remain unavailable
 | SE07 | Native line tables and ranges | Complete within the documented metadata profile; [local verification and maintainer acceptance recorded](validation.md#se07-delivery-closeout--2026-11-23). Native UI/live actions remain SE11/15 |
 | SE08 | Explicit debug companions | Complete within the [documented attachment/lifetime profile](native-symbol-engine.md#companion-attachment-and-lifetime-foundation-se08); [local verification and maintainer acceptance recorded](validation.md#se08-attachment-baseline-and-analyzer-closeout--2026-11-28). UI/search integration remains SE09/11 |
 | SE09 | Complete bounded discovery/publication | Implemented within the documented metadata profile: catalogs, complete queries/windows, captured scopes/evidence, shared dispatch, atomic publication and explicit reconstruction. [Combined cancellation/resource/failure verification and maintainer acceptance recorded](validation.md#se09-delivery-closeout--2026-11-30). UI/live consumers remain separate gates |
-| SE10 | Actual production sizing | Implemented: measured bounded decoder/index/detail and frontend profiles; 208 test commands, full analysis and test compilation passed; aggregate run blocked by concurrent UI edits; unchanged-tree baseline and acceptance pending ([review](validation.md#se10-baseline-review--2026-11-30)) |
+| SE10 | Actual production sizing | Accepted: measured bounded decoder/index/detail and frontend profiles; unchanged combined-tree baseline passed all 210 commands, complete analysis and fortified test compilation ([closeout](validation.md#ux-and-se10-host-closeout--2026-12-01)). Consumer and physical acceptance remain separate. |
 | SE11 | Offline artifact/Symbols/Source UI; may be accepted before runtime resolution | Planned |
 | SE12–SE15 | Runtime preparation, native Watches, Memory drafts, exact Source actions and guarded Console/DSO integration | Planned |
 | SE16 | Inert native-intent setup compatibility | Planned |
