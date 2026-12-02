@@ -136,20 +136,13 @@ bool tb_mmio_read(TbMmio_t *m, const char *target, uint64_t address, unsigned wi
     if (!tb_monitor_start(&m->frame, id, target, address, width) || !tb_gdb_reserve(m->gdb, MMIO_COOKIE))
         return false;
 
-    char command[1024];
-    /* Validated identifiers and integer literals only. Target instance binding
-     * is checked both before and after the single explicit-width operation.
-     * No persistent Tcl helper, human memory table or byte-read fallback. */
-    int n = snprintf(command, sizeof(command),
-                     "monitor apply {{id t a w} {if {[target current] ne $t} {error TB_TARGET_CHANGED}; "
-                     "set v [$t read_memory $a $w 1]; if {[llength $v] != 1} {error TB_BAD_COUNT}; "
-                     "if {[target current] ne $t} {error TB_TARGET_CHANGED}; "
-                     "format {TBM1|%%s|%%s|%%x|%%d|1|%%x|END} $id $t $a $w [lindex $v 0]}} %s %s 0x%" PRIx64
-                     " %u",
-                     id, target, address, width);
-    const char *args[] = {"console", command};
-    if (n < 0 || (size_t)n >= sizeof(command) ||
-        !tb_gdb_request(m->gdb, "-interpreter-exec", args, 2, TB_GDB_CONTEXT, MMIO_COOKIE, 3000, &m->token)) {
+    if (!tb_gdb_cli_request(m->gdb, (TbGdbCliCommand_t) {
+        .kind    = TB_GDB_CLI_MMIO_READ,
+        .first   = id,
+        .second  = target,
+        .address = address,
+        .width   = width
+    }, TB_GDB_CONTEXT, MMIO_COOKIE, 3000, &m->token)) {
         tb_gdb_release(m->gdb, MMIO_COOKIE);
         return false;
     }

@@ -4,6 +4,11 @@
 
 ### Added
 
+- Exact native Source/code action consumers and managed breakpoint intent with
+  guarded installation, retirement and run-to. Live operations require qualified
+  profiles; none is enabled by default. Console reviews permanent guarded-profile
+  disqualification before its first arbitrary command in a GDB process.
+
 - Pane-local native Memory drafts transferred from exact Symbols or Watch
   selections, with reviewed replacement and a separate guarded Go operation.
   Transfer never evaluates or reads; native Go requires a qualified adapter and

@@ -118,7 +118,13 @@ typedef enum {
 } TbStep_e;
 
 bool tb_session_step(TbSession_t *native, TbStep_e step, bool instruction);
+/* Exact already-approved programmatic Console operation. Interactive callers
+ * open review, then approve/cancel separately; every path uses shared 5A. */
 bool tb_session_console(TbSession_t *native, const char *command);
+bool tb_session_console_review(TbSession_t *session, const char *command);
+bool tb_session_console_approve(TbSession_t *session, uint64_t identity);
+void tb_session_console_cancel(TbSession_t *session);
+TbGdbConsoleView_t tb_session_console_view(const TbSession_t *session);
 
 /* Metadata-only review of the documented physically validated MMIO setup.
  * These functions perform no hardware requests. Confirmation is the user's

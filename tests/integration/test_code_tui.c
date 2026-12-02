@@ -339,7 +339,7 @@ static void direct_start(const char *binary, const char *fixture)
      * Other inspectors may correctly report stale/unread register data;
      * searching the entire workspace for STALE confuses their lifecycles. */
     test_terminal_lower(&term, 2, true);
-    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start"); test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "LIVE | C/C++ | code.c");
     test_terminal_expect(&term, "LIVE | assembly: selected frame | code.c");
     test_terminal_expect(&term, "ELF:native");
@@ -361,7 +361,7 @@ static void wheel_up_listing(const char *binary, const char *fixture)
     test_terminal_click(&term, "Review session"); test_terminal_click(&term, "Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_lower(&term, 2, true);
-    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start"); test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "LIVE | assembly: selected frame | session.c");
     test_terminal_expect(&term, "ELF:native");
     unsigned long long pc = assembly_pc(&term); CHECK(pc);
@@ -432,7 +432,7 @@ int main(int argc, char *argv[])
     test_terminal_expect(&term, "#define _POSIX_C_SOURCE");
     CHECK(assembly_pc(&term) == 0); /* Browsing a loaded ELF invents no PC. */
     test_terminal_lower(&term, 2, true);
-    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start"); test_terminal_console_authorize(&term, false);
     long long first_stop = now() + 5000;
     while (!source_pc_line(&term) && now() < first_stop) { test_terminal_pump(&term, 50); }
     CHECK(source_pc_line(&term) == 13 || source_pc_line(&term) == 14);

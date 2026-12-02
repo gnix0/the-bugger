@@ -37,7 +37,19 @@ static void emit(void *context, const TbGdbEvent_t *event)
 static void request(TbGdb_t *gdb, Probe *p, const char *operation, const char *const args[], size_t count, unsigned timeout)
 {
     CHECK(!tb_gdb_pending(gdb)); p->reply = p->done = p->timeout = p->late = false;
-    CHECK(tb_gdb_request(gdb, operation, args, count, TB_GDB_SESSION, 19901, timeout, &p->token)); ++p->requests;
+    if (strcmp(operation, "-interpreter-exec") == 0) {
+        CHECK(count == 2 && strcmp(args[0], "console") == 0);
+        /* These deliberately malformed monitor frames are arbitrary CLI study
+         * commands, not the frontend's narrow MMIO operation. */
+        tb_gdb_guard_configured(gdb);
+        CHECK(tb_gdb_console_review(gdb, args[1]));
+        TbGdbConsoleView_t review = tb_gdb_console_view(gdb);
+        CHECK(tb_gdb_console_approve(gdb, review.identity));
+        CHECK(tb_gdb_console_send(gdb, review.identity, 19901, timeout, &p->token));
+    } else {
+        CHECK(tb_gdb_request(gdb, operation, args, count, TB_GDB_SESSION, 19901, timeout, &p->token));
+    }
+    ++p->requests;
     uint64_t end = tb_gdb_now_ms() + 4000;
     while (!p->reply && !p->timeout && tb_gdb_now_ms() < end) { tb_gdb_pump(gdb, 2); }
     CHECK(p->reply || p->timeout);

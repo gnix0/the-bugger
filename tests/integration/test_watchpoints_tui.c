@@ -99,7 +99,7 @@ int main(int argc, char **argv)
     menu_click("Review session"); menu_click("Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     for (int i = 0; i < 3; ++i) { test_terminal_lower(&term, i, true); }
-    test_terminal_click_input(&term, "Send"); test_terminal_send(&term, "start\r");
+    test_terminal_click_input(&term, "Send"); test_terminal_send(&term, "start\r"); test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "LIVE | registers");
     pane_click("Watches", 1); pane_click("+ Watch", 1);
     test_terminal_expect(&term, "Add watch expression"); test_terminal_send(&term, "watched_value\r");

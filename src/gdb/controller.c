@@ -18,19 +18,24 @@
 extern char **environ;
 
 typedef struct {
-    char              *wire;
-    size_t             length;
-    size_t             written;
-    uint64_t           token;
-    uint64_t           cookie;
-    uint64_t           deadline;
-    TbGdbGeneration_t  generation;
-    TbGdbScope_e       scope;
-    bool               setup;
-    bool               state_query;
-    bool               require_frame;
-    tb_gdb_dispatch_guard_fn guard;
-    void                  *guard_context;
+    char                     *wire;
+    size_t                    length;
+    size_t                    written;
+    uint64_t                  token;
+    uint64_t                  cookie;
+    uint64_t                  deadline;
+    TbGdbGeneration_t         generation;
+    TbGdbScope_e              scope;
+    bool                      setup;
+    bool                      state_query;
+    bool                      require_frame;
+    tb_gdb_dispatch_guard_fn  guard;
+    void                     *guard_context;
+    TbGdbCliKind_e            cli;
+    uint64_t                  cli_authorization;
+    bool                      cli_required;
+    bool                      execution;
+    bool                      cli_stop;
 } Request_t;
 
 typedef struct {
@@ -41,36 +46,47 @@ typedef struct {
 } RetiredResult_t;
 
 struct tb_gdb {
-    tb_gdb_emit_fn     emit;
-    void              *context;
-    TbGdbState_e       state;
-    TbGdbGeneration_t  generation;
-    pid_t              pid;
-    int                input;
-    int                output;
-    int                error;
-    int                version;
-    int                shutdown_stage;
-    uint64_t           next_token;
-    uint64_t           startup_deadline;
-    uint64_t           shutdown_deadline;
-    uint64_t           drain_deadline;
-    char              *executable;
-    char               startup_error[1024];
-    size_t             startup_error_length;
-    bool               prompted;
-    bool               closing;
-    bool               protocol_failed;
-    unsigned           startup_ms;
-    unsigned           setup_left;
-    uint64_t           resume_token;
-    uint64_t           resume_stop;
-    uint64_t           reserved_cookie;
-    bool               reconcile_pending;
-    bool               reconcile_stopped;
-    TbMiParser_t       parser;
-    Request_t          requests[TB_GDB_MAX_PENDING];
-    RetiredResult_t    results[TB_GDB_RETIRED_RESULTS];
+    tb_gdb_emit_fn       emit;
+    void                *context;
+    TbGdbState_e         state;
+    TbGdbGeneration_t    generation;
+    pid_t                pid;
+    int                  input;
+    int                  output;
+    int                  error;
+    int                  version;
+    int                  shutdown_stage;
+    uint64_t             next_token;
+    uint64_t             startup_deadline;
+    uint64_t             shutdown_deadline;
+    uint64_t             drain_deadline;
+    char                *executable;
+    char                 startup_error[1024];
+    size_t               startup_error_length;
+    bool                 prompted;
+    bool                 closing;
+    bool                 protocol_failed;
+    unsigned             startup_ms;
+    unsigned             setup_left;
+    uint64_t             resume_token;
+    uint64_t             resume_stop;
+    uint64_t             reserved_cookie;
+    bool                 reconcile_pending;
+    bool                 reconcile_stopped;
+    TbMiParser_t         parser;
+    Request_t            requests[TB_GDB_MAX_PENDING];
+    RetiredResult_t      results[TB_GDB_RETIRED_RESULTS];
+    TbGdbGuardHooks_t    guard_hooks;
+    TbGdbGuardState_e    qualification;
+    bool                 guard_configured;
+    TbGdbConsoleState_e  console_state;
+    TbGdbGeneration_t    console_generation;
+    uint64_t             console_revision;
+    uint64_t             console_identity;
+    uint64_t             console_sequence;
+    uint64_t             console_grant;
+    char                 console_command[TB_GDB_MAX_COMMAND + 1];
+    const char          *console_reason;
 };
 
 uint64_t tb_gdb_now_ms(void)
@@ -133,6 +149,7 @@ static void complete(TbGdb_t *gdb, Request_t *request, TbGdbEventKind_e kind, co
 {
     if (!request->setup && !request->state_query && kind != TB_GDB_REJECTED)
         event(gdb, kind, request, record, NULL, 0, 0);
+
     if (request->state_query && kind == TB_GDB_TIMEOUT)
         diagnostic(gdb, "Execution-state verification timed out; state remains unconfirmed.", ETIMEDOUT);
 
@@ -147,6 +164,7 @@ static void complete(TbGdb_t *gdb, Request_t *request, TbGdbEventKind_e kind, co
         } else if (!result->pinned) {
             memset(result, 0, sizeof(*result));
         }
+
         break;
     }
 
@@ -159,13 +177,16 @@ static bool result_claim(void *context, uint64_t token)
 {
     TbGdb_t *gdb = context;
     uint64_t now = tb_gdb_now_ms();
+
     for (size_t i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
         RetiredResult_t *result = &gdb->results[i];
         if (result->token != token || result->pinned)
             continue;
+
         if (!result->active) {
             if (now >= result->expires)
                 return false;
+
             result->pinned = true;
             return true;
         }
@@ -185,23 +206,28 @@ static bool result_claim(void *context, uint64_t token)
 static void result_release(void *context, uint64_t token, bool rejected)
 {
     TbGdb_t *gdb = context;
+
     if (rejected) {
         for (size_t i = 0; i < TB_GDB_MAX_PENDING; ++i) {
             Request_t *request = &gdb->requests[i];
+
             if (request->wire && request->token == token) {
                 if (tb_gdb_now_ms() >= request->deadline) {
                     complete(gdb, request, TB_GDB_TIMEOUT, NULL);
                     break;
                 }
+
                 if (!request->setup && !request->state_query) {
                     const char *text = "complete correlated MI result exceeds ordinary limits";
                     event(gdb, TB_GDB_REJECTED, request, NULL, text, strlen(text), EOVERFLOW);
                 }
+
                 complete(gdb, request, TB_GDB_REJECTED, NULL);
                 break;
             }
         }
     }
+
     for (size_t i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
         if (gdb->results[i].token == token) {
             /* A complete validated frame consumes its proof. Retention is
@@ -244,9 +270,11 @@ static void cancel_all(TbGdb_t *gdb)
 static void shutting_down(TbGdb_t *gdb, bool immediate)
 {
     gdb->closing = true;
+
     state_set(gdb, TB_GDB_CLOSING);
     cancel_all(gdb);
     fd_close(&gdb->input);
+
     gdb->shutdown_deadline = tb_gdb_now_ms() + (immediate ? 0 : 300);
 }
 
@@ -303,6 +331,7 @@ static bool lift(int fds[2])
     for (size_t i = 0; i < 2; ++i) {
         if (fds[i] < 3) {
             int moved = fcntl(fds[i], F_DUPFD_CLOEXEC, 3);
+
             if (moved < 0)
                 return false;
 
@@ -319,19 +348,24 @@ static bool spawn_peer(TbGdb_t *gdb)
 {
     int in[2]   = {-1, -1}, out[2] = {-1, -1}, err[2] = {-1, -1};
     int failure = 0;
+
     if (pipe2(in, O_CLOEXEC) != 0 || pipe2(out, O_CLOEXEC) != 0 || pipe2(err, O_CLOEXEC) != 0 || !lift(in) ||
         !lift(out) || !lift(err)) {
         failure = errno;
     }
 
-    int                        all[] = {in[0], in[1], out[0], out[1], err[0], err[1]};
+    int all[] = {in[0], in[1], out[0], out[1], err[0], err[1]};
+
     posix_spawn_file_actions_t actions;
     posix_spawnattr_t          attr;
-    bool                       actions_ok = false, attr_ok = false;
+
+    bool actions_ok = false, attr_ok = false;
+
     if (failure == 0) {
         failure    = posix_spawn_file_actions_init(&actions);
         actions_ok = failure == 0;
     }
+
     if (failure == 0) {
         failure = posix_spawnattr_init(&attr);
         attr_ok = failure == 0;
@@ -339,10 +373,13 @@ static bool spawn_peer(TbGdb_t *gdb)
 
     if (failure == 0)
         failure = posix_spawn_file_actions_adddup2(&actions, in[0], 0);
+
     if (failure == 0)
         failure = posix_spawn_file_actions_adddup2(&actions, out[1], 1);
+
     if (failure == 0)
         failure = posix_spawn_file_actions_adddup2(&actions, err[1], 2);
+
     /* After installing stdio, isolate the child from every inherited endpoint,
      * including descriptors opened by the process that launched this frontend. */
     if (failure == 0)
@@ -358,17 +395,21 @@ static bool spawn_peer(TbGdb_t *gdb)
 
     if (failure == 0)
         failure = posix_spawnattr_setsigmask(&attr, &empty);
+
     if (failure == 0)
         failure = posix_spawnattr_setsigdefault(&attr, &defaults);
+
     if (failure == 0)
         failure = posix_spawnattr_setpgroup(&attr, 0);
+
     if (failure == 0) {
         failure = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF |
                                                       POSIX_SPAWN_SETPGROUP);
     }
 
-    char *const argv[]    = {gdb->executable, "--quiet", "--nx",
+    char *const argv[] = {gdb->executable, "--quiet", "--nx",
                              gdb->version == 3 ? "--interpreter=mi3" : "--interpreter=mi2", NULL};
+
     int parents[] = {in[1], out[0], err[0]};
 
     for (size_t i = 0; failure == 0 && i < 3; ++i) {
@@ -430,6 +471,12 @@ bool tb_gdb_start(TbGdb_t *gdb, const char *executable, unsigned startup_ms)
     gdb->next_token      = 0;
     gdb->version         = 3;
     gdb->reserved_cookie = 0;
+    gdb->qualification = TB_GDB_GUARD_SUSPENDED;
+    gdb->guard_configured = false;
+    gdb->console_state = TB_GDB_CONSOLE_NONE;
+    gdb->console_identity = gdb->console_grant = 0;
+    gdb->console_command[0] = 0;
+    gdb->console_reason = "";
 
     gdb->startup_ms       = startup_ms;
     gdb->startup_deadline = tb_gdb_now_ms() + startup_ms;
@@ -463,6 +510,40 @@ static bool operation_valid(const char *operation)
     }
 
     return true;
+}
+
+
+static bool execution_operation(const char *operation)
+{
+    static const char *const operations[] = {"-exec-run",
+                                             "-exec-continue",
+                                             "-exec-step",
+                                             "-exec-next",
+                                             "-exec-finish",
+                                             "-exec-until",
+                                             "-exec-jump",
+                                             "-exec-return",
+                                             "-exec-step-instruction",
+                                             "-exec-next-instruction"};
+    for (size_t i = 0; i < sizeof(operations) / sizeof(*operations); ++i) {
+        if (strcmp(operation, operations[i]) == 0)
+            return true;
+    }
+
+    return false;
+}
+
+
+static bool execution_allowed(TbGdb_t *gdb)
+{
+    if (!gdb->guard_hooks.view)
+        return true;
+
+    TbGdbGuardInventory_t inventory = gdb->guard_hooks.view(gdb->guard_hooks.context);
+    if (!inventory.installed && !inventory.pending && !inventory.uncertain)
+        return true;
+
+    return gdb->guard_hooks.dispatch && gdb->guard_hooks.dispatch(gdb->guard_hooks.context);
 }
 
 
@@ -582,7 +663,9 @@ static bool enqueue(TbGdb_t *gdb, const char *operation, const char *const args[
         .deadline   = tb_gdb_now_ms() + timeout_ms,
         .generation = gdb->generation,
         .scope      = scope,
-        .setup      = setup
+        .setup      = setup,
+        .cli_required = strcmp(operation, "-interpreter-exec") == 0,
+        .execution = execution_operation(operation)
     };
 
     gdb->next_token = next;
@@ -593,18 +676,24 @@ static bool enqueue(TbGdb_t *gdb, const char *operation, const char *const args[
 }
 
 
+static bool request_available(const TbGdb_t *gdb, TbGdbScope_e scope, uint64_t cookie)
+{
+    return gdb && !gdb->closing && gdb->state != TB_GDB_STARTING && gdb->state != TB_GDB_DISCONNECTED &&
+           (!gdb->reserved_cookie || gdb->reserved_cookie == cookie) &&
+           (scope == TB_GDB_SESSION || gdb->state == TB_GDB_STOPPED);
+}
+
+
 bool tb_gdb_request(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
                     TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token)
 {
-    if (gdb == NULL || gdb->closing || gdb->state == TB_GDB_STARTING || gdb->state == TB_GDB_DISCONNECTED ||
-        (gdb->reserved_cookie && gdb->reserved_cookie != cookie) ||
-        (scope != TB_GDB_SESSION && gdb->state != TB_GDB_STOPPED)) {
+    if (!request_available(gdb, scope, cookie) || !operation ||
+        strcmp(operation, "-interpreter-exec") == 0 ||
+        (execution_operation(operation) && !execution_allowed(gdb)))
         return false;
-    }
 
     return enqueue(gdb, operation, args, count, scope, cookie, timeout_ms, token, false);
 }
-
 
 bool tb_gdb_request_rejectable(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
     TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token)
@@ -643,15 +732,19 @@ bool tb_gdb_request_rejectable(TbGdb_t *gdb, const char *operation, const char *
 }
 
 
-bool tb_gdb_request_guarded(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
-    TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token,
-    tb_gdb_dispatch_guard_fn guard, void *guard_context)
+static bool request_guarded(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
+                            TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token,
+                            tb_gdb_dispatch_guard_fn guard, void *guard_context, bool rejectable)
 {
     if (!guard || !guard(guard_context))
         return false;
 
     uint64_t admitted;
-    if (!tb_gdb_request(gdb, operation, args, count, scope, cookie, timeout_ms, &admitted))
+    bool     accepted =
+        rejectable
+            ? tb_gdb_request_rejectable(gdb, operation, args, count, scope, cookie, timeout_ms, &admitted)
+            : tb_gdb_request(gdb, operation, args, count, scope, cookie, timeout_ms, &admitted);
+    if (!accepted)
         return false;
 
     for (size_t i = 0; i < TB_GDB_MAX_PENDING; ++i) {
@@ -666,6 +759,24 @@ bool tb_gdb_request_guarded(TbGdb_t *gdb, const char *operation, const char *con
     }
 
     return false;
+}
+
+
+bool tb_gdb_request_guarded(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
+                            TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token,
+                            tb_gdb_dispatch_guard_fn guard, void *guard_context)
+{
+    return request_guarded(gdb, operation, args, count, scope, cookie, timeout_ms, token, guard,
+                           guard_context, false);
+}
+
+
+bool tb_gdb_request_rejectable_guarded(TbGdb_t *gdb, const char *operation, const char *const args[],
+                                       size_t count, TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms,
+                                       uint64_t *token, tb_gdb_dispatch_guard_fn guard, void *guard_context)
+{
+    return request_guarded(gdb, operation, args, count, scope, cookie, timeout_ms, token, guard,
+                           guard_context, true);
 }
 
 
@@ -686,6 +797,358 @@ void tb_gdb_release(TbGdb_t *gdb, uint64_t cookie)
 {
     if (gdb && cookie && gdb->reserved_cookie == cookie)
         gdb->reserved_cookie = 0;
+}
+
+
+static bool cli_quote(char *out, size_t capacity, const char *text)
+{
+    size_t bytes = text ? strnlen(text, 4096) : 0;
+    if (!bytes || bytes >= 4096 || capacity < 3 || strchr(text, '\r') || strchr(text, '\n'))
+        return false;
+
+    size_t at = 0;
+    out[at++] = '"';
+    for (size_t i = 0; i < bytes; ++i) {
+        if (at + 3 >= capacity)
+            return false;
+        if (text[i] == '"' || text[i] == '\\')
+            out[at++] = '\\';
+        out[at++] = text[i];
+    }
+    out[at++] = '"';
+    out[at]   = 0;
+    return true;
+}
+
+
+static bool cli_identifier(const char *text, bool target)
+{
+    size_t bytes = text ? strnlen(text, 64) : 0;
+    if (!bytes || bytes >= 64)
+        return false;
+
+    for (size_t i = 0; i < bytes; ++i) {
+        unsigned char c = (unsigned char)text[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+              c == '-' || (target && c == '.')))
+            return false;
+    }
+    return true;
+}
+
+
+typedef struct {
+    const char     *command;
+    TbGdbCliKind_e  kind;
+    TbGdbScope_e    scope;
+    uint64_t        authorization;
+    uint64_t        cookie;
+    unsigned        timeout_ms;
+} CliDispatch_t;
+
+static bool cli_enqueue(TbGdb_t *gdb, CliDispatch_t dispatch, uint64_t *token)
+{
+    bool stopped = dispatch.kind != TB_GDB_CLI_ARBITRARY && dispatch.kind != TB_GDB_CLI_SOURCE_SET &&
+                   dispatch.kind != TB_GDB_CLI_SOURCE_CLEAR;
+    if (!request_available(gdb, dispatch.scope, dispatch.cookie) || (stopped && gdb->state != TB_GDB_STOPPED))
+        return false;
+
+    const char *args[] = {"console", dispatch.command};
+    uint64_t    admitted;
+    if (!enqueue(gdb, "-interpreter-exec", args, 2, dispatch.scope, dispatch.cookie, dispatch.timeout_ms,
+        &admitted, false))
+        return false;
+
+    for (size_t i = 0; i < TB_GDB_MAX_PENDING; ++i) {
+        Request_t *request = &gdb->requests[i];
+        if (request->wire && request->token == admitted) {
+            request->cli               = dispatch.kind;
+            request->cli_stop          = stopped;
+            request->cli_authorization = dispatch.authorization;
+            if (token)
+                *token = admitted;
+            return true;
+        }
+    }
+    return false;
+}
+
+
+bool tb_gdb_cli_request(TbGdb_t *gdb, TbGdbCliCommand_t command, TbGdbScope_e scope, uint64_t cookie,
+                        unsigned timeout_ms, uint64_t *token)
+{
+    char text[TB_GDB_MAX_COMMAND + 1];
+    int  bytes = -1;
+    switch (command.kind) {
+    case TB_GDB_CLI_SOURCE_SET: {
+        char first[8195];
+        char second[8195];
+        if (!cli_quote(first, sizeof(first), command.first) ||
+            !cli_quote(second, sizeof(second), command.second))
+            return false;
+        bytes = snprintf(text, sizeof(text), "set substitute-path %s %s", first, second);
+        break;
+    }
+    case TB_GDB_CLI_SOURCE_CLEAR:
+        bytes = snprintf(text, sizeof(text), "unset substitute-path");
+        break;
+    case TB_GDB_CLI_HALT:
+        bytes = snprintf(text, sizeof(text), "monitor halt");
+        break;
+    case TB_GDB_CLI_RESUME:
+        bytes = snprintf(text, sizeof(text), "monitor resume");
+        break;
+    case TB_GDB_CLI_RESET_HALT:
+        bytes = snprintf(text, sizeof(text), "monitor reset halt");
+        break;
+    case TB_GDB_CLI_FLUSH_REGISTERS:
+        bytes = snprintf(text, sizeof(text), "maintenance flush register-cache");
+        break;
+    case TB_GDB_CLI_KILL:
+        bytes = snprintf(text, sizeof(text), "kill");
+        break;
+    case TB_GDB_CLI_MMIO_READ:
+        if (scope != TB_GDB_CONTEXT || !cli_identifier(command.first, false) ||
+            !cli_identifier(command.second, true) ||
+            (command.width != 8 && command.width != 16 && command.width != 32))
+            return false;
+        bytes = snprintf(
+            text, sizeof(text),
+            "monitor apply {{id t a w} {if {[target current] ne $t} {error TB_TARGET_CHANGED}; "
+            "set v [$t read_memory $a $w 1]; if {[llength $v] != 1} {error TB_BAD_COUNT}; "
+            "if {[target current] ne $t} {error TB_TARGET_CHANGED}; "
+            "format {TBM1|%%s|%%s|%%x|%%d|1|%%x|END} $id $t $a $w [lindex $v 0]}} %s %s 0x%" PRIx64 " %u",
+            command.first, command.second, command.address, command.width);
+        break;
+    case TB_GDB_CLI_NONE:
+    case TB_GDB_CLI_ARBITRARY:
+        return false;
+    }
+    if (bytes < 0 || (size_t)bytes >= sizeof(text))
+        return false;
+
+    return cli_enqueue(gdb, (CliDispatch_t) {
+        .command    = text,
+        .kind       = command.kind,
+        .scope      = scope,
+        .cookie     = cookie,
+        .timeout_ms = timeout_ms
+    }, token);
+}
+
+
+static TbGdbGuardInventory_t guard_inventory(const TbGdb_t *gdb)
+{
+    return gdb->guard_hooks.view ? gdb->guard_hooks.view(gdb->guard_hooks.context)
+                                 : (TbGdbGuardInventory_t) {0};
+}
+
+
+bool tb_gdb_guard_hooks(TbGdb_t *gdb, TbGdbGuardHooks_t hooks)
+{
+    if (!gdb || !hooks.view || !hooks.begin || gdb->guard_hooks.view ||
+        gdb->console_state != TB_GDB_CONSOLE_NONE)
+        return false;
+
+    gdb->guard_hooks = hooks;
+    return true;
+}
+
+
+bool tb_gdb_guard_unhook(TbGdb_t *gdb, void *context)
+{
+    if (!gdb || gdb->guard_hooks.context != context)
+        return false;
+
+    TbGdbGuardInventory_t inventory = guard_inventory(gdb);
+    if (gdb->state != TB_GDB_DISCONNECTED &&
+        (gdb->console_state != TB_GDB_CONSOLE_NONE || inventory.installed || inventory.pending ||
+         inventory.uncertain))
+        return false;
+
+    memset(&gdb->guard_hooks, 0, sizeof(gdb->guard_hooks));
+    return true;
+}
+
+void tb_gdb_guard_configured(TbGdb_t *gdb)
+{
+    if (!gdb || gdb->guard_configured || gdb->closing || gdb->state == TB_GDB_DISCONNECTED ||
+        gdb->state == TB_GDB_STARTING)
+        return;
+
+    gdb->guard_configured = true;
+    if (gdb->qualification != TB_GDB_GUARD_DISQUALIFIED)
+        gdb->qualification = TB_GDB_GUARD_QUALIFIED;
+}
+
+
+TbGdbGuardState_e tb_gdb_guard_state(const TbGdb_t *gdb)
+{
+    if (!gdb)
+        return TB_GDB_GUARD_SUSPENDED;
+    if (gdb->qualification == TB_GDB_GUARD_DISQUALIFIED)
+        return TB_GDB_GUARD_DISQUALIFIED;
+
+    TbGdbGuardInventory_t inventory = guard_inventory(gdb);
+    return !gdb->guard_configured || inventory.uncertain || inventory.fenced ? TB_GDB_GUARD_SUSPENDED
+                                                                             : gdb->qualification;
+}
+
+
+void tb_gdb_guard_suspend(TbGdb_t *gdb)
+{
+    if (gdb && gdb->qualification != TB_GDB_GUARD_DISQUALIFIED)
+        gdb->qualification = TB_GDB_GUARD_SUSPENDED;
+}
+
+
+bool tb_gdb_guard_reconciled(TbGdb_t *gdb)
+{
+    if (!gdb || !gdb->guard_configured || gdb->qualification == TB_GDB_GUARD_DISQUALIFIED ||
+        gdb->console_state == TB_GDB_CONSOLE_RETIRING)
+        return false;
+
+    TbGdbGuardInventory_t inventory = guard_inventory(gdb);
+    if (inventory.installed || inventory.pending || inventory.uncertain || inventory.fenced)
+        return false;
+
+    gdb->qualification = TB_GDB_GUARD_QUALIFIED;
+    return true;
+}
+
+static bool console_current(const TbGdb_t *gdb)
+{
+    return !gdb->closing && gdb->state != TB_GDB_DISCONNECTED && gdb->guard_configured &&
+           gdb->generation.session == gdb->console_generation.session &&
+           gdb->generation.stop == gdb->console_generation.stop &&
+           gdb->generation.context == gdb->console_generation.context;
+}
+
+
+bool tb_gdb_console_review(TbGdb_t *gdb, const char *command)
+{
+    size_t bytes = command ? strnlen(command, TB_GDB_MAX_COMMAND + 1) : 0;
+    if (!gdb || !bytes || bytes > TB_GDB_MAX_COMMAND || strchr(command, '\r') || strchr(command, '\n') ||
+        !gdb->guard_configured || gdb->closing || gdb->state == TB_GDB_DISCONNECTED ||
+        gdb->state == TB_GDB_STARTING || gdb->console_state == TB_GDB_CONSOLE_RETIRING ||
+        gdb->console_state == TB_GDB_CONSOLE_AUTHORIZED || gdb->console_sequence == UINT64_MAX)
+        return false;
+
+    TbGdbGuardInventory_t inventory = guard_inventory(gdb);
+    memmove(gdb->console_command, command, bytes + 1);
+    gdb->console_identity   = ++gdb->console_sequence;
+    gdb->console_generation = gdb->generation;
+    gdb->console_revision   = inventory.revision;
+    gdb->console_state      = TB_GDB_CONSOLE_REVIEW;
+    gdb->console_reason     = "Review the exact command and permanent process disqualification.";
+    return true;
+}
+
+
+TbGdbConsoleView_t tb_gdb_console_view(const TbGdb_t *gdb)
+{
+    if (!gdb)
+        return (TbGdbConsoleView_t) {0};
+
+    TbGdbConsoleView_t view = {.state         = gdb->console_state,
+                               .qualification = tb_gdb_guard_state(gdb),
+                               .inventory     = guard_inventory(gdb),
+                               .identity      = gdb->console_identity,
+                               .command       = gdb->console_command,
+                               .reason        = gdb->console_reason ? gdb->console_reason : ""};
+    if (view.state == TB_GDB_CONSOLE_REVIEW &&
+        (!console_current(gdb) || view.inventory.revision != gdb->console_revision)) {
+        view.state  = TB_GDB_CONSOLE_STALE;
+        view.reason = "Relevant state changed; refresh the review before approval.";
+    }
+    return view;
+}
+
+
+void tb_gdb_console_advance(TbGdb_t *gdb)
+{
+    if (!gdb || gdb->console_state != TB_GDB_CONSOLE_RETIRING)
+        return;
+
+    TbGdbGuardInventory_t inventory = guard_inventory(gdb);
+    if (!console_current(gdb) || inventory.uncertain) {
+        tb_gdb_guard_suspend(gdb);
+        gdb->console_state  = TB_GDB_CONSOLE_FAILED;
+        gdb->console_reason = "Retirement is uncertain or the context changed; no command authorized.";
+        return;
+    }
+    if (inventory.installed || inventory.pending)
+        return;
+
+    gdb->qualification  = TB_GDB_GUARD_DISQUALIFIED;
+    gdb->console_grant  = gdb->console_identity;
+    gdb->console_state  = TB_GDB_CONSOLE_AUTHORIZED;
+    gdb->console_reason = "Retirement confirmed; this GDB process is permanently disqualified.";
+}
+
+
+bool tb_gdb_console_approve(TbGdb_t *gdb, uint64_t identity)
+{
+    if (!gdb || !identity || identity != gdb->console_identity)
+        return false;
+
+    TbGdbConsoleView_t view = tb_gdb_console_view(gdb);
+    if (view.state != TB_GDB_CONSOLE_REVIEW)
+        return false;
+    if (view.inventory.uncertain || (view.inventory.installed && gdb->state != TB_GDB_STOPPED)) {
+        gdb->console_reason =
+            view.inventory.uncertain
+                ? "Resolve uncertain installation ownership or start a fresh session."
+                : "Guarded retirement requires a stopped target; stop explicitly and refresh review.";
+        return false;
+    }
+    if (gdb->guard_hooks.begin && !gdb->guard_hooks.begin(gdb->guard_hooks.context, gdb->console_revision)) {
+        gdb->console_reason = "The reviewed installation set changed or cannot be safely retired.";
+        return false;
+    }
+
+    tb_gdb_guard_suspend(gdb);
+    gdb->console_state  = TB_GDB_CONSOLE_RETIRING;
+    gdb->console_reason = "Retiring only proven owned guarded installations; command not transmitted.";
+    tb_gdb_console_advance(gdb);
+    return gdb->console_state == TB_GDB_CONSOLE_RETIRING || gdb->console_state == TB_GDB_CONSOLE_AUTHORIZED;
+}
+
+
+void tb_gdb_console_cancel(TbGdb_t *gdb)
+{
+    if (!gdb)
+        return;
+
+    gdb->console_state      = TB_GDB_CONSOLE_NONE;
+    gdb->console_identity   = 0;
+    gdb->console_command[0] = 0;
+    gdb->console_reason     = "";
+}
+
+
+bool tb_gdb_console_send(TbGdb_t *gdb, uint64_t identity, uint64_t cookie, unsigned timeout_ms,
+                         uint64_t *token)
+{
+    if (!gdb || !identity || identity != gdb->console_identity ||
+        gdb->console_state != TB_GDB_CONSOLE_AUTHORIZED || !console_current(gdb) ||
+        tb_gdb_guard_state(gdb) != TB_GDB_GUARD_DISQUALIFIED)
+        return false;
+
+    TbGdbGuardInventory_t inventory = guard_inventory(gdb);
+    if (inventory.installed || inventory.pending || inventory.uncertain)
+        return false;
+
+    bool accepted = cli_enqueue(gdb, (CliDispatch_t) {
+        .command       = gdb->console_command,
+        .kind          = TB_GDB_CLI_ARBITRARY,
+        .scope         = TB_GDB_SESSION,
+        .authorization = identity,
+        .cookie        = cookie,
+        .timeout_ms    = timeout_ms
+    }, token);
+    tb_gdb_console_cancel(gdb);
+    return accepted;
 }
 
 
@@ -1033,7 +1496,17 @@ static void write_commands(TbGdb_t *gdb)
 
     while (!gdb->closing && gdb->input >= 0 && budget != 0 && (next = next_write(gdb)) >= 0) {
         Request_t *request = &gdb->requests[next];
-        if (request->written == 0 && (obsolete(gdb, request) ||
+        TbGdbGuardInventory_t inventory = request->cli == TB_GDB_CLI_ARBITRARY
+            ? guard_inventory(gdb) : (TbGdbGuardInventory_t) {0};
+        bool provenance = !request->cli_required ||
+            (request->cli != TB_GDB_CLI_NONE &&
+             (!request->cli_stop || gdb->state == TB_GDB_STOPPED) &&
+             (request->cli != TB_GDB_CLI_ARBITRARY ||
+              (gdb->qualification == TB_GDB_GUARD_DISQUALIFIED && request->cli_authorization &&
+               request->cli_authorization <= gdb->console_grant && !inventory.installed &&
+               !inventory.pending && !inventory.uncertain)));
+        if (request->written == 0 && (!provenance ||
+            (request->execution && !execution_allowed(gdb)) || obsolete(gdb, request) ||
             (request->guard && !request->guard(request->guard_context)))) {
             complete(gdb, request, TB_GDB_STALE, NULL);
             continue;

@@ -20,6 +20,7 @@ const TbSetup_t *tb_setup_capture_current(const TbSetupCapture_t *capture);
 bool tb_setup_capture_dirty(const TbSetupCapture_t *capture);
 /* Native intent is not serialized by the expression-only setup schema. */
 size_t tb_setup_capture_native_omissions(const TbSetupCapture_t *capture);
+size_t tb_setup_capture_breakpoint_omissions(const TbSetupCapture_t *capture);
 size_t tb_setup_capture_memory_omissions(const TbSetupCapture_t *capture);
 bool tb_setup_capture_saved(TbSetupCapture_t *capture);
 bool tb_setup_capture_baseline(TbSetupCapture_t *capture, const TbSetup_t *saved);

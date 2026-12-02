@@ -3,6 +3,7 @@
 
 #include "gdb/controller.h"
 #include "session/setup.h"
+#include "symbol/runtime_images.h"
 #include <sys/types.h>
 
 enum { TB_BREAK_ROWS = 256 };
@@ -106,6 +107,8 @@ typedef struct {
     unsigned    line;
 } TbBreakLocation_t;
 
+/* Shared frontend consumer allocation; charge once while retained. */
+size_t tb_break_storage_bytes(void);
 TbBreakpoints_t *tb_break_create(TbGdb_t *gdb);
 void tb_break_destroy(TbBreakpoints_t *breakpoints);
 void tb_break_reset(TbBreakpoints_t *breakpoints);
@@ -114,6 +117,8 @@ void tb_break_native(TbBreakpoints_t *breakpoints, pid_t pid);
 void tb_break_pump(TbBreakpoints_t *breakpoints);
 void tb_break_refresh(TbBreakpoints_t *breakpoints);
 bool tb_break_busy(const TbBreakpoints_t *breakpoints);
+/* Native work is reconciled by the Console fence; unrelated mutations must settle. */
+bool tb_break_console_ready(const TbBreakpoints_t *breakpoints);
 size_t tb_break_count(const TbBreakpoints_t *breakpoints);
 const TbBreakpoint_t *tb_break_row(const TbBreakpoints_t *breakpoints, size_t row);
 uint64_t tb_break_revision(const TbBreakpoints_t *breakpoints);
@@ -137,5 +142,98 @@ bool tb_break_run_to(TbBreakpoints_t *breakpoints, const char *location, const c
 bool tb_break_run_at(TbBreakpoints_t *breakpoints, TbBreakLocation_t location, const char *thread);
 const TbBreakpoint_t *tb_break_at(const TbBreakpoints_t *breakpoints, const char *path, unsigned line,
                                   const char *address);
+
+enum { TB_BREAK_NATIVE_SETS = TB_BREAK_ROWS };
+
+typedef struct {
+    TbSymbolRuntimeImages_t *images;
+    TbSymbolRuntimeBinding_t binding;
+    TbSymbolRuntimeContext_t current;
+    uint64_t                 profile;
+    bool                     loader_qualified;
+} TbNativeBreakProof_t;
+
+typedef bool (*tb_native_break_prepare_fn)(void *context, const TbSymbolPreparedView_t *selection,
+                                           TbNativeBreakProof_t *proof);
+/* Metadata-only exact compiled-row producer. It retains all returned facts
+ * until this callback's caller has independently retained them. Complete scope
+ * only: no prefix on exhaustion. proposed_line differing from requested_line
+ * requires a separately reviewed explicit confirmation. */
+typedef bool (*tb_native_break_source_fn)(void *context, const TbSymbolPreparedView_t *source,
+                                          uint64_t requested_line, TbSymbolPreparedFact_t **facts,
+                                          size_t capacity, size_t *count, uint64_t *proposed_line);
+
+typedef struct {
+    tb_native_break_prepare_fn prepare;
+    tb_native_break_source_fn  source;
+    /* Supplies metadata identity while running too; never grants stopped access. */
+    tb_symbol_runtime_context_fn current;
+    void                        *context;
+} TbNativeBreakAdapter_t;
+
+typedef enum {
+    TB_NATIVE_BREAK_UNAVAILABLE,
+    TB_NATIVE_BREAK_PENDING,
+    TB_NATIVE_BREAK_DISABLED,
+    TB_NATIVE_BREAK_INSTALLED,
+    TB_NATIVE_BREAK_RETIRING,
+    TB_NATIVE_BREAK_RETIRED,
+    TB_NATIVE_BREAK_FAILED,
+    TB_NATIVE_BREAK_UNCERTAIN
+} TbNativeBreakState_e;
+
+typedef struct {
+    TbSymbolRecordId_t   record;
+    uint64_t             context;
+    uint64_t             identity;
+    uint64_t             set;
+    uint64_t             address;
+    unsigned             ignore;
+    TbNativeBreakState_e state;
+    char                 backend[32];
+    bool                 hardware;
+    bool                 run_to;
+    const char          *reason;
+} TbNativeBreakView_t;
+
+typedef struct {
+    TbSymbolPreparedFact_t        *source;
+    TbSymbolPreparedFact_t *const *facts;
+    size_t                         count;
+    const char                    *thread;
+    unsigned                       ignore;
+    bool                           hardware;
+    bool                           run_to;
+} TbNativeBreakRequest_t;
+
+typedef struct {
+    TbSymbolPreparedFact_t *source;
+    uint64_t               line;
+    uint64_t               confirmed_line;
+    TbNativeBreakRequest_t  options;
+} TbNativeSourceRequest_t;
+
+typedef struct {
+    uint64_t identity;
+    unsigned ignore;
+} TbNativeBreakIgnore_t;
+
+/* No default qualified producer. Exact inert intent remains independently
+ * owned after unsupported binding, failed mutation or retirement. Arrays and
+ * guards are charged to the selected facts' shared prepared account. */
+void tb_break_native_adapter(TbBreakpoints_t *breakpoints, TbNativeBreakAdapter_t adapter);
+bool tb_break_native_add(TbBreakpoints_t *breakpoints, TbNativeBreakRequest_t request, uint64_t *set);
+bool tb_break_native_source(TbBreakpoints_t *breakpoints, TbNativeSourceRequest_t request,
+    uint64_t *set, uint64_t *proposed_line);
+bool tb_break_native_source_supported(const TbBreakpoints_t *breakpoints);
+uint64_t tb_break_native_source_find(const TbBreakpoints_t *breakpoints, TbSymbolPreparedFact_t *source,
+                                     uint64_t line);
+bool tb_break_native_ignore(TbBreakpoints_t *breakpoints, TbNativeBreakIgnore_t request);
+size_t tb_break_native_count(const TbBreakpoints_t *breakpoints);
+bool tb_break_native_view(const TbBreakpoints_t *breakpoints, size_t ordinal, TbNativeBreakView_t *view);
+bool tb_break_native_retire(TbBreakpoints_t *breakpoints, uint64_t set);
+bool tb_break_native_forget(TbBreakpoints_t *breakpoints, uint64_t set);
+bool tb_break_native_reconcile(TbBreakpoints_t *breakpoints);
+size_t tb_break_native_omissions(const TbBreakpoints_t *breakpoints);
 
 #endif // THE_BUGGER_BREAKPOINTS_H

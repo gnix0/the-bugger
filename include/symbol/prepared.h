@@ -37,6 +37,8 @@ typedef struct {
     uint64_t              bytes;
     uint64_t              line;
     uint64_t              source_derivation;
+    uint64_t              source_row;
+    uint64_t              operation_index;
     const char           *path;
 } TbSymbolPreparedLocation_t;
 

@@ -53,6 +53,8 @@ bool tb_source_preview_receive(TbSourcePreview_t *owner, const TbSymbolWorkIdent
 bool tb_source_preview_released(TbSourcePreview_t *owner, const TbSymbolWorkIdentity_t *identity,
                                 uint64_t process_generation);
 bool tb_source_preview_view(const TbSourcePreview_t *owner, TbSourcePreviewView_t *view);
+/* Retained metadata support for this exact current published snapshot. */
+TbSymbolEvidenceFact_t *tb_source_preview_support(const TbSourcePreview_t *owner, uint64_t snapshot);
 /* Exact raw line span without its newline; callers escape for display. */
 bool tb_source_preview_line(const TbSourcePreview_t *owner, size_t ordinal, TbSymbolMatchText_t *line);
 /* Escaped display bytes with per-line termination; same captured raw snapshot. */

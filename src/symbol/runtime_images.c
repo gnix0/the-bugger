@@ -75,6 +75,16 @@ TbSymbolRuntimeImages_t *tb_symbol_runtime_images_create(TbSymbolBudget_t *front
 }
 
 
+bool tb_symbol_runtime_image_instance_current(const TbSymbolRuntimeImages_t *owner,
+    const TbSymbolRuntimeBinding_t *binding, TbSymbolRuntimeContext_t current)
+{
+    /* Installed breakpoint ownership survives execution. This metadata query
+     * deliberately supplies no stopped address resolution or read permission. */
+    current.stopped = true;
+    return tb_symbol_runtime_image_current(owner, binding, current);
+}
+
+
 void tb_symbol_runtime_image_withdraw(TbSymbolRuntimeImages_t *owner, uint64_t identity)
 {
     if (!owner)

@@ -571,10 +571,154 @@ static void rejection_recovery(const char *peer)
 }
 
 
+typedef struct {
+    TbGdbGuardInventory_t inventory;
+    unsigned             begins;
+} GuardFixture_t;
+
+static TbGdbGuardInventory_t guard_view(void *context)
+{
+    return ((GuardFixture_t *)context)->inventory;
+}
+
+
+static bool guard_dispatch(void *context)
+{
+    const GuardFixture_t *fixture = context;
+    return !fixture->inventory.fenced && !fixture->inventory.uncertain;
+}
+
+
+static bool guard_begin(void *context, uint64_t revision)
+{
+    GuardFixture_t *fixture = context;
+    if (fixture->inventory.revision != revision || fixture->inventory.uncertain)
+        return false;
+
+    fixture->inventory.fenced = true;
+    ++fixture->inventory.revision;
+    ++fixture->begins;
+    return true;
+}
+
+
+static void console_policy(const char *peer)
+{
+    Observer observer = create();
+    start(&observer, peer, "normal");
+    tb_gdb_guard_configured(observer.gdb);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_QUALIFIED);
+    const char *args[] = {"console", "echo arbitrary"};
+    CHECK(!tb_gdb_request(observer.gdb, "-interpreter-exec", args, 2,
+                          TB_GDB_SESSION, 991, 1000, NULL));
+    CHECK(!tb_gdb_cli_request(observer.gdb, (TbGdbCliCommand_t) {
+        .kind  = TB_GDB_CLI_ARBITRARY,
+        .first = "echo arbitrary"
+    }, TB_GDB_SESSION, 991, 1000, NULL));
+    CHECK(tb_gdb_cli_request(observer.gdb, (TbGdbCliCommand_t) {
+        .kind   = TB_GDB_CLI_SOURCE_SET,
+        .first  = "/compiled path",
+        .second = "/local path"
+    }, TB_GDB_SESSION, 991, 1000, NULL));
+    pending_done(&observer);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_QUALIFIED);
+
+    request(&observer, "-hold", TB_GDB_SESSION, 992);
+    CHECK(tb_gdb_console_review(observer.gdb, "echo reviewed"));
+    TbGdbConsoleView_t view = tb_gdb_console_view(observer.gdb);
+    CHECK(view.state == TB_GDB_CONSOLE_REVIEW && !strcmp(view.command, "echo reviewed"));
+    CHECK(tb_gdb_pending(observer.gdb) == 1 && !observer.cancelled);
+    tb_gdb_console_cancel(observer.gdb);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_QUALIFIED);
+    CHECK(tb_gdb_pending(observer.gdb) == 1 && !observer.cancelled);
+    request(&observer, "-release", TB_GDB_SESSION, 993);
+    pending_done(&observer);
+
+    CHECK(tb_gdb_console_review(observer.gdb, "echo reviewed"));
+    view = tb_gdb_console_view(observer.gdb);
+    tb_gdb_context_changed(observer.gdb);
+    CHECK(tb_gdb_console_view(observer.gdb).state == TB_GDB_CONSOLE_STALE);
+    CHECK(!tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(tb_gdb_console_review(observer.gdb, "echo reviewed"));
+    view = tb_gdb_console_view(observer.gdb);
+    CHECK(tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+    CHECK(!tb_gdb_pending(observer.gdb));
+    tb_gdb_console_cancel(observer.gdb);
+    tb_gdb_guard_configured(observer.gdb);
+    CHECK(!tb_gdb_guard_reconciled(observer.gdb));
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+
+    CHECK(tb_gdb_reserve(observer.gdb, 999));
+    CHECK(tb_gdb_console_review(observer.gdb, "echo enqueue failure"));
+    view = tb_gdb_console_view(observer.gdb);
+    CHECK(tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(!tb_gdb_console_send(observer.gdb, view.identity, 1, 1000, NULL));
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+    tb_gdb_release(observer.gdb, 999);
+    destroy(&observer);
+
+    observer = create();
+    start(&observer, peer, "normal");
+    tb_gdb_guard_configured(observer.gdb);
+    GuardFixture_t fixture = {
+        .inventory = {
+            .revision  = 1,
+            .installed = 2,
+            .pending   = 1
+        }
+    };
+    CHECK(tb_gdb_guard_hooks(observer.gdb, (TbGdbGuardHooks_t) {
+        .view    = guard_view,
+        .begin   = guard_begin,
+        .dispatch = guard_dispatch,
+        .context = &fixture
+    }));
+    request(&observer, "-run", TB_GDB_SESSION, 994);
+    pending_done(&observer);
+    CHECK(tb_gdb_state(observer.gdb) == TB_GDB_RUNNING);
+    CHECK(tb_gdb_console_review(observer.gdb, "echo running"));
+    view = tb_gdb_console_view(observer.gdb);
+    CHECK(!tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(!fixture.begins && !fixture.inventory.fenced && !tb_gdb_pending(observer.gdb));
+    CHECK(tb_gdb_state(observer.gdb) == TB_GDB_RUNNING);
+    request(&observer, "-stop", TB_GDB_SESSION, 995);
+    pending_done(&observer);
+    CHECK(tb_gdb_console_review(observer.gdb, "echo stopped"));
+    view = tb_gdb_console_view(observer.gdb);
+    ++fixture.inventory.revision;
+    CHECK(!tb_gdb_console_approve(observer.gdb, view.identity) && !fixture.begins);
+    CHECK(tb_gdb_console_review(observer.gdb, "echo stopped"));
+    view = tb_gdb_console_view(observer.gdb);
+    CHECK(tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(fixture.begins == 1 && fixture.inventory.fenced);
+    CHECK(tb_gdb_console_view(observer.gdb).state == TB_GDB_CONSOLE_RETIRING);
+    CHECK(!tb_gdb_console_send(observer.gdb, view.identity, 1, 1000, NULL));
+    fixture.inventory.pending = 0;
+    fixture.inventory.installed = 3;
+    tb_gdb_console_advance(observer.gdb);
+    CHECK(tb_gdb_console_view(observer.gdb).state == TB_GDB_CONSOLE_RETIRING);
+    fixture.inventory.installed = 0;
+    tb_gdb_console_advance(observer.gdb);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+    CHECK(tb_gdb_console_send(observer.gdb, view.identity, 1, 1000, NULL));
+    size_t replies = observer.replies;
+    size_t stale = observer.stale;
+    fixture.inventory.installed = 1;
+    pending_done(&observer);
+    CHECK(observer.replies == replies && observer.stale == stale + 1);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+    destroy(&observer);
+    puts("PASS centralized CLI provenance, exact cancellable review, stale state, running refusal, "
+         "retirement fencing and irreversible Console qualification");
+}
+
+
 int main(int argc, char *argv[])
 {
     CHECK(argc == 2);
     CHECK(tb_gdb_create(NULL, NULL) == NULL && tb_gdb_destroy(NULL));
+    console_policy(argv[1]);
     rejection_history_pin(argv[1]);
     rejection_recovery(argv[1]);
     dispatch_guards(argv[1]);

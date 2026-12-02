@@ -2893,8 +2893,83 @@ proof cannot recover an oversized result. Ordinary asynchronous and uncorrelated
 records retain fail-closed controller handling.
 
 [Focused verification](validation.md#d04-bounded-mi-rejection-recovery--2026-12-02)
-is recorded separately from full host acceptance. SE15 remains the next consumer
-gate; implementing D04 does not establish guarded breakpoint/backend qualification.
+and [accepted host closeout](validation.md#d04-host-delivery-closeout--2026-12-02)
+are recorded separately. Implementing D04 does not establish guarded
+breakpoint/backend qualification.
+
+### Native Source/actions and Console implementation (SE15)
+
+The managed native breakpoint consumer retains exact prepared code facts and,
+for Source sets, the originating Source fact. A qualified Source producer must
+supply the complete compiled-row set for that exact file derivation; each code
+fact needs complete location and compiled-row evidence. Descriptive signatures,
+GDB name lookup and inline-range beginnings cannot supply a code point. A nearby
+compiled line requires a separate confirmation against the retained Source
+snapshot and current debugger context.
+
+Logical intent and backend installations have separate lifetimes. The consumer
+uses the existing 256-row breakpoint bound for both members and sets, with
+bookkeeping, candidate replacements, retained facts and proof owners charged to
+the shared prepared account. A complete backend inventory is required before
+insertion. Each selected location is created disabled, configured and verified
+before enabling; execution remains blocked until the complete managed set is
+verified. Ignore counts apply independently to each member. Partial or uncertain
+mutations remain visible and block execution until supported reconciliation or
+session replacement. Only a correlated new root ID, absent from the captured
+baseline and subsequently verified against its exact original location and
+attributes, can be retired. Retirement verifies absence afterward and preserves
+logical intent. Native installations cannot be imported as ordinary address-only
+setup definitions.
+
+Run-to uses the same managed installation process and an explicit selected
+thread. Every intervening stop retires its owned set. Artifact/evidence withdrawal
+and loader changes withdraw affected eligibility; loader notifications currently
+conservatively retire guarded sets. There is no automatic reinstall or retarget.
+Persistent installation identity can remain current while running, independently
+of stopped address resolution. This metadata-only check grants no read or
+execution permission. Every new guarded operation still requires stopped,
+action-specific evidence and final transmission checks.
+
+The controller owns the Console transaction and irreversible per-process
+qualification. Interactive Send first opens review, including when no guarded
+installation exists. Review alone leaves pending work and qualification intact.
+Approval fences incompatible work, reconciles dispatched completions, retires
+only proven installations and authorizes transmission only after confirmed
+retirement. Declining before mutation preserves prior eligibility; cancelling
+retirement does not undo backend changes or clear its fence. A later explicit
+reconciliation can restore a merely suspended process after confirmed cleanup;
+a disqualified process requires a fresh frontend-configured GDB process. Failed
+enqueue after transmission authorization also leaves it disqualified. With
+installed guards and a running inferior, approval is refused without interrupting
+or resuming it. Commands in an already disqualified process retain ordinary
+Console eligibility and the same central authorization path.
+
+Generic interpreter execution is rejected. Typed frontend CLI operations cover
+Source substitutions, session halt/resume/reset/cleanup and bounded MMIO reads;
+they preserve their existing consent and context checks. Arbitrary Console text
+cannot acquire those types through spelling, aliases or a UI label. Admission
+and final transmission both enforce provenance. Structured execution also checks
+current installation eligibility, so an already queued Continue cannot bypass
+withdrawn evidence or a retirement fence.
+
+Explicit native Disassembly uses the existing bounded instruction decoder and
+D04 result-rejection path with a retained final dispatch guard. It requests at
+most 256 bytes within the selected mapping, never evaluates a symbol expression
+or changes PC, and retains a prior listing on failed/stale results. Further native
+paging and refresh require a new explicit current selection. Returned instructions
+and opcode extents must stay inside that exact range. A listing does not create
+new per-instruction breakpoint/run-to facts; those actions remain unavailable
+until prepared independently through Symbols/Source. Ordinary Code
+navigation keeps its existing behavior.
+
+There is no default qualified live Source-row, breakpoint or Disassembly adapter.
+Authored proof producers exercise the consumer contracts without establishing
+production backend or physical-target qualification. The UI exposes exact code
+preparation, native intent/status/retirement and the Console review; unavailable
+profiles remain explicit. Native Source/breakpoint setup serialization remains
+SE16; setup review reports omitted native intent instead of saving live addresses.
+The [verification procedures](testing.md#native-source-actions-and-console-se15)
+and recorded results remain separate from F07 acceptance.
 
 ## Implementation gates and dependencies
 

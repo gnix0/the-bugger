@@ -11413,3 +11413,58 @@ Focused verification is retained under `build/d04-fix-work-20261202/`:
 The original failure and prior passing results are preserved; they are not full
 acceptance of the corrected tree. No SE15, hardware or release qualification is
 established by this correction.
+
+
+## D04 host delivery closeout — 2026-12-02
+
+The maintainer reported PASS for `build/d04-rejection-fixed-owner-20261202/`.
+Inspection confirmed all 220 commands, complete static analysis and fortified
+test-source compilation passed, with no failed commands or changed inputs. All
+597 retained input hashes matched the delivered tree; analysis completed all
+143 production units. This closes host verification of the correlation-lifetime
+correction while preserving the preceding failure record.
+
+D04 is accepted for continuation into SE15. It establishes no additional backend,
+remote or physical qualification and does not establish F07 acceptance.
+
+## SE15 Source/actions and Console — 2026-12-02
+
+The consumer implementation separates exact retained intent from owned backend
+installations and centralizes provenance-aware Console authorization. Full host
+baseline, maintainer acceptance, backend qualification and F07 acceptance remain
+pending. No default native Source-row, breakpoint or code-read profile is enabled.
+
+Focused host checks cover the new `test-native-break` controlled-peer harness,
+controller, Code, MMIO, ordinary breakpoint, and native Watch/Memory consumers.
+The native action scenarios passed managed sets, explicit compiled-line proposals,
+per-member ignore updates, exact bounded Disassembly, malformed/out-of-range
+instruction reply rejection with prior listing retention, queued withdrawal, resource
+failure, pending-work fencing, cancellation during retirement, running refusal,
+run-to cleanup and unknown/conflicting ownership. The ordinary regression
+harnesses passed their existing assertions.
+
+Automated PTY checks passed native Console review/cancellation/keyboard approval,
+compact resizing and terminal cleanup; the same inline workflow passed through an
+isolated real tmux session. The keyboard-only debugging scenario and saved custom
+bindings/Vim-input scenarios passed. Final Symbols browser PTY checks also passed
+mouse and custom/Vim keyboard paths after shared consumer accounting changes.
+No manual visual or hardware result is
+inferred from these terminal harnesses.
+
+LLVM 18.1.3 and system LLVM 23 preflight examined the twelve changed production
+units. Both reported two easily swapped parameter lists in the private CLI
+submission and native ignore-count interfaces. Typed request structures replaced
+those scalar lists; the corrected controller, breakpoint, UI and Code scopes
+passed both analyzer versions without suppressions. Other examined units had no
+reported user-code findings. The final Code, breakpoint and UI scopes passed both
+versions again after bounded reply validation and shared consumer accounting
+changes. Complete final project analysis remains separate.
+
+Commands use the documented `test-native-break`, controller, Code/MMIO and native
+consumer targets, plus the native Console, interactions and keybinding PTY
+binaries. Full command/output logs, compiler output and analyzer traces are in
+`build/se15-work-20261202/`. Its authored metadata and peer responses verify
+contracts, not production loader behavior, real compiled-row acquisition,
+remote RSP envelopes or physical access. Other GDB versions, multithreaded
+loaders and the STM32, Xtensa and RISC-V matrix remain unverified by this work.
+Native intent serialization and reassociation remain SE16.

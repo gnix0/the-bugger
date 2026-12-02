@@ -1764,6 +1764,40 @@ TbSymbolOutcome_e tb_symbol_browser_prepare_outcome(const TbSymbolBrowser_t *bro
 }
 
 
+TbSymbolOutcome_e tb_symbol_browser_prepare_preview(TbSymbolBrowser_t *browser, size_t pane,
+    uint64_t snapshot, TbSymbolPreparedFact_t **fact)
+{
+    TbSourcePreviewView_t preview;
+    if (!browser || !fact || pane >= TB_SYMBOL_BROWSER_PANES || !browser->panes[pane] ||
+        !tb_symbol_browser_source_view(browser, pane, &preview) || preview.historical ||
+        preview.raw.identity != snapshot || !preview.source.path.data || !preview.source.path.bytes ||
+        preview.source.path.bytes >= 4096 || memchr(preview.source.path.data, 0, preview.source.path.bytes))
+        return TB_SYMBOL_STALE;
+
+    TbSymbolEvidenceFact_t *support = tb_source_preview_support(browser->panes[pane]->source, snapshot);
+    if (!support)
+        return TB_SYMBOL_STALE;
+
+    char path[4096];
+    memcpy(path, preview.source.path.data, preview.source.path.bytes);
+    path[preview.source.path.bytes] = 0;
+    TbSymbolOutcome_e outcome = tb_symbol_prepared_publish(browser->prepared, (TbSymbolPreparedRequest_t) {
+        .location = {
+            .record            = preview.record,
+            .source_record     = preview.source.owner,
+            .kind              = TB_SYMBOL_PREPARE_RECORDED_SOURCE,
+            .line              = preview.selected_line,
+            .source_derivation = preview.source.derivation,
+            .path              = path
+        },
+        .action  = TB_SYMBOL_PREPARE_SOURCE,
+        .support = support
+    }, fact);
+    tb_symbol_evidence_release(support);
+    return outcome;
+}
+
+
 TbSymbolOutcome_e tb_symbol_browser_prepare_source(TbSymbolBrowser_t *browser,
     TbSymbolBrowserPosition_t position, TbSymbolPreparedFact_t **fact)
 {

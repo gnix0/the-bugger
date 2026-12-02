@@ -284,6 +284,7 @@ static void custom_terminal_bindings(const char *binary)
     test_terminal_lower(&term, 2, true);
     test_terminal_click_input(&term, "Send");
     test_terminal_send(&term, prefs.vim ? "istart\r" : "start\r");
+    test_terminal_console_authorize(&term, true);
     test_terminal_expect(&term, "LIVE | Stopped");
     test_terminal_send(&term, "echo unchanged_draft");
     test_terminal_send(&term, "\001");
@@ -325,6 +326,7 @@ static void native_bindings(const char *binary, const char *fixture)
     test_terminal_expect(&term, "Continue F7"); test_terminal_expect(&term, "Pause p");
     test_terminal_lower(&term, 2, true);
     test_terminal_click_input(&term, "Send"); test_terminal_send(&term, "echo wasdbnp\\n\r");
+    test_terminal_console_authorize(&term, true);
     test_terminal_expect(&term, "[gdb] wasdbnp");
     test_terminal_send(&term, "echo wrong tail\005\033b\013right\\n\r");
     test_terminal_expect(&term, "[gdb] wrong right");
@@ -538,7 +540,9 @@ static void vim_input(const char *binary, const char *fixture)
         settle();
         CHECK(!test_terminal_find(&term, "echo modal_hjklq[]123", NULL, NULL));
         test_terminal_send(&term, "iecho modal_hjklq[]123\\n\033");
-        test_terminal_send(&term, "\r"); test_terminal_expect(&term, "[gdb] modal_hjklq[]123");
+        test_terminal_send(&term, "\r");
+        test_terminal_console_authorize(&term, true);
+        test_terminal_expect(&term, "[gdb] modal_hjklq[]123");
         test_terminal_expect(&term, "VIM NORMAL");
         vim_stage = "native start command";
         test_terminal_send(&term, "istart\r"); test_terminal_expect(&term, "VIM INSERT");

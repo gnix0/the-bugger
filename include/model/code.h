@@ -4,6 +4,7 @@
 #include "model/context.h"
 #include "model/browse.h"
 #include "model/images.h"
+#include "symbol/runtime_images.h"
 
 enum {
     TB_CODE_VIEWS        = 32,
@@ -101,6 +102,8 @@ void tb_code_image_invalidate(TbCode_t *code);
 TbImageTrust_e tb_code_assembly_mapping(const TbCode_t *code, int view, size_t first, size_t count);
 const char *tb_code_gap_label(const TbCode_t *code, int view, uint64_t begin, uint64_t end);
 
+/* Shared frontend consumer allocation; charge once while retained. */
+size_t tb_code_storage_bytes(void);
 TbCode_t *tb_code_create(TbGdb_t *gdb, TbContext_t *context);
 TbBrowseCache_t *tb_code_cache(TbCode_t *code); /* Borrowed session cache. */
 void tb_code_native(TbCode_t *code, pid_t pid, const char *executable);
@@ -147,6 +150,42 @@ bool tb_code_mixed_line(const TbCode_t *code, int view, const TbInstruction_t *i
                         size_t capacity);
 int tb_code_find(const TbCode_t *code, int view, const char *needle, int after);
 bool tb_code_address(TbCode_t *code, int view, const char *address_or_symbol);
+typedef struct {
+    TbSymbolPreparedFact_t        *fact;
+    TbSymbolRuntimeImages_t       *images;
+    TbSymbolRuntimeBinding_t       binding;
+    tb_symbol_runtime_context_fn   current;
+    tb_symbol_runtime_authorize_fn authorize;
+    void                          *context;
+} TbNativeCodeRequest_t;
+
+typedef struct {
+    TbSymbolRuntimeImages_t *images;
+    TbSymbolRuntimeBinding_t binding;
+    uint64_t                 profile;
+} TbNativeCodeProof_t;
+
+typedef bool (*tb_native_code_prepare_fn)(void *context, const TbSymbolPreparedView_t *selection,
+                                          TbNativeCodeProof_t *proof);
+
+typedef struct {
+    tb_native_code_prepare_fn      prepare;
+    tb_symbol_runtime_context_fn   current;
+    tb_symbol_runtime_authorize_fn authorize;
+    void                          *context;
+} TbNativeCodeAdapter_t;
+
+/* No default qualified code-read producer. Metadata preparation does not read. */
+bool tb_code_native_adapter(TbCode_t *code, TbNativeCodeAdapter_t adapter);
+bool tb_code_native_selection(TbCode_t *code, int view, TbSymbolPreparedFact_t *fact);
+/* A retained native listing does not establish new per-instruction action facts. */
+bool tb_code_native_view(const TbCode_t *code, int view);
+
+/* One explicit bounded code-byte inspection, no expression or PC mutation.
+ * A qualified caller supplies current instance/section proof and eligibility
+ * for this exact instruction range. No automatic paging/retry/refresh acquires
+ * further authority; the previous listing survives rejected or stale replies. */
+bool tb_code_native_address(TbCode_t *code, int view, TbNativeCodeRequest_t request);
 bool tb_code_assembly_page(TbCode_t *code, int view, int direction);
 /* Extend the current viewport without replacing it with a contained cached window. */
 bool tb_code_assembly_scroll(TbCode_t *code, int view, int direction);

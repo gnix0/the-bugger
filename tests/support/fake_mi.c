@@ -119,6 +119,13 @@ int main(int argc, char *argv[])
     size_t capacity = 0;
     char held[32] = {0};
     unsigned setup = 0;
+    unsigned native_case = 0;
+    unsigned native_next = 0;
+    bool native_exists[16] = {0};
+    bool native_enabled[16] = {0};
+    bool native_hardware[16] = {0};
+    unsigned native_ignore[16] = {0};
+    unsigned long long native_address[16] = {0};
     unsigned f01_case = 0, f01_inserts = 0, f01_enables = 0, f01_queries = 0, f01_ignore = 0;
     bool f01_exists = false, f01_enabled = false, f01_condition = false, f01_hardware = false;
     int selected_thread = 7, selected_frame = 0;
@@ -172,6 +179,92 @@ int main(int argc, char *argv[])
             rejection_body(mode);
             held[0] = 0;
             reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-native-case ", 13)) {
+            native_case = (unsigned)strtoul(command + 13, NULL, 10);
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-native-stop", 12)) {
+            puts("*stopped,reason=\"breakpoint-hit\",thread-id=\"7\",stopped-threads=\"all\"");
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-insert ", 14)) {
+            const char *address = strchr(command, '*');
+            if (!address || !strstr(command, "-d ") || native_next >= 16) {
+                reply(token, "^error,msg=\"invalid native insertion\"");
+                continue;
+            }
+            unsigned index = native_next++;
+            native_exists[index] = true;
+            native_address[index] = strtoull(address + 1, NULL, 0);
+            native_hardware[index] = strstr(command, "-h ") != NULL;
+            if (native_case == 3)
+                reply(token, "^done");
+            else
+                (void)printf("%s^done,bkpt={number=\"%u\"}\n", token, index + 1);
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-after ", 13)) {
+            unsigned id, ignore;
+            if (sscanf(command + 13, "%u %u", &id, &ignore) != 2 || !id || id > 16) {
+                reply(token, "^error,msg=\"invalid ignore\"");
+                continue;
+            }
+            native_ignore[id - 1] = ignore;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-enable ", 14)) {
+            unsigned id = (unsigned)strtoul(command + 14, NULL, 10);
+            if (!id || id > 16) {
+                reply(token, "^error,msg=\"invalid enable\"");
+                continue;
+            }
+            native_enabled[id - 1] = true;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-disable ", 15)) {
+            unsigned id = (unsigned)strtoul(command + 15, NULL, 10);
+            if (!id || id > 16) {
+                reply(token, "^error,msg=\"invalid disable\"");
+                continue;
+            }
+            native_enabled[id - 1] = false;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-delete ", 14)) {
+            unsigned id = (unsigned)strtoul(command + 14, NULL, 10);
+            if (!id || id > 16 || native_case == 1) {
+                reply(token, "^error,msg=\"retirement refused\"");
+                continue;
+            }
+            native_exists[id - 1] = false;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-data-disassemble ", 18)) {
+            if (native_case == 5 || native_case == 6) {
+                reply(token, native_case == 5
+                    ? "^done,asm_insns=[{address=\"0x1010\",opcodes=\"90\",inst=\"nop\"}]"
+                    : "^done,asm_insns=[{address=\"0x1000\",opcodes=\"9z\",inst=\"nop\"}]");
+                continue;
+            }
+            reply(token, "^done,asm_insns=[{address=\"0x1000\",func-name=\"native\",offset=\"0\","
+                "opcodes=\"90\",inst=\"nop\"},{address=\"0x1001\",func-name=\"native\",offset=\"1\","
+                "opcodes=\"90\",inst=\"nop\"}]");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-exec-continue", 14)) {
+            puts("*running,thread-id=\"all\"");
+            reply(token, "^running");
+        } else if (!strcmp(mode, "se15") && !strcmp(command, "-break-list\n")) {
+            if (native_case == 4) {
+                reply(token, "^done,BreakpointTable={nr_rows=\"1\",body=[]}");
+                continue;
+            }
+            unsigned count = 1;
+            for (size_t i = 0; i < 16; ++i)
+                count += native_exists[i];
+            (void)printf("%s^done,BreakpointTable={nr_rows=\"%u\",body=["
+                "bkpt={number=\"900\",type=\"breakpoint\",disp=\"keep\",enabled=\"y\","
+                "addr=\"0x3000\",original-location=\"unrelated\",times=\"0\"}", token, count);
+            for (size_t i = 0; i < 16; ++i) {
+                if (!native_exists[i])
+                    continue;
+                (void)printf(",bkpt={number=\"%zu\",type=\"%s\",disp=\"keep\",enabled=\"%s\","
+                    "addr=\"0x%llx\",original-location=\"*0x%llx\",times=\"0\",ignore=\"%u\"}",
+                    i + 1, native_hardware[i] ? "hw breakpoint" : "breakpoint",
+                    native_enabled[i] ? "y" : "n", native_address[i],
+                    native_case == 2 ? 0xdeadULL : native_address[i], native_ignore[i]);
+            }
+            puts("]}");
         } else if (!strcmp(mode, "f01") && !strncmp(command, "-fcase ", 7)) {
             f01_case = (unsigned)strtoul(command + 7 + (command[7] == '"'), NULL, 10);
             if (f01_case == 9) { f01_exists = true; }

@@ -707,6 +707,14 @@ without evaluation or access; complete current mapping and ordinary-range consen
 remain prerequisites. Native Memory persistence, relative paging and native byte
 edits are not established by this consumer. Ordinary Memory behavior is preserved.
 
+SE15 implements the [exact Source/action and Console consumer boundary](native-symbol-engine.md#native-sourceactions-and-console-implementation-se15).
+Source compiled-location sets, native Disassembly and guarded installations
+require independently qualified producers; none is enabled by default. Console
+Send reviews permanent process disqualification before its first arbitrary
+transmission, even with no native installation. Confirmed owned retirement must
+precede transmission; no implicit running-target interrupt/resume is permitted.
+Native setup serialization and F07 acceptance remain separate gates.
+
 F07 shall discover supported functions and nonlocal data from explicitly admitted
 ELF/DWARF artifacts, preserving exact physical identities, provenance,
 relationships and unsupported coverage. DWARF is the default; ELF symbol-table

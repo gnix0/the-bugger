@@ -111,7 +111,10 @@ typedef enum {
     SYMBOL_MENU,
     SYMBOL_ARTIFACTS,
     SYMBOL_DETAILS,
-    SYMBOL_INPUT
+    SYMBOL_INPUT,
+    CONSOLE_REVIEW,
+    NATIVE_SOURCE_REVIEW,
+    NATIVE_BREAK_MENU
 } Page_e;
 
 typedef enum {
@@ -190,6 +193,9 @@ typedef enum {
     POPUP_SCROLLBAR,
     COMMAND_FIELD,
     COMMAND_SEND,
+    CONSOLE_REVIEW_ACTION,
+    NATIVE_SOURCE_ACTION,
+    NATIVE_BREAK_ACTION,
     SAVE_OPEN,
     INPUT_SUBMIT,
     CLOSE_ACCEPT,
@@ -340,7 +346,12 @@ typedef enum {
     SYMBOL_ARTIFACT_INFO,
     SYMBOL_ATTACH_ID,
     SYMBOL_WATCH,
-    SYMBOL_MEMORY
+    SYMBOL_MEMORY,
+    SYMBOL_BREAKPOINT,
+    SYMBOL_RUN_TO,
+    SYMBOL_NATIVE_BREAKS,
+    SYMBOL_CODE_BREAK,
+    SYMBOL_CODE_VIEW
 } SymbolAction_e;
 
 typedef struct {
@@ -421,6 +432,25 @@ typedef struct {
     TbDemo_t   demo;
     TbLayout_t layout;
     Form_t     forms[3];
+    struct {
+        TbSymbolPreparedFact_t *source;
+        uint64_t snapshot;
+        uint64_t line;
+        uint64_t proposed;
+        TbGdbGeneration_t generation;
+        int pane;
+        bool run_to;
+        char thread[32];
+    } native_source;
+    uint64_t native_break_selected;
+    size_t native_break_page;
+    int        console_review_pane;
+    size_t     console_review_offset;
+    size_t     console_review_location;
+    bool       console_review_locations;
+    bool       console_review_pending;
+    bool       console_review_insert;
+    bool       console_review_restore;
     int        session;
     int        focus;
     int        count;
@@ -749,7 +779,7 @@ static bool contextual_page(Page_e current)
 {
     return current == RESET_CONFIRM || current == SAVE_INPUT || current == CLOSE_CONFIRM ||
            (current >= CODE_MENU && current <= DATA_WATCH_INPUT) ||
-           (current >= MEMORY_RANGES && current <= SYMBOL_INPUT);
+           (current >= MEMORY_RANGES && current <= NATIVE_BREAK_MENU);
 }
 
 
@@ -759,12 +789,21 @@ static bool dropdown_page(Page_e current)
            current == BREAK_MENU || current == STACK_MENU || current == STACK_NAMES_PAGE ||
            current == STACK_POINTS_PAGE || current == ROW_MENU || current == HELP_MENU ||
            current == TRANSFER_REVIEW || current == SYMBOL_MENU || current == SYMBOL_ARTIFACTS ||
-           current == SYMBOL_DETAILS;
+           current == SYMBOL_DETAILS || current == NATIVE_BREAK_MENU;
 }
 
 
 static void page(App_t *app, Page_e next)
 {
+    if (app->page == NATIVE_SOURCE_REVIEW && next != NATIVE_SOURCE_REVIEW) {
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source = NULL;
+    }
+    if (app->page == CONSOLE_REVIEW && next != CONSOLE_REVIEW && app->debugger) {
+        tb_session_console_cancel(app->debugger);
+        app->console_review_pending = false;
+        app->console_review_restore = true;
+    }
     if (app->page == TRANSFER_REVIEW && next != TRANSFER_REVIEW) {
         tb_symbol_prepared_release(app->transfer.native);
         app->transfer.native = NULL;
@@ -2930,6 +2969,11 @@ static bool selected_location(App_t *app, char *location, size_t capacity, const
     const TbCodeView_t *code = tb_code_view(tb_session_code(app->debugger), id);
     TbBreakpoints_t    *b    = tb_session_breakpoints(app->debugger);
 
+    if (app->instruction_mode && tb_code_native_view(tb_session_code(app->debugger), id)) {
+        status(app, "Native Disassembly rows need exact action facts; select code in Symbols instead.");
+        return false;
+    }
+
     if (!app->instruction_mode) {
         unsigned line = pane->row[TB_SOURCE] >= 0 ? (unsigned)pane->row[TB_SOURCE] + 1 : 0;
         *existing = tb_break_at(b, code->path, line, NULL);
@@ -2960,8 +3004,102 @@ static bool selected_location(App_t *app, char *location, size_t capacity, const
 }
 
 
+static bool native_source_action(App_t *app, int pane, bool run_to, uint64_t confirmed)
+{
+    if (!app->live || pane < 0 || pane >= TB_MAX_PANES || !symbol_preview(app, pane))
+        return false;
+
+    TbSourcePreviewView_t preview;
+    TbBreakpoints_t      *breaks = tb_session_breakpoints(app->debugger);
+    if (!tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &preview) || preview.historical ||
+        !tb_break_native_source_supported(breaks)) {
+        status(app,
+               "Exact native Source action unavailable: current compiled-row and runtime profile required.");
+        return false;
+    }
+
+    int row = app->demo.panes[pane].row[TB_SOURCE];
+    if (row < 0 || (size_t)row >= preview.lines)
+        return false;
+
+    TbSymbolPreparedFact_t *source = NULL;
+    uint64_t                line   = (uint64_t)row + 1;
+    if (confirmed) {
+        TbSymbolRuntimeContext_t runtime;
+        if (!tb_session_symbol_runtime_context(app->debugger, &runtime))
+            return false;
+
+        TbGdbGeneration_t generation = runtime.generation;
+        if (app->native_source.snapshot != preview.raw.identity || app->native_source.line != line ||
+            generation.session != app->native_source.generation.session ||
+            generation.stop != app->native_source.generation.stop ||
+            generation.context != app->native_source.generation.context) {
+            status(app, "Source review is stale; cancel and select the exact current source row again.");
+            return false;
+        }
+        source = app->native_source.source;
+        if (!tb_symbol_prepared_retain(source))
+            return false;
+    } else if (tb_symbol_browser_prepare_preview(app->symbols.browser, (size_t)pane, preview.raw.identity,
+                                                 &source) != TB_SYMBOL_SUCCESS) {
+        status(app, "Source selection evidence is no longer current.");
+        return false;
+    }
+
+    uint64_t                   existing = !run_to ? tb_break_native_source_find(breaks, source, line) : 0;
+    const TbContextSnapshot_t *context  = tb_context_snapshot(tb_session_context(app->debugger));
+    uint64_t                   set      = 0;
+    uint64_t                   proposed = 0;
+    TbNativeSourceRequest_t request = {
+        .source         = source,
+        .line           = line,
+        .confirmed_line = confirmed,
+        .options = {
+            .thread   = confirmed ? app->native_source.thread : context->selected_thread,
+            .hardware = app->break_hardware,
+            .run_to   = run_to
+        }
+    };
+    bool okay = existing ? tb_break_native_retire(breaks, existing)
+        : tb_break_native_source(breaks, request, &set, &proposed);
+    if (!okay && proposed && proposed != line && !confirmed) {
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source   = source;
+        app->native_source.snapshot = preview.raw.identity;
+        app->native_source.line     = line;
+        app->native_source.proposed = proposed;
+        app->native_source.pane     = pane;
+        app->native_source.run_to   = run_to;
+        TbSymbolRuntimeContext_t runtime;
+        if (!tb_session_symbol_runtime_context(app->debugger, &runtime)) {
+            tb_symbol_prepared_release(source);
+            app->native_source.source = NULL;
+            return false;
+        }
+        app->native_source.generation = runtime.generation;
+        (void)snprintf(app->native_source.thread, sizeof(app->native_source.thread), "%s",
+                       context->selected_thread);
+        page(app, NATIVE_SOURCE_REVIEW);
+        return true;
+    }
+
+    tb_symbol_prepared_release(source);
+    status(
+        app,
+        okay
+            ? existing
+                  ? "Retiring exact compiled-location set; logical intent retained."
+                  : "Exact compiled-location set prepared; inspect per-member installation status in Breakpoints."
+            : "Exact compiled locations unavailable; no name or nearby-line fallback was used.");
+    return okay;
+}
+
+
 static bool toggle_breakpoint(App_t *app)
 {
+    if (symbol_preview(app, app->demo.pane))
+        return native_source_action(app, app->demo.pane, false, 0);
+
     char                  location[8192];
     const TbBreakpoint_t *existing = NULL;
     TbBreakLocation_t     where;
@@ -6224,7 +6362,11 @@ static void symbol_choices(App_t *app)
         symbol_note(app, tb_symbol_browser_status(app->symbols.browser));
     } else if (symbol_preview(app, pane)) {
         (void)snprintf(app->popup.title, sizeof(app->popup.title), "Offline Source");
-        symbol_note(app, "Recorded source bytes; live Source actions remain separate consumer gates.");
+        symbol_note(app,
+            "Recorded source bytes; compiled-location actions require an independent qualified profile.");
+        symbol_menu_item(app, "Toggle exact compiled breakpoint set at selected row", SYMBOL_BREAKPOINT);
+        symbol_menu_item(app, "Run to exact compiled set at selected row", SYMBOL_RUN_TO);
+        symbol_menu_item(app, "Managed native breakpoint status and retirement", SYMBOL_NATIVE_BREAKS);
         TbSourcePreviewView_t preview;
         if (tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &preview)) {
             symbol_note(
@@ -6269,6 +6411,8 @@ static void symbol_choices(App_t *app)
         symbol_menu_item(app, "Artifacts: Open / Close / companions / recovery", SYMBOL_ARTIFACT_LIST);
         symbol_menu_item(app, "Selected data to native Watch intent (no read)", SYMBOL_WATCH);
         symbol_menu_item(app, "Selected data to Memory draft (no access)", SYMBOL_MEMORY);
+        symbol_menu_item(app, "Add exact selected code breakpoint intent", SYMBOL_CODE_BREAK);
+        symbol_menu_item(app, "Disassemble exact selected standalone code location", SYMBOL_CODE_VIEW);
         symbol_menu_item(app, "Edit name query (Enter commits Search)...", SYMBOL_NAME);
         symbol_menu_item(app, "Edit source-path filter (does not search)...", SYMBOL_PATH);
         char              label[160];
@@ -6451,6 +6595,16 @@ static void symbol_action(App_t *app, Control_t control)
     app->symbols.pane         = pane;
     TbSymbolOutcome_e outcome = TB_SYMBOL_SUCCESS;
     switch ((SymbolAction_e)control.value) {
+    case SYMBOL_BREAKPOINT:
+    case SYMBOL_RUN_TO:
+        if (native_source_action(app, pane, control.value == SYMBOL_RUN_TO, 0) &&
+            app->page != NATIVE_SOURCE_REVIEW)
+            page_result(app, WORKSPACE);
+        return;
+    case SYMBOL_NATIVE_BREAKS:
+        app->native_break_page = 0;
+        page(app, NATIVE_BREAK_MENU);
+        return;
     case SYMBOL_OPTIONS:
         page(app, app->page == SYMBOL_MENU ? WORKSPACE : SYMBOL_MENU);
         return;
@@ -6599,7 +6753,9 @@ static void symbol_action(App_t *app, Control_t control)
         page(app, SYMBOL_DETAILS);
         return;
     case SYMBOL_WATCH:
-    case SYMBOL_MEMORY: {
+    case SYMBOL_MEMORY:
+    case SYMBOL_CODE_BREAK:
+    case SYMBOL_CODE_VIEW: {
         select_pane(app, pane);
         TbSymbolMergedView_t query;
         TbSymbolWindowView_t scope;
@@ -6623,12 +6779,17 @@ static void symbol_action(App_t *app, Control_t control)
             (TbSymbolBrowserPosition_t) {
                 .pane = (size_t)pane,
                 .item = (size_t)selected
-            }, control.value == SYMBOL_WATCH ? TB_SYMBOL_PREPARE_WATCH : TB_SYMBOL_PREPARE_MEMORY);
+            }, control.value == SYMBOL_WATCH ? TB_SYMBOL_PREPARE_WATCH
+                : control.value == SYMBOL_MEMORY ? TB_SYMBOL_PREPARE_MEMORY
+                : control.value == SYMBOL_CODE_BREAK ? TB_SYMBOL_PREPARE_BREAKPOINT
+                : TB_SYMBOL_PREPARE_DISASSEMBLY);
         if (outcome != TB_SYMBOL_SUCCESS) {
             status(app, symbol_outcome(outcome));
             return;
         }
-        state->watch_target = control.value == SYMBOL_WATCH ? TB_WATCHES : TB_MEMORY;
+        state->watch_target = control.value == SYMBOL_WATCH ? TB_WATCHES
+            : control.value == SYMBOL_MEMORY ? TB_MEMORY
+            : control.value == SYMBOL_CODE_BREAK ? TB_BREAKPOINTS : TB_DISASSEMBLY;
         state->watch_record = row.identity;
         state->watch_query = query.query.request;
         state->watch_row = selected;
@@ -6859,9 +7020,42 @@ static bool symbol_service(App_t *app)
                 TbSymbolPreparedView_t selected;
                 if (tb_symbol_prepared_view(fact, &selected) &&
                     (selected.action == TB_SYMBOL_PREPARE_WATCH ||
-                     selected.action == TB_SYMBOL_PREPARE_MEMORY) &&
+                     selected.action == TB_SYMBOL_PREPARE_MEMORY ||
+                     selected.action == TB_SYMBOL_PREPARE_BREAKPOINT ||
+                     selected.action == TB_SYMBOL_PREPARE_DISASSEMBLY) &&
                     selected.identity != state->watch_previous &&
                     tb_symbol_record_equal(&selected.location.record, &state->watch_record)) {
+                    if (selected.action == TB_SYMBOL_PREPARE_BREAKPOINT) {
+                        uint64_t set = 0;
+                        bool okay = app->live && tb_break_native_add(tb_session_breakpoints(app->debugger),
+                            (TbNativeBreakRequest_t) {
+                                .facts = &fact,
+                                .count = 1,
+                                .hardware = app->break_hardware
+                            }, &set);
+                        tb_symbol_prepared_release(fact);
+                        state->watch_pending = false;
+                        status(app, okay ? "Exact native breakpoint intent retained; inspect managed installation status."
+                            : "Native breakpoint intent unavailable; no fallback or backend mutation.");
+                        changed = true;
+                        continue;
+                    }
+                    if (selected.action == TB_SYMBOL_PREPARE_DISASSEMBLY) {
+                        int destination = app->layout.root_focus[1];
+                        bool okay = app->live && tb_code_native_selection(tb_session_code(app->debugger),
+                            destination, fact);
+                        tb_symbol_prepared_release(fact);
+                        state->watch_pending = false;
+                        if (okay) {
+                            select_pane(app, destination);
+                            tb_demo_view(&app->demo, TB_DISASSEMBLY);
+                            page(app, WORKSPACE);
+                        }
+                        status(app, okay ? "Reading the exact supported code window; execution unchanged."
+                            : "No current qualified native Disassembly profile; no expression or target read sent.");
+                        changed = true;
+                        continue;
+                    }
                     app->transfer.native = fact;
                     app->transfer.view = state->watch_target;
                     app->transfer.native_definition = 0;
@@ -7102,6 +7296,8 @@ static const char *symbol_unavailable(const App_t *app, Control_t control)
 {
     if (control.value == SYMBOL_OFFLINE)
         return NULL;
+    if ((control.value == SYMBOL_CODE_BREAK || control.value == SYMBOL_CODE_VIEW) && !app->live)
+        return "A live debugger session is required; offline metadata does not authorize execution or reads.";
     if (!app->symbols.browser)
         return "Symbol Engine is unavailable; existing debugger workflows remain available.";
     if (control.value == SYMBOL_SELECT)
@@ -7115,12 +7311,14 @@ static const char *symbol_unavailable(const App_t *app, Control_t control)
     bool helper_operation = control.value == SYMBOL_SEARCH || control.value == SYMBOL_DETAIL ||
         control.value == SYMBOL_PREVIOUS || control.value == SYMBOL_NEXT ||
         control.value == SYMBOL_RECONSTRUCT || control.value == SYMBOL_SOURCE ||
-        control.value == SYMBOL_MAPPING || control.value == SYMBOL_WATCH || control.value == SYMBOL_MEMORY;
+        control.value == SYMBOL_MAPPING || control.value == SYMBOL_WATCH || control.value == SYMBOL_MEMORY ||
+        control.value == SYMBOL_CODE_BREAK || control.value == SYMBOL_CODE_VIEW;
     if (helper_operation && tb_symbol_helper_state(app->symbols.helper) != TB_SYMBOL_HELPER_READY)
         return "The helper must be ready. Restart explicitly after worker failure; no operation is retried.";
     if (control.value == SYMBOL_DETAIL || control.value == SYMBOL_PREVIOUS || control.value == SYMBOL_NEXT ||
         control.value == SYMBOL_RECONSTRUCT || control.value == SYMBOL_WATCH ||
-        control.value == SYMBOL_MEMORY) {
+        control.value == SYMBOL_MEMORY || control.value == SYMBOL_CODE_BREAK ||
+        control.value == SYMBOL_CODE_VIEW) {
         TbSymbolMergedView_t view;
         bool historical;
         if (!tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &view, &historical) || historical)
@@ -7130,7 +7328,8 @@ static const char *symbol_unavailable(const App_t *app, Control_t control)
         if (control.value == SYMBOL_NEXT && view.end == view.total)
             return "Already at the final result window.";
         if (control.value == SYMBOL_DETAIL || control.value == SYMBOL_WATCH ||
-            control.value == SYMBOL_MEMORY) {
+            control.value == SYMBOL_MEMORY || control.value == SYMBOL_CODE_BREAK ||
+            control.value == SYMBOL_CODE_VIEW) {
             int selected = app->demo.panes[pane].row[TB_SYMBOLS];
             if (selected < 0 || (uint64_t)selected >= view.end - view.begin)
                 return "Select a physical symbol record first.";
@@ -7182,8 +7381,18 @@ static const char *symbol_unavailable(const App_t *app, Control_t control)
 
 static const char *action_unavailable(const App_t *app, Control_t control)
 {
-    if (control.kind == TOOL && (app->symbols.offline ||
-        (control.value == TB_BREAKPOINT && symbol_preview(app, app->demo.pane))))
+    if (control.kind == CONSOLE_REVIEW_ACTION && control.value == 3) {
+        TbGdbConsoleView_t review = tb_session_console_view(app->debugger);
+        if (review.state != TB_GDB_CONSOLE_REVIEW || review.inventory.uncertain)
+            return "Refresh this review or reconcile uncertain installation ownership first.";
+        if (review.inventory.installed && tb_session_state(app->debugger) != TB_SESSION_STOPPED)
+            return "Stop explicitly, then refresh review before guarded retirement.";
+    }
+    if (control.kind == SYMBOL_ACTION &&
+        (control.value == SYMBOL_BREAKPOINT || control.value == SYMBOL_RUN_TO) &&
+        (!app->live || !tb_break_native_source_supported(tb_session_breakpoints(app->debugger))))
+        return "Current exact compiled rows and a qualified stopped runtime profile are required.";
+    if (control.kind == TOOL && app->symbols.offline)
         return "Offline metadata does not authorize live debugger actions.";
     int pane = control.pane;
     if (app->page == ROW_MENU && control.kind != BACK && control.kind != INTERACTION &&
@@ -7562,6 +7771,34 @@ static void context_choices(App_t *app)
             popup_item(app, variable_edit_label(app, pane), VARIABLE_ACTION, 10, pane);
         if (tb_variables_edit_state(variables) == TB_VARIABLE_EDIT_UNCERTAIN)
             popup_item(app, "Reconcile uncertain write after explicit Read", VARIABLE_ACTION, 11, pane);
+    } else if (app->page == NATIVE_BREAK_MENU) {
+        TbBreakpoints_t *breaks = tb_session_breakpoints(app->debugger);
+        (void)snprintf(app->popup.title, sizeof(app->popup.title),
+            "Exact native breakpoint intent / installations");
+        size_t count = tb_break_native_count(breaks);
+        for (size_t i = app->native_break_page; i < count && i < app->native_break_page + 6; ++i) {
+            TbNativeBreakView_t view;
+            if (!tb_break_native_view(breaks, i, &view))
+                continue;
+            char label[240];
+            (void)snprintf(label, sizeof(label), "Set %llu / member %llu | C%llu | %s | ignore %u | %s",
+                (unsigned long long)view.set, (unsigned long long)view.identity,
+                (unsigned long long)view.context, *view.backend ? view.backend : "uninstalled", view.ignore,
+                view.reason);
+            popup_item(app, label, NATIVE_BREAK_ACTION, 1, (int)i);
+        }
+        if (!count)
+            popup_item(app, "No native breakpoint intent retained.", MENU_NOTE, 0, 0);
+        popup_item(app, "Selected native location: complete identity and outcome", NATIVE_BREAK_ACTION, 6, 0);
+        popup_item(app, "Retire selected managed set (preserve intent)", NATIVE_BREAK_ACTION, 2, 0);
+        popup_item(app, "Forget selected fully retired / unavailable set", NATIVE_BREAK_ACTION, 3, 0);
+        popup_item(app, "Explicitly reconcile known owned installations while stopped",
+            NATIVE_BREAK_ACTION, 4, 0);
+        if (app->native_break_page)
+            popup_item(app, "Previous locations", NATIVE_BREAK_ACTION, -1, 0);
+        if (app->native_break_page + 6 < count)
+            popup_item(app, "Next locations", NATIVE_BREAK_ACTION, 5, 0);
+        popup_item(app, "Back to workspace", BACK, 0, 0);
     } else if (app->page == BREAK_MENU) {
         int pane = app->break_pane;
         const TbBreakpoint_t *bp = tb_break_row(tb_session_breakpoints(app->debugger),
@@ -7575,6 +7812,7 @@ static void context_choices(App_t *app)
         (void)snprintf(app->popup.title, sizeof(app->popup.title), "Breakpoint / data-watchpoint management");
         for (int i = 0; i < 8; ++i)
             popup_item(app, labels[i], BREAK_ACTION, i, pane);
+        popup_item(app, "Exact native breakpoint intent / installations", NATIVE_BREAK_ACTION, 0, pane);
     } else {
         int                  pane = app->stack_pane;
         const TbStackView_t *view = tb_stack_view(tb_session_stack(app->debugger), pane);
@@ -7952,8 +8190,104 @@ static void draw_row_details(App_t *app)
 }
 
 
+static size_t console_locations(const App_t *app, size_t ordinal, TbNativeBreakView_t *selected)
+{
+    TbBreakpoints_t *breaks = tb_session_breakpoints(app->debugger);
+    size_t count = 0;
+    for (size_t i = 0; i < tb_break_native_count(breaks); ++i) {
+        TbNativeBreakView_t view;
+        if (!tb_break_native_view(breaks, i, &view) ||
+            (!*view.backend && view.state != TB_NATIVE_BREAK_PENDING &&
+             view.state != TB_NATIVE_BREAK_DISABLED && view.state != TB_NATIVE_BREAK_RETIRING &&
+             view.state != TB_NATIVE_BREAK_UNCERTAIN))
+            continue;
+        if (count == ordinal && selected)
+            *selected = view;
+        ++count;
+    }
+
+    return count;
+}
+
+
+static void draw_console_review(App_t *app)
+{
+    TbGdbConsoleView_t review  = tb_session_console_view(app->debugger);
+    TbRect_t           card    = menu_card(app, 96, 13);
+    const char        *command = review.command ? review.command : "";
+    size_t             bytes   = strlen(command);
+    size_t             offset  = app->console_review_offset;
+    if (offset > bytes)
+        offset = 0;
+
+    menu_paragraph(
+        card, 0, 4,
+        "Sending an arbitrary Console command permanently disables the guarded native DSO breakpoint "
+        "profile for this GDB process. Restoring eligibility requires an explicitly started fresh "
+        "frontend-configured GDB session.",
+        TB_ORANGE);
+    char summary[160];
+    (void)snprintf(summary, sizeof(summary), "Guarded installations: %zu | pending: %zu | command: %zu bytes",
+                   review.inventory.installed, review.inventory.pending, bytes);
+    tb_text(card.y + 4, card.x + 2, card.w - 4, TB_PANEL, A_BOLD, summary);
+    TbNativeBreakView_t installation = {0};
+    size_t locations = console_locations(app, app->console_review_location, &installation);
+    if (locations && app->console_review_location >= locations) {
+        app->console_review_location = 0;
+        (void)console_locations(app, 0, &installation);
+    }
+    if (app->console_review_locations) {
+        (void)snprintf(summary, sizeof(summary), "Backend installation: %s",
+            *installation.backend ? installation.backend : "not yet established");
+        tb_text(card.y + 6, card.x + 2, card.w - 4, TB_CYAN, 0, summary);
+        (void)snprintf(summary, sizeof(summary), "Set %llu / member %llu",
+            (unsigned long long)installation.set, (unsigned long long)installation.identity);
+        tb_text(card.y + 7, card.x + 2, card.w - 4, TB_CYAN, 0, summary);
+        (void)snprintf(summary, sizeof(summary), "Current owned/pending ledger %zu / %zu",
+            locations ? app->console_review_location + 1 : 0, locations);
+        tb_text(card.y + 8, card.x + 2, card.w - 4, TB_MUTED, 0, summary);
+    } else {
+        for (size_t row = 0; row < 2; ++row) {
+            size_t begin = offset + row * 16;
+            if (begin > bytes)
+                break;
+            size_t length = bytes - begin;
+            if (length > 16)
+                length = 16;
+            char safe[65];
+            tb_code_safe(safe, sizeof(safe), command + begin, length);
+            tb_text(card.y + 6 + (int)row, card.x + 2, card.w - 4, TB_CYAN, 0, safe);
+        }
+        (void)snprintf(summary, sizeof(summary), "Command bytes %zu-%zu of %zu (escaped display)",
+                       bytes ? offset + 1 : 0, offset + 32 < bytes ? offset + 32 : bytes, bytes);
+        tb_text(card.y + 8, card.x + 2, card.w - 4, TB_MUTED, 0, summary);
+    }
+    menu_paragraph(card, 9, 2, review.reason ? review.reason : "", TB_ORANGE);
+    button(app, card.y + 11, card.x + 2, 10, "[ Cancel ]", CONSOLE_REVIEW_ACTION, 0, 0);
+    if (app->console_review_locations ? app->console_review_location > 0 : offset > 0)
+        button(app, card.y + 11, card.x + 13, 8, "[ Prev ]", CONSOLE_REVIEW_ACTION, -1, 0);
+    if (app->console_review_locations ? app->console_review_location + 1 < locations : offset + 32 < bytes)
+        button(app, card.y + 11, card.x + 22, 8, "[ Next ]", CONSOLE_REVIEW_ACTION, 1, 0);
+    if (locations)
+        button(app, card.y + 11, card.x + 31, 14,
+            app->console_review_locations ? "[ Command ]" : "[ Locations ]", CONSOLE_REVIEW_ACTION, 4, 0);
+    if (review.state == TB_GDB_CONSOLE_STALE || review.state == TB_GDB_CONSOLE_FAILED)
+        button(app, card.y + 11, card.x + card.w - 28, 12, "[ Refresh ]", CONSOLE_REVIEW_ACTION, 2, 0);
+    if (review.state == TB_GDB_CONSOLE_REVIEW)
+        button(app, card.y + 11, card.x + card.w - 15, 13, "[ Authorize ]", CONSOLE_REVIEW_ACTION, 3, 0);
+}
+
+
 static void draw_page(App_t *app)
 {
+    if (app->page == CONSOLE_REVIEW && app->console_review_pending &&
+        tb_session_console_view(app->debugger).state == TB_GDB_CONSOLE_NONE) {
+        int pane = app->console_review_pane;
+        app->command_input[pane][0] = 0;
+        app->command_cursor[pane] = 0;
+        page(app, WORKSPACE);
+    }
+
     if (app->popup.restore && app->page == WORKSPACE && app->popup.base == WORKSPACE)
         app->content_pane = app->popup.content;
 
@@ -8044,6 +8378,20 @@ static void draw_page(App_t *app)
     } else if (app->page == SETUP_MENU || app->page == SETUP_SAVE || app->page == SETUP_INFO ||
                app->page == SETUP_RESTORE_REVIEW) {
         draw_setup(app);
+    } else if (app->page == NATIVE_SOURCE_REVIEW) {
+        TbRect_t card = menu_card(app, 90, 10);
+        char proposal[160];
+        (void)snprintf(proposal, sizeof(proposal), "Requested line %llu; compiled line %llu proposed.",
+            (unsigned long long)app->native_source.line, (unsigned long long)app->native_source.proposed);
+        menu_paragraph(card, 0, 2, proposal, TB_ORANGE);
+        menu_paragraph(card, 3, 3,
+            "No breakpoint has been installed. Confirm this compiled line explicitly; all supported compiled "
+            "locations form one managed set. Ignore counts apply independently to each location.", TB_PANEL);
+        button(app, card.y + 8, card.x + 2, 12, "[ Cancel ]", NATIVE_SOURCE_ACTION, 0, 0);
+        button(app, card.y + 8, card.x + card.w - 25, 23, "[ Use compiled line ]",
+            NATIVE_SOURCE_ACTION, 1, 0);
+    } else if (app->page == CONSOLE_REVIEW) {
+        draw_console_review(app);
     } else if (app->page == ROW_DETAILS) {
         draw_row_details(app);
     } else if (dropdown_page(app->page)) {
@@ -8170,6 +8518,21 @@ static void draw_page(App_t *app)
                     app->focus = i;
                     break;
                 }
+            }
+        }
+    }
+
+    if (app->console_review_restore && app->page == WORKSPACE) {
+        for (int i = 0; i < app->count; ++i) {
+            Control_t control = app->controls[i];
+            if (control.kind == COMMAND_FIELD && control.pane == app->console_review_pane) {
+                app->focus = i;
+                app->field_tracking = true;
+                app->field_page = WORKSPACE;
+                app->field_identity = control;
+                app->field_insert = app->console_review_insert;
+                app->console_review_restore = false;
+                break;
             }
         }
     }
@@ -9644,12 +10007,19 @@ static void draw_setup(App_t *app)
     } else if (app->page == SETUP_SAVE) {
         size_t watch_omissions = tb_setup_capture_native_omissions(app->setup);
         size_t memory_omissions = tb_setup_capture_memory_omissions(app->setup);
-        size_t native_omissions = watch_omissions + memory_omissions;
+        size_t breakpoint_omissions = tb_setup_capture_breakpoint_omissions(app->setup);
+        size_t source_omissions = 0;
+        for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+            if (app->symbols.panes[i] && app->symbols.panes[i]->preview)
+                ++source_omissions;
+        }
+        size_t native_omissions = watch_omissions + memory_omissions + breakpoint_omissions + source_omissions;
         if (native_omissions) {
             (void)snprintf(line, sizeof(line),
-                           "%zu native Watch definitions and %zu native Memory drafts will be omitted. "
+                           "%zu native Watches, %zu native Memory drafts, %zu native breakpoint locations "
+                           "and %zu native Source previews will be omitted. "
                            "Ordinary expressions and other supported setup fields are retained.",
-                           watch_omissions, memory_omissions);
+                           watch_omissions, memory_omissions, breakpoint_omissions, source_omissions);
             setup_text(&text, line);
         }
         if (app->setup_skipped) {
@@ -11646,6 +12016,11 @@ static void activate(App_t *app, Control_t control)
         page_result(app, WORKSPACE);
         break;
     case BACK:
+        if (app->page == CONSOLE_REVIEW || app->page == NATIVE_SOURCE_REVIEW ||
+            app->page == NATIVE_BREAK_MENU) {
+            page(app, WORKSPACE);
+            break;
+        }
         if (app->page == SYMBOL_MENU || app->page == SYMBOL_ARTIFACTS || app->page == SYMBOL_DETAILS ||
             app->page == SYMBOL_INPUT) {
             page(app, WORKSPACE);
@@ -11828,7 +12203,7 @@ static void activate(App_t *app, Control_t control)
         break;
     }
     case TOOL:
-        if (app->symbols.offline || (control.value == TB_BREAKPOINT && symbol_preview(app, app->demo.pane))) {
+        if (app->symbols.offline) {
             status(app, "Offline metadata has no live execution or breakpoint actions.");
             break;
         }
@@ -12557,12 +12932,142 @@ static void activate(App_t *app, Control_t control)
     case CANCEL_RESET:
         page(app, WORKSPACE);
         break;
+    case NATIVE_SOURCE_ACTION:
+        if (!control.value) {
+            page(app, WORKSPACE);
+        } else if (native_source_action(app, app->native_source.pane, app->native_source.run_to,
+                app->native_source.proposed)) {
+            page_result(app, WORKSPACE);
+        }
+        break;
+    case NATIVE_BREAK_ACTION: {
+        TbBreakpoints_t *breaks = tb_session_breakpoints(app->debugger);
+        TbNativeBreakView_t view;
+        if (!control.value) {
+            app->native_break_page = 0;
+            page(app, NATIVE_BREAK_MENU);
+        } else if (control.value == 1) {
+            if (control.pane >= 0 && tb_break_native_view(breaks, (size_t)control.pane, &view)) {
+                app->native_break_selected = view.identity;
+                status(app, view.reason);
+            }
+        } else if (control.value == -1) {
+            if (app->native_break_page >= 6)
+                app->native_break_page -= 6;
+        } else if (control.value == 5) {
+            if (app->native_break_page + 6 < tb_break_native_count(breaks))
+                app->native_break_page += 6;
+        } else {
+            bool okay = false;
+            if (control.value == 4)
+                okay = tb_break_native_reconcile(breaks);
+            else {
+                bool selected = false;
+                for (size_t i = 0; i < tb_break_native_count(breaks); ++i) {
+                    if (tb_break_native_view(breaks, i, &view) &&
+                        view.identity == app->native_break_selected) {
+                        selected = true;
+                        break;
+                    }
+                }
+                if (selected && control.value == 6) {
+                    (void)snprintf(app->details.text, sizeof(app->details.text),
+                        "Native set %llu; member %llu\nContext %llu; content %llu\n"
+                        "Physical record kind %d; section %llu; unit offset %llu; record offset %llu\n"
+                        "Runtime point 0x%llx; backend installation %s\n"
+                        "Ignore count %u per location; %s; %s\nState %d: %s\n"
+                        "Retirement preserves exact intent. Reopening a pathname never retargets it.",
+                        (unsigned long long)view.set, (unsigned long long)view.identity,
+                        (unsigned long long)view.context, (unsigned long long)view.record.content_id,
+                        view.record.kind, (unsigned long long)view.record.section_index,
+                        (unsigned long long)view.record.unit_offset,
+                        (unsigned long long)view.record.record_offset,
+                        (unsigned long long)view.address, *view.backend ? view.backend : "none",
+                        view.ignore, view.hardware ? "hardware required" : "software",
+                        view.run_to ? "run-to" : "persistent",
+                        view.state, view.reason);
+                    app->details.offset = 0;
+                    page(app, ROW_DETAILS);
+                    break;
+                }
+                if (selected)
+                    okay = control.value == 2 ? tb_break_native_retire(breaks, view.set)
+                        : tb_break_native_forget(breaks, view.set);
+            }
+            status(app, okay ? "Native intent updated; inspect per-member status."
+                : "Native operation unavailable: stop explicitly or resolve ownership; no automatic retry.");
+        }
+        break;
+    }
+    case CONSOLE_REVIEW_ACTION: {
+        TbGdbConsoleView_t review = tb_session_console_view(app->debugger);
+        if (!control.value) {
+            page(app, WORKSPACE);
+        } else if (control.value == -1) {
+            if (app->console_review_locations) {
+                if (app->console_review_location)
+                    --app->console_review_location;
+            } else if (app->console_review_offset >= 32) {
+                app->console_review_offset -= 32;
+            }
+        } else if (control.value == 1) {
+            if (app->console_review_locations) {
+                if (app->console_review_location + 1 < console_locations(app, 0, NULL))
+                    ++app->console_review_location;
+            } else if (review.command && app->console_review_offset + 32 < strlen(review.command)) {
+                app->console_review_offset += 32;
+            }
+        } else if (control.value == 2) {
+            if (tb_session_console_review(app->debugger, review.command))
+                app->console_review_offset = 0;
+        } else if (control.value == 4) {
+            app->console_review_locations = !app->console_review_locations;
+            app->console_review_location = 0;
+        } else if (control.value == 3) {
+            bool okay = tb_session_console_approve(app->debugger, review.identity);
+            TbGdbConsoleView_t current = tb_session_console_view(app->debugger);
+            if (okay && current.state == TB_GDB_CONSOLE_NONE) {
+                int id = app->console_review_pane;
+                app->command_input[id][0] = 0;
+                app->command_cursor[id] = 0;
+                page(app, WORKSPACE);
+                status(app, "GDB command queued; guarded native DSO profile disabled for this process.");
+            } else {
+                app->console_review_pending = okay;
+                status(app, okay ? "Retirement pending; command has not been transmitted."
+                    : *current.reason ? current.reason : tb_session_message(app->debugger));
+            }
+        }
+        break;
+    }
     case COMMAND_SEND: {
         char command[FIELD_SIZE * 4];
         int  id = control.pane;
 
         if (!field_utf8(app->command_input[id], command, sizeof(command))) {
             status(app, "Invalid text encoding.");
+            break;
+        }
+
+        TbGdbConsoleView_t review = tb_session_console_view(app->debugger);
+        if (review.qualification != TB_GDB_GUARD_DISQUALIFIED) {
+            if (tb_session_console_review(app->debugger, command)) {
+                app->console_review_pane = id;
+                app->console_review_insert = app->field_insert;
+                for (int i = 0; i < app->count; ++i) {
+                    if (app->controls[i].kind == COMMAND_FIELD && app->controls[i].pane == id) {
+                        app->popup.trigger = app->controls[i];
+                        break;
+                    }
+                }
+                app->console_review_offset = 0;
+                app->console_review_location = 0;
+                app->console_review_locations = false;
+                app->console_review_pending = false;
+                page(app, CONSOLE_REVIEW);
+            } else {
+                status(app, tb_session_message(app->debugger));
+            }
             break;
         }
 
@@ -14988,11 +15493,13 @@ static void key_event(App_t *app, wint_t key, bool special)
 
 static size_t symbol_ui_bytes(const App_t *app)
 {
-    /* Native rows share the existing Variables allocation. Charge that owned
-     * capacity once rather than leaving its bookkeeping outside the ceiling. */
+    /* Native consumers share these model allocations. Charge retained capacity
+     * once, including existing rows, rather than excluding their bookkeeping. */
     return sizeof(app->symbols) + sizeof(app->input) + sizeof(TbSymbolPreparedFact_t *) +
            sizeof(app->transfer.destinations) + sizeof(app->transfer.native_definition) +
-           tb_variables_storage_bytes() + tb_memory_storage_bytes();
+           sizeof(app->native_source) + sizeof(app->native_break_selected) + sizeof(app->native_break_page) +
+           tb_variables_storage_bytes() + tb_memory_storage_bytes() +
+           tb_code_storage_bytes() + tb_break_storage_bytes();
 }
 
 
@@ -15030,6 +15537,8 @@ static bool shutdown_symbols(App_t *app)
 {
     tb_symbol_prepared_release(app->transfer.native);
     app->transfer.native = NULL;
+    tb_symbol_prepared_release(app->native_source.source);
+    app->native_source.source = NULL;
     if (!app->symbols.browser)
         return true;
 
@@ -15324,6 +15833,10 @@ int tb_tui_run(bool demo)
         }
 
         frame_display_clear(&app);
+        for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+            if (app.symbols.panes[i])
+                app.symbols.panes[i]->watch_pending = false;
+        }
         if (app.debugger) {
             tb_session_close(app.debugger);
             while (tb_session_active(app.debugger)) {
@@ -15331,6 +15844,7 @@ int tb_tui_run(bool demo)
                 (void)symbol_service(&app);
             }
             (void)tb_session_destroy(app.debugger);
+            app.live = false;
         }
         bool symbol_cleaned = shutdown_symbols(&app);
         char pending_storage[128] = "";

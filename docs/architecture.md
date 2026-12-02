@@ -1960,8 +1960,14 @@ The default frontend supplies no qualified live adapter.
 Memory drafts, exact reviewed transfers and an explicit Go path using the same
 runtime guards and Memory scheduler. Drafts, active configuration and displayed
 samples are distinct. Native reads require complete ordinary-range authorization
-and bypass the ordinary address-only cache. Exact Source/DSO actions retain their
-separate consumer gate. See the [authoritative contract](native-symbol-engine.md#runtime-preparation-foundation-se12)
+and bypass the ordinary address-only cache.
+[SE15](native-symbol-engine.md#native-sourceactions-and-console-implementation-se15)
+adds managed exact-location breakpoint sets, qualified Source/code consumers and
+controller-owned Console review. The installation ledger owns backend IDs
+separately from logical intent; final dispatch checks evidence and retirement
+fences. Generic interpreter execution is rejected in favor of typed frontend
+operations or explicit arbitrary-Console authorization. No default live producer
+is qualified. See the [authoritative contract](native-symbol-engine.md#runtime-preparation-foundation-se12)
 and [verification coverage](testing.md#native-runtime-preparation-se12).
 
 ### Event loop and text rendering

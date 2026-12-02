@@ -27,15 +27,21 @@ static bool eligible(TbSymbolPreparedRequest_t request)
         location.kind > TB_SYMBOL_PREPARE_DATA)
         return false;
 
-    if (request.action == TB_SYMBOL_PREPARE_SOURCE)
-        return location.kind == TB_SYMBOL_PREPARE_RECORDED_SOURCE && location.path && location.line &&
-               location.line <= INT32_MAX && tb_symbol_record_valid(&location.source_record) &&
+    bool source = request.action == TB_SYMBOL_PREPARE_SOURCE;
+    bool compiled = request.action == TB_SYMBOL_PREPARE_BREAKPOINT &&
+                    location.kind == TB_SYMBOL_PREPARE_CODE && location.path;
+    if (source || compiled)
+        return (compiled || location.kind == TB_SYMBOL_PREPARE_RECORDED_SOURCE) &&
+               location.path && location.line && location.line <= INT32_MAX &&
+               tb_symbol_record_valid(&location.source_record) &&
                location.source_record.kind == TB_SYMBOL_RECORD_DIE &&
-               location.source_record.content_id == location.record.content_id;
-    if (location.path || location.line || location.source_derivation ||
-        location.source_record.kind != TB_SYMBOL_RECORD_INVALID || location.source_record.content_id ||
-        location.source_record.section_index || location.source_record.unit_offset ||
-        location.source_record.record_offset || location.kind == TB_SYMBOL_PREPARE_RECORDED_SOURCE)
+               location.source_record.content_id == location.record.content_id &&
+               (!compiled || !location.operation_index);
+    if (location.path || location.line || location.source_derivation || location.source_row ||
+        location.operation_index || location.source_record.kind != TB_SYMBOL_RECORD_INVALID ||
+        location.source_record.content_id || location.source_record.section_index ||
+        location.source_record.unit_offset || location.source_record.record_offset ||
+        location.kind == TB_SYMBOL_PREPARE_RECORDED_SOURCE)
         return false;
     if (request.action == TB_SYMBOL_PREPARE_DISASSEMBLY || request.action == TB_SYMBOL_PREPARE_BREAKPOINT)
         return location.kind == TB_SYMBOL_PREPARE_CODE;
@@ -111,6 +117,17 @@ TbSymbolOutcome_e tb_symbol_prepared_publish(TbSymbolPrepared_t *owner, TbSymbol
         else
             supported = supported || (claims[i].kind == TB_SYMBOL_CLAIM_LOCATION &&
                                       claims[i].selector == (uint64_t)request.location.kind);
+    }
+    if (request.action == TB_SYMBOL_PREPARE_BREAKPOINT && request.location.path) {
+        bool compiled = false;
+        for (size_t i = 0; i < count; ++i) {
+            compiled = compiled ||
+                (claims[i].kind == TB_SYMBOL_CLAIM_COMPILED_LINE &&
+                 claims[i].coverage == TB_SYMBOL_CLAIM_COMPLETE &&
+                 tb_symbol_record_equal(&claims[i].record, &request.location.record) &&
+                 claims[i].selector == request.location.source_row);
+        }
+        supported = supported && compiled;
     }
     if (request.scalar) {
         bool scalar_supported = false;

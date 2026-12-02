@@ -216,4 +216,30 @@ copied to a Memory draft. Call Stack offers frame selection, cached details,
 explicit arguments and a frame-address Disassembly draft; arguments require
 selecting that inspection frame first. Disassembly draft submission requests code
 through the existing bounded path and never changes the program counter. Exact
-native compiled Source/symbol transfers remain the F07 consumer contract.
+native Source/symbol actions use independently qualified profiles; their
+consumer implementation does not establish F07 acceptance.
+
+## Exact native code actions
+
+Symbols offers exact code breakpoint intent and selected-code Disassembly actions.
+Recorded Source options include an exact compiled breakpoint set and run-to.
+These actions never fall back to a bare symbol name or GDB Source lookup. Nearby
+compiled lines require explicit confirmation, and a compiled line can produce
+several managed locations with independent status and ignore counts.
+
+Breakpoints Options → Exact native breakpoint intent / installations exposes the
+retained selection, per-member installation outcomes, retirement and explicit
+reconciliation. Retiring a set preserves its logical intent; forgetting requires
+confirmed retirement or an unavailable, uninstalled selection. Generic condition
+and enable edits do not bypass native ownership checks. Native ignore-count
+changes reverify ownership and the disabled/configured installation before enabling.
+
+No default live native profile is qualified. Missing compiled-row or runtime
+proof remains visibly unavailable; an inert breakpoint selection performs no
+lookup, target read or installation. Existing GDB-backed Source/Disassembly
+workflows remain available. A qualified native Disassembly action reads one
+bounded code window without evaluating an expression or changing execution;
+further native reads require an explicit current selection. A native Disassembly
+listing does not authorize new row-level breakpoint/run-to locations; select exact
+code in Symbols or Source instead. See the
+[consumer contracts](../native-symbol-engine.md#native-sourceactions-and-console-implementation-se15).

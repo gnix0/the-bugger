@@ -217,7 +217,7 @@ actions and F07 acceptance remain separate.
 
 | Foundation group | Capability and consumer dependency | Status |
 |---|---|---|
-| D04 | Bounded MI rejection recovery before live integration acceptance | Implemented for explicitly eligible Source catalogs and disassembly; [focused verification](validation.md#d04-bounded-mi-rejection-recovery--2026-12-02) recorded; full host validation pending |
+| D04 | Bounded MI rejection recovery before live integration acceptance | Implemented for explicitly eligible Source catalogs and disassembly; [host verification complete](validation.md#d04-host-delivery-closeout--2026-12-02) |
 | SE01 | Checked readers, physical record coordinates and streaming SHA-256 | Implemented; local verification recorded; integration review pending |
 | SE02 | Supervised helper | Transport, scheduling, process supervision and lazy event-loop integration implemented; artifact/decoder operations follow in their own gates |
 | SE03 | Retained-artifact ownership | In progress: supervised acquisition, bounded reflink fallback and frontend ownership/lease/sharing components integrated; SE11 supplies explicit Open; acquisition-profile qualification remains |
@@ -232,7 +232,7 @@ actions and F07 acceptance remain separate.
 | SE12 | Runtime preparation | Implemented: inert exact-location facts, independently retained evidence, section/instance binding ownership and final transmission guards. [Host validation complete](validation.md#se12-host-delivery-closeout--2026-12-02); qualified live adapters and consumer acceptance remain separate. |
 | SE13 | Native Watches | Implemented: inert exact definitions, bounded scalar metadata/codec, qualified byte adapter and guarded Review/Apply/Verify consumer. [Host verification complete](validation.md#se13-host-delivery-closeout--2026-12-02). No default live adapter is qualified. |
 | SE14 | Native Memory drafts | Implemented: inert pane-local drafts, reviewed exact transfers and guarded explicit Go through a qualified adapter. [Host verification complete](validation.md#se14-host-delivery-closeout--2026-12-02). No default live adapter is qualified. |
-| SE15 | Exact Source actions and guarded Console/DSO integration | Planned |
+| SE15 | Exact Source actions and guarded Console/DSO integration | Implemented consumer contracts and Console review; [focused verification](validation.md#se15-sourceactions-and-console--2026-12-02), final host validation and acceptance pending. No default live profile is qualified. |
 | SE16 | Inert native-intent setup compatibility | Planned |
 | F07 | Consumer and safety acceptance after applicable foundations | Planned; separate feature gate |
 

@@ -60,6 +60,12 @@ TbSymbolOutcome_e tb_symbol_runtime_image_binding(const TbSymbolRuntimeImages_t 
 bool tb_symbol_runtime_image_current(const TbSymbolRuntimeImages_t  *owner,
                                      const TbSymbolRuntimeBinding_t *binding,
                                      TbSymbolRuntimeContext_t        current);
+/* Persistent installation identity only, including while running. Ignores the
+ * stopped flag and stop/frame selection; still requires the exact receipt,
+ * process, target, instance and mapping epoch. Never use this in place of
+ * current stopped resolution or an access/dispatch authorization check. */
+bool tb_symbol_runtime_image_instance_current(const TbSymbolRuntimeImages_t *owner,
+    const TbSymbolRuntimeBinding_t *binding, TbSymbolRuntimeContext_t current);
 void tb_symbol_runtime_image_withdraw(TbSymbolRuntimeImages_t *owner, uint64_t identity);
 void tb_symbol_runtime_images_close(TbSymbolRuntimeImages_t *owner, uint64_t context);
 /* Session loss, loader uncertainty or failed proof reconciliation revokes all

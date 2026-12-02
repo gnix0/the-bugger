@@ -11,6 +11,7 @@ struct tb_setup_capture {
     size_t          retained_count;
     size_t          native_omissions;
     size_t          memory_omissions;
+    size_t          breakpoint_omissions;
     uint64_t        panes[TB_MAX_PANES];
     uint64_t        watches[TB_SETUP_WATCHES];
     uint64_t        breaks[TB_SETUP_BREAKS];
@@ -54,6 +55,12 @@ void tb_setup_capture_destroy(TbSetupCapture_t *c)
 size_t tb_setup_capture_native_omissions(const TbSetupCapture_t *capture)
 {
     return capture ? capture->native_omissions : 0;
+}
+
+
+size_t tb_setup_capture_breakpoint_omissions(const TbSetupCapture_t *capture)
+{
+    return capture ? capture->breakpoint_omissions : 0;
 }
 
 
@@ -312,6 +319,7 @@ bool tb_setup_capture_update(TbSetupCapture_t *c, const TbLayout_t *layout, cons
     memcpy(c->watches, watch_keys, sizeof(c->watches));
     c->native_omissions = native_omissions;
     c->memory_omissions = memory_omissions;
+    c->breakpoint_omissions = tb_break_native_omissions(breakpoints);
     memcpy(c->breaks, break_keys, sizeof(c->breaks));
 
     return c->saved || tb_setup_capture_saved(c);
@@ -383,6 +391,7 @@ bool tb_setup_capture_restore(TbSetupCapture_t *c, const TbSetup_t *s, TbLayout_
     c->retained_count = s->break_count;
     c->native_omissions = 0;
     c->memory_omissions = 0;
+    c->breakpoint_omissions = 0;
     *c->current       = *s;
     memset(c->breaks, 0, sizeof(c->breaks));
     memset(c->watches, 0, sizeof(c->watches));

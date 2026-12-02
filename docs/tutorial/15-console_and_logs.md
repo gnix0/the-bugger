@@ -27,6 +27,25 @@ Ordinary fields accept `q`, digits and movement aliases literally. Use Left/Righ
 
 There is no command history or multiline command editor. Paste normalizes line breaks to spaces rather than running a sequence of commands. Submit separate commands deliberately.
 
+Before the first arbitrary command in a GDB process, Send opens a review of the
+exact command and permanently disabling the guarded native DSO breakpoint
+profile. This warning appears even with zero guarded installations. Cancel or
+Escape sends nothing and keeps the draft. Approve explicitly to proceed. Longer
+commands have byte pages; the escaped preview never changes the submitted bytes.
+
+Opening review leaves debugging and pending work alone. If relevant state changes,
+refresh the review before approval. Approval retires only proven owned guarded
+installations before authorizing transmission. If retirement requires a stopped
+target, stop explicitly and retry; review never interrupts or resumes it. Failed
+or uncertain retirement blocks transmission. Cancelling after retirement begins
+does not undo changes or reinstall breakpoints.
+
+After authorization, this GDB process stays disqualified even if enqueue fails or
+GDB rejects the command. Further commands use ordinary Console eligibility;
+restoring the guarded profile requires starting a fresh frontend-configured GDB
+process. Reconnect, reset and symbol reload do not requalify it. This does not
+disable ordinary debugger operations or offline native metadata browsing.
+
 ## Useful examples
 
 Enter these in Console, not your Linux shell:

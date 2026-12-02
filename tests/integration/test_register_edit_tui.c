@@ -165,6 +165,7 @@ int main(int argc, char **argv)
     test_terminal_lower(&term, 2, true);
     test_terminal_click_input(&term, "Send");
     test_terminal_send(&term, vim ? "istart\r" : "start\r");
+    test_terminal_console_authorize(&term, true);
     test_terminal_lower(&term, 2, false);
     test_terminal_expect(&term, "LIVE | registers");
     test_terminal_pump(&term, 400);

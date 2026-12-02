@@ -110,6 +110,17 @@ static void inline_console(TestTerminal *term)
     /* Printable navigation letters/digits remain text; Backspace edits locally. */
     test_terminal_send(term, "\025echo hjklq123[]X\177\\n");
     test_terminal_click(term, "Send");
+    test_terminal_expect(term, "Guarded installations: 0");
+    CHECK(!test_terminal_find(term, "[gdb] hjklq123[]", NULL, NULL));
+    test_terminal_resize(term, 20, 80);
+    test_terminal_expect(term, "frontend-configured");
+    test_terminal_expect(term, "session.");
+    test_terminal_send(term, "\033");
+    test_terminal_expect(term, "echo hjklq123[]");
+    CHECK(!test_terminal_find(term, "[gdb] hjklq123[]", NULL, NULL));
+    test_terminal_resize(term, 44, 140);
+    test_terminal_send(term, "\r");
+    test_terminal_console_authorize(term, true);
     test_terminal_expect(term, "[gdb] hjklq123[]");
     CHECK(test_terminal_input(term, "Send", &x, &y));
     CHECK(strstr(term->cells[y], "hjklq123") == NULL);

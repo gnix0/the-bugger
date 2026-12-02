@@ -106,6 +106,11 @@ bool tb_gdb_request_guarded(TbGdb_t *gdb, const char *operation, const char *con
     TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token,
     tb_gdb_dispatch_guard_fn guard, void *guard_context);
 
+/* The same final guard with D04's narrowly eligible result-rejection envelope. */
+bool tb_gdb_request_rejectable_guarded(TbGdb_t *gdb, const char *operation,
+    const char *const args[], size_t count, TbGdbScope_e scope, uint64_t cookie,
+    unsigned timeout_ms, uint64_t *token, tb_gdb_dispatch_guard_fn guard, void *guard_context);
+
 /* Reserve an idle connection for one owner of an untagged stream transaction.
  * Other public requests fail without enqueueing until that owner releases it.
  * Acquire/release outside callbacks; shutdown and a new session remain usable. */
@@ -137,5 +142,91 @@ pid_t tb_gdb_pid(const TbGdb_t *gdb);
 int tb_gdb_mi_version(const TbGdb_t *gdb);
 size_t tb_gdb_pending(const TbGdb_t *gdb);
 uint64_t tb_gdb_now_ms(void);
+
+typedef enum {
+    TB_GDB_CLI_NONE,
+    TB_GDB_CLI_SOURCE_SET,
+    TB_GDB_CLI_SOURCE_CLEAR,
+    TB_GDB_CLI_HALT,
+    TB_GDB_CLI_RESUME,
+    TB_GDB_CLI_RESET_HALT,
+    TB_GDB_CLI_FLUSH_REGISTERS,
+    TB_GDB_CLI_KILL,
+    TB_GDB_CLI_MMIO_READ,
+    TB_GDB_CLI_ARBITRARY
+} TbGdbCliKind_e;
+
+typedef struct {
+    TbGdbCliKind_e kind;
+    const char    *first;
+    const char    *second;
+    uint64_t       address;
+    unsigned       width;
+} TbGdbCliCommand_t;
+
+/* Narrow builders, not an internal/raw CLI escape hatch. first/second are
+ * source prefixes or the validated MMIO request ID/target respectively. Their
+ * enclosing consumer still owns authorization and context. Generic interpreter
+ * execution is rejected; arbitrary CLI uses the exact review transaction below. */
+bool tb_gdb_cli_request(TbGdb_t *gdb, TbGdbCliCommand_t command, TbGdbScope_e scope, uint64_t cookie,
+                        unsigned timeout_ms, uint64_t *token);
+
+typedef enum { TB_GDB_GUARD_QUALIFIED, TB_GDB_GUARD_SUSPENDED, TB_GDB_GUARD_DISQUALIFIED } TbGdbGuardState_e;
+
+typedef struct {
+    uint64_t revision;
+    size_t   installed;
+    size_t   pending;
+    bool     uncertain;
+    bool     fenced;
+} TbGdbGuardInventory_t;
+
+/* One exact native-installation owner per process. begin atomically fences the
+ * reviewed revision and starts only its proven retirement; no implicit stop or
+ * resume. view is pure. Hooks and their owner outlive every transaction. */
+typedef TbGdbGuardInventory_t (*tb_gdb_guard_view_fn)(void *context);
+typedef bool (*tb_gdb_guard_begin_fn)(void *context, uint64_t revision);
+typedef bool (*tb_gdb_guard_dispatch_fn)(void *context);
+
+typedef struct {
+    tb_gdb_guard_view_fn     view;
+    tb_gdb_guard_begin_fn    begin;
+    tb_gdb_guard_dispatch_fn dispatch;
+    void                    *context;
+} TbGdbGuardHooks_t;
+
+typedef enum {
+    TB_GDB_CONSOLE_NONE,
+    TB_GDB_CONSOLE_REVIEW,
+    TB_GDB_CONSOLE_STALE,
+    TB_GDB_CONSOLE_RETIRING,
+    TB_GDB_CONSOLE_AUTHORIZED,
+    TB_GDB_CONSOLE_FAILED
+} TbGdbConsoleState_e;
+
+typedef struct {
+    TbGdbConsoleState_e   state;
+    TbGdbGuardState_e     qualification;
+    TbGdbGuardInventory_t inventory;
+    uint64_t              identity;
+    const char           *command;
+    const char           *reason;
+} TbGdbConsoleView_t;
+
+bool tb_gdb_guard_hooks(TbGdb_t *gdb, TbGdbGuardHooks_t hooks);
+bool tb_gdb_guard_unhook(TbGdb_t *gdb, void *context);
+void tb_gdb_guard_configured(TbGdb_t *gdb);
+TbGdbGuardState_e tb_gdb_guard_state(const TbGdb_t *gdb);
+void tb_gdb_guard_suspend(TbGdb_t *gdb);
+bool tb_gdb_guard_reconciled(TbGdb_t *gdb);
+bool tb_gdb_console_review(TbGdb_t *gdb, const char *command);
+TbGdbConsoleView_t tb_gdb_console_view(const TbGdb_t *gdb);
+bool tb_gdb_console_approve(TbGdb_t *gdb, uint64_t identity);
+void tb_gdb_console_advance(TbGdb_t *gdb);
+void tb_gdb_console_cancel(TbGdb_t *gdb);
+/* Authorization permanently disqualifies before enqueue, even if enqueue or
+ * later execution fails. Send consumes one exact authorized transaction. */
+bool tb_gdb_console_send(TbGdb_t *gdb, uint64_t identity, uint64_t cookie, unsigned timeout_ms,
+                         uint64_t *token);
 
 #endif // THE_BUGGER_GDB_CONTROLLER_H

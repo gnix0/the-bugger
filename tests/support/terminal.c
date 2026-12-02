@@ -473,6 +473,19 @@ void test_terminal_expect(TestTerminal *term, const char *text)
     CHECK(false);
 }
 
+void test_terminal_console_authorize(TestTerminal *term, bool keyboard)
+{
+    test_terminal_expect(term, "Guarded installations: 0");
+    test_terminal_expect(term, "permanently disables");
+    test_terminal_expect(term, "frontend-configured");
+    test_terminal_expect(term, "session.");
+    if (keyboard)
+        test_terminal_send(term, "\t\r");
+    else
+        test_terminal_click(term, "[ Authorize ]");
+}
+
+
 void test_terminal_click(TestTerminal *term, const char *text)
 {
     test_terminal_expect(term, text);

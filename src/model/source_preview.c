@@ -925,6 +925,17 @@ bool tb_source_preview_view(const TbSourcePreview_t *owner, TbSourcePreviewView_
 }
 
 
+TbSymbolEvidenceFact_t *tb_source_preview_support(const TbSourcePreview_t *owner, uint64_t snapshot)
+{
+    TbSourcePreviewView_t view;
+    if (!tb_source_preview_view(owner, &view) || view.historical || view.raw.identity != snapshot ||
+        !tb_symbol_evidence_retain(owner->published->support))
+        return NULL;
+
+    return owner->published->support;
+}
+
+
 bool tb_source_preview_line(const TbSourcePreview_t *owner, size_t ordinal, TbSymbolMatchText_t *line)
 {
     if (!owner || !line || !owner->published || owner->published->hidden ||

@@ -171,7 +171,7 @@ int main(int argc, char **argv)
     test_terminal_expect(&t, "Executable / ELF"); test_terminal_send(&t, "\t\025"); test_terminal_send(&t, argv[2]);
     test_terminal_click(&t, "Review session"); test_terminal_click(&t, "Start native");
     test_terminal_expect(&t, "LIVE | Loaded"); test_terminal_lower(&t, 2, true); test_terminal_click_input(&t, "Send");
-    test_terminal_send(&t, "start\r"); test_terminal_expect(&t, "LIVE | registers");
+    test_terminal_send(&t, "start\r"); test_terminal_console_authorize(&t, false); test_terminal_expect(&t, "LIVE | registers");
     test_terminal_lower(&t, 0, true);
     test_terminal_expect(&t, "Enter memory address...");
     test_terminal_click_input(&t, "Go");

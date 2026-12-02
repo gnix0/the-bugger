@@ -208,7 +208,9 @@ static void native_workflow(const char *binary, const char *fixture)
         test_terminal_send(&term, "\t");
         CHECK(i < 199);
     }
-    keys(&term, "start\r", "LIVE | Stopped");
+    keys(&term, "start\r", "Guarded installations: 0");
+    test_terminal_console_authorize(&term, true);
+    test_terminal_expect(&term, "LIVE | Stopped");
     keys(&term, "\0335", "Locals");
     keyboard_control(&term, "Watches");
     keyboard_control(&term, "+ Watch");

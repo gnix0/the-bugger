@@ -5014,3 +5014,48 @@ layouts. Without a qualified live adapter, Go must remain unavailable. With a
 separately qualified test profile, Go must require the complete authorized
 ordinary range and reject declared MMIO without generic byte access. Relative
 native paging and native byte mutation remain explicitly unsupported.
+
+## Native Source actions and Console (SE15)
+
+```sh
+make test-native-break test-controller
+make build/test-code build/test-mmio build/fake-mi
+build/test-code "$PWD/build/fake-mi"
+build/test-mmio "$PWD/build/fake-mi"
+```
+
+The native action harness uses authored immutable code/Source facts and a
+controlled MI peer. It checks complete managed sets, disabled configuration and
+verification before enable, per-member ignore counts, zero-operation unavailable
+intent, nearby-line confirmation, exact bounded Disassembly without evaluation,
+proof withdrawal and preservation of prior listings. It also exercises resource
+failure, pending-work fencing, cancelled retirement, running-state refusal,
+run-to cleanup, unknown IDs, conflicting ownership, incomplete inventories and
+preservation of unrelated breakpoints. References and prepared-account charges
+must return to zero after teardown.
+
+Controller coverage includes generic interpreter rejection, typed frontend CLI,
+review without mutation, stale reviews, zero-installation disqualification,
+retirement fencing, late installation prevention and final transmission checks.
+Authorizing arbitrary transmission is irreversible even if enqueue fails.
+Existing Code/MMIO and native Watch/Memory harnesses regress their independent
+contracts; typed frontend operations do not acquire arbitrary Console provenance.
+
+The native Console PTY scenario checks first-command review, cancellation without
+execution, draft/focus preservation, keyboard approval, 80×20 resizing and real
+tmux. Keyboard-only debugging and custom/Vim bindings cover the same review path.
+These are automated terminal scenarios, not a maintainer visual acceptance claim.
+
+For visual review, open a native session and enter a Console command. Expect the
+permanent-disqualification warning with zero installations. Cancel, verify the
+unchanged draft, submit again and approve deliberately. Inspect command byte pages
+for a long command. With a separately qualified native action producer, inspect
+managed member identities and outcomes in Breakpoints, compare the Console
+Locations pages, decline a review, then test confirmed retirement. Attempt approval
+while running: it must require an explicit stop/retry without interrupt/resume.
+Exercise failed retirement and stale reviews while preserving unrelated breakpoints.
+
+Authored receipts do not qualify a production Source-row provider, loader profile,
+GDB version, remote adapter or physical target. No live native profile is enabled
+by default. Native setup serialization remains SE16; release/F07 acceptance still
+requires the complete consumer, backend and physical-target matrix.

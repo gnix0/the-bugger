@@ -128,6 +128,10 @@ TbSymbolOutcome_e tb_symbol_browser_prepare_outcome(const TbSymbolBrowser_t *bro
 TbSymbolOutcome_e tb_symbol_browser_prepare_source(TbSymbolBrowser_t *browser,
     TbSymbolBrowserPosition_t position, TbSymbolPreparedFact_t **fact);
 
+/* Exact current Source snapshot selection; never substitutes the latest detail row. */
+TbSymbolOutcome_e tb_symbol_browser_prepare_preview(TbSymbolBrowser_t *browser, size_t pane,
+    uint64_t snapshot, TbSymbolPreparedFact_t **fact);
+
 /* Explicit native Source browsing into an independently owned destination.
  * A NULL local_path uses the exact recorded absolute path; a supplied complete
  * path is a reviewed local mapping. No debugger Source selection or live action. */
