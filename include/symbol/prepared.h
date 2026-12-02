@@ -71,6 +71,9 @@ TbSymbolOutcome_e tb_symbol_prepared_publish(TbSymbolPrepared_t *owner, TbSymbol
                                              TbSymbolPreparedFact_t **fact);
 /* Shared account for consumer-owned plans retaining this fact; no new budget
  * or access authority is created. The account outlives every retained fact. */
+/* Derive only Memory intent from an already validated data selection. Shares
+ * exact location evidence, grants no binding/access and performs no I/O. */
+TbSymbolPreparedFact_t *tb_symbol_prepared_memory(TbSymbolPreparedFact_t *fact);
 TbSymbolBudget_t *tb_symbol_prepared_account(const TbSymbolPreparedFact_t *fact);
 bool tb_symbol_prepared_retain(TbSymbolPreparedFact_t *fact);
 void tb_symbol_prepared_release(TbSymbolPreparedFact_t *fact);

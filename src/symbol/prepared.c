@@ -226,3 +226,24 @@ bool tb_symbol_prepared_claims(const TbSymbolPreparedFact_t *fact,
     TbSymbolEvidencePlan_t plan;
     return tb_symbol_evidence_view(fact->support, &plan, claims, count);
 }
+
+
+TbSymbolPreparedFact_t *tb_symbol_prepared_memory(TbSymbolPreparedFact_t *fact)
+{
+    TbSymbolPreparedView_t view;
+    if (!tb_symbol_prepared_view(fact, &view) || view.location.kind != TB_SYMBOL_PREPARE_DATA ||
+        (view.action != TB_SYMBOL_PREPARE_MEMORY && view.action != TB_SYMBOL_PREPARE_WATCH))
+        return NULL;
+    if (view.action == TB_SYMBOL_PREPARE_MEMORY)
+        return tb_symbol_prepared_retain(fact) ? fact : NULL;
+
+    TbSymbolPreparedFact_t *memory = NULL;
+    if (tb_symbol_prepared_publish(fact->owner, (TbSymbolPreparedRequest_t) {
+        .location = view.location,
+        .action   = TB_SYMBOL_PREPARE_MEMORY,
+        .support  = fact->support
+    }, &memory) != TB_SYMBOL_SUCCESS)
+        return NULL;
+
+    return memory;
+}

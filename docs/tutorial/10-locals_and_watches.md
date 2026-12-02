@@ -62,7 +62,7 @@ Ordinary expression Watches continue to work independently.
 
 Session shutdown preserves this selection intent without live authority.
 Native definitions are not yet saved by the expression-only setup schema: Save
-review warns about omissions and offers **Save without native Watches**.
+review warns about omissions and offers **Save without native intent**.
 
 ## Expand a structure, array or pointer
 

@@ -166,7 +166,9 @@ $(BUILD_DIR)/code-fixture-relocated: tests/fixtures/native/relocated/main.c test
 
 fixtures: $(BUILD_DIR)/code-fixture $(BUILD_DIR)/code-fixture-optimized $(BUILD_DIR)/code-fixture-stripped $(BUILD_DIR)/code-fixture-cpp $(BUILD_DIR)/code-fixture-relocated
 
-NATIVE_WATCH_OBJECTS = $(BUILD_DIR)/src/model/native_watch.o $(addprefix $(BUILD_DIR)/src/symbol/,prepared.o runtime.o runtime_images.o evidence.o scalar.o scalar_decimal.o artifact.o admission.o budget.o identity.o reader.o companion.o companion_receipt.o companion_metadata.o)
+SYMBOL_RUNTIME_OBJECTS = $(addprefix $(BUILD_DIR)/src/symbol/,prepared.o runtime.o runtime_images.o evidence.o scalar.o scalar_decimal.o artifact.o admission.o budget.o identity.o reader.o companion.o companion_receipt.o companion_metadata.o)
+
+NATIVE_WATCH_OBJECTS = $(BUILD_DIR)/src/model/native_watch.o $(SYMBOL_RUNTIME_OBJECTS)
 
 NATIVE_OBJECTS = $(BUILD_DIR)/src/session/paths.o $(BUILD_DIR)/src/session/native.o $(BUILD_DIR)/src/session/session.o $(BUILD_DIR)/src/session/openocd.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/registers.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/stack.o $(BUILD_DIR)/src/model/variables.o $(NATIVE_WATCH_OBJECTS)
 
@@ -254,10 +256,10 @@ test: $(BUILD_DIR)/test-browse $(BUILD_DIR)/test-monitor
 
 test: $(BUILD_DIR)/test-images
 
-$(BUILD_DIR)/test-breakpoints: $(BUILD_DIR)/tests/integration/test_breakpoints.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o
+$(BUILD_DIR)/test-breakpoints: $(BUILD_DIR)/tests/integration/test_breakpoints.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o $(SYMBOL_RUNTIME_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
-$(BUILD_DIR)/test-setup-breakpoints: $(BUILD_DIR)/tests/integration/test_setup_breakpoints.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o
+$(BUILD_DIR)/test-setup-breakpoints: $(BUILD_DIR)/tests/integration/test_setup_breakpoints.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o $(SYMBOL_RUNTIME_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 test: $(BUILD_DIR)/test-setup-breakpoints
@@ -288,7 +290,7 @@ test-native: test-m09-native
 
 -include $(BUILD_DIR)/tests/integration/test_registers.d $(BUILD_DIR)/tests/integration/test_registers_native.d $(BUILD_DIR)/tests/integration/test_registers_tui.d
 
-$(BUILD_DIR)/test-memory: $(BUILD_DIR)/tests/integration/test_memory.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o
+$(BUILD_DIR)/test-memory: $(BUILD_DIR)/tests/integration/test_memory.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o $(SYMBOL_RUNTIME_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 test: $(BUILD_DIR)/test-memory
@@ -391,7 +393,7 @@ test-m08-native: $(BUILD_DIR)/test-break-tui
 test-native: test-m08-native
 
 # Separate artifacts keep instrumentation out of the normal executable.
-$(BUILD_DIR)/test-watchpoints: $(BUILD_DIR)/tests/integration/test_watchpoints.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o
+$(BUILD_DIR)/test-watchpoints: $(BUILD_DIR)/tests/integration/test_watchpoints.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o $(SYMBOL_RUNTIME_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 .PHONY: test-m12-model
@@ -747,7 +749,7 @@ $(BUILD_DIR)/test-mmio: $(BUILD_DIR)/tests/integration/test_mmio.o $(BUILD_DIR)/
 
 test: $(BUILD_DIR)/test-mmio
 
-$(BUILD_DIR)/test-mmio-memory: $(BUILD_DIR)/tests/integration/test_mmio_memory.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o
+$(BUILD_DIR)/test-mmio-memory: $(BUILD_DIR)/tests/integration/test_mmio_memory.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o $(SYMBOL_RUNTIME_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 test: $(BUILD_DIR)/test-mmio-memory
@@ -2245,3 +2247,9 @@ test-native-watch: $(BUILD_DIR)/test-native-watch $(BUILD_DIR)/fake-mi
 
 test: test-native-watch
 -include $(BUILD_DIR)/tests/integration/test_native_watch.d
+
+.PHONY: test-native-memory
+test-native-memory: $(BUILD_DIR)/test-native-watch $(BUILD_DIR)/fake-mi
+	TB_NATIVE_MEMORY_ONLY=1 $(BUILD_DIR)/test-native-watch $(abspath $(BUILD_DIR)/fake-mi)
+
+test: test-native-memory

@@ -11263,3 +11263,64 @@ SE13 host verification is complete. This does not qualify the default frontend
 for live native Watch access, establish new hosted CI or human visual results,
 or replace physical ARM/Xtensa/RISC-V release validation. Live backend proof
 production, remaining consumers and F07 acceptance retain their separate gates.
+
+
+## SE14 native Memory implementation — 2026-12-02
+
+Implemented separate native/expression Memory drafts, exact Symbols/Watch
+transfers, reviewed destination replacement and a guarded explicit native Go
+consumer. The frontend charges shared Memory storage once; native facts and
+runtime ownership remain within their existing accounts. No default live adapter
+is qualified, and neither transfer nor navigation grants access permission.
+
+Focused evidence is retained locally in `build/se14-work-20261202/`. The host and
+tools match the preceding SE13 record. Maintained regression checks cover:
+
+- `make test-native-memory test-native-watch`: independent pane drafts, failed
+  replacement preserving prior intent, exhausted prepared capacity, transfer
+  without configuration/evaluation/read, current complete ordinary-range consent,
+  exact byte reads, queued revocation, target-unit capability loss, seven
+  malformed/partial reply modes, declared-MMIO exclusion, mode transitions and running-target transfer. Session
+  reset retains exact native intent without restoring an adapter or authority.
+  Setup capture omits native Memory/Watch intent while preserving ordinary
+  expressions. Owned model/fact/guard storage returns to zero.
+- `make test-m10-model test-setup-capture`: ordinary Memory parsing, authorization,
+  cache, partial/error/stale behavior, independent views and setup compatibility.
+- `make test-m10-native`: real-GDB ordinary Memory behavior, target-endian
+  presentation, paging/unmapped ranges, explicit refresh, input editing,
+  independent drafts, resize and terminal cleanup.
+- `make test-symbol-browser-tui test-symbol-browser-tmux`: exact Symbols and
+  native Watch transfers, reviewed destination replacement/reveal, keyboard,
+  mouse, Vim/custom bindings, narrow layouts and tmux. Outgoing traffic checks
+  reject expression evaluation, target reads/writes and execution during these
+  metadata interactions. This is automated terminal coverage, not human visual
+  acceptance.
+
+The native Memory and Watch harnesses passed ASan/UBSan with Clang:
+
+```sh
+make CC=clang BUILD_DIR=build/se14-sanitize-20261202 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS=-fsanitize=address,undefined test-native-memory test-native-watch
+```
+
+Development checks exposed an active-tab versus keyboard-focus ambiguity in the
+terminal harness. Focused tab selection now requires the actual focus styling,
+rather than treating an active tab underline as focus. Native preparation also
+selects its explicit source pane before awaiting completion. Failed logs remain
+alongside corrected runs. The existing ordinary Memory/Stack paths retain their
+behavior; native relative paging and native byte mutation are explicitly
+unsupported rather than routed through an unguarded legacy path.
+
+All six affected production units passed the repository's analyzer and bugprone
+checks with warnings treated as errors under Ubuntu LLVM 18.1.3 and LLVM 23.1.5.
+The final analyzer run recorded unchanged source/header manifests throughout both
+versions. Normal `make`, `git diff --check` and 474 local documentation reference
+checks passed. The updated normal binary is `build/the-bugger`.
+
+The authored runtime receipts establish test conditions only. They do not qualify
+a production correspondence producer, ordinary memory on a device, RSP transport
+behavior or physical bus transactions. Full fresh fortified host verification,
+complete analysis/test-source compilation, hosted CI and maintainer acceptance
+remain pending. Human visual review, live-profile qualification, SE15/SE16, F07
+acceptance and the native/physical ARM/Xtensa/RISC-V release matrix remain separate.

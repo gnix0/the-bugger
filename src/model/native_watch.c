@@ -756,3 +756,11 @@ void tb_native_watch_pump(TbNativeWatch_t *watch)
     if (writing)
         watch->view.edit = TB_NATIVE_EDIT_PENDING;
 }
+
+
+TbSymbolPreparedFact_t *tb_native_watch_fact(TbNativeWatch_t *watch)
+{
+    TbSymbolPreparedView_t view;
+    return watch && tb_symbol_prepared_view(watch->fact, &view) && tb_symbol_prepared_retain(watch->fact)
+        ? watch->fact : NULL;
+}

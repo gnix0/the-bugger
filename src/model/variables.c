@@ -2168,3 +2168,26 @@ void tb_variables_pump(TbVariables_t *v)
         }
     }
 }
+
+
+TbSymbolPreparedFact_t *tb_variables_native_fact(TbVariables_t *variables, size_t row,
+    TbWatchDefinition_t *definition)
+{
+    Node_t *node = at(variables, TB_VARIABLE_WATCHES, row);
+    if (!node || !node->native || !definition)
+        return NULL;
+    TbSymbolPreparedFact_t *fact = tb_native_watch_fact(node->native);
+    TbSymbolPreparedView_t selection;
+    if (!fact || !tb_symbol_prepared_view(fact, &selection)) {
+        tb_symbol_prepared_release(fact);
+        return NULL;
+    }
+    *definition = (TbWatchDefinition_t) {
+        .identity = node->identity,
+        .kind     = TB_WATCH_NATIVE,
+        .record   = selection.location.record
+    };
+    (void)snprintf(definition->label, sizeof(definition->label), "%s", node->row.name);
+
+    return fact;
+}

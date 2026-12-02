@@ -1955,8 +1955,13 @@ partially transmitted commands retain ordinary reconciliation requirements.
 Native Watch/scalar consumers are implemented through the
 [SE13 contracts](native-symbol-engine.md#native-watch-implementation-se13), with
 discriminated definitions, independent scalar facts and guarded byte operations.
-The default frontend supplies no qualified live adapter. Memory drafts and exact Source/DSO actions remain their
-separate consumer gates. See the [authoritative contract](native-symbol-engine.md#runtime-preparation-foundation-se12)
+The default frontend supplies no qualified live adapter.
+[SE14](native-symbol-engine.md#native-memory-implementation-se14) adds pane-local
+Memory drafts, exact reviewed transfers and an explicit Go path using the same
+runtime guards and Memory scheduler. Drafts, active configuration and displayed
+samples are distinct. Native reads require complete ordinary-range authorization
+and bypass the ordinary address-only cache. Exact Source/DSO actions retain their
+separate consumer gate. See the [authoritative contract](native-symbol-engine.md#runtime-preparation-foundation-se12)
 and [verification coverage](testing.md#native-runtime-preparation-se12).
 
 ### Event loop and text rendering

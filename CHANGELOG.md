@@ -4,6 +4,12 @@
 
 ### Added
 
+- Pane-local native Memory drafts transferred from exact Symbols or Watch
+  selections, with reviewed replacement and a separate guarded Go operation.
+  Transfer never evaluates or reads; native Go requires a qualified adapter and
+  complete ordinary-range authorization. Saved setups explicitly warn about
+  omitted native intent.
+
 - Exact native Watch intent transferred from Symbols without evaluation or target
   reads, with bounded scalar metadata and local integer/enum/IEEE presentation.
   Explicit byte reads and reviewed edits require a separately qualified runtime

@@ -4954,3 +4954,36 @@ adapter. Cancel transfer, change selection during preparation and repeat in a
 narrow terminal; no stale selection may publish or trigger a target read. Save
 review must warn about omitted native definitions while retaining ordinary
 expression Watches. These steps do not establish live profile acceptance.
+
+
+## Native Memory drafts (SE14)
+
+```sh
+make test-native-memory test-native-watch
+make test-m10-model test-setup-capture
+make test-symbol-browser-tui test-symbol-browser-tmux
+```
+
+The native Memory target reuses the native selection/fake-MI harness in a separate
+Memory scenario. It checks draft-only replacement and failure preservation,
+independent panes, no default live access, full-range authorization, exact reads
+without expression evaluation, queued revocation, malformed/partial replies,
+declared-MMIO exclusion, explicit mode changes, running-target transfer and
+session retention without restoring an adapter. Shared model, fact and guard
+charges must return to zero. The setup scenario verifies native Memory and Watch
+omissions while preserving ordinary expressions.
+
+The terminal harness covers Symbols and native Watch transfers to Memory,
+destination replacement/reveal, keyboard focus, narrow rendering and tmux. Its
+traffic assertions prohibit value-producing operations during transfer and
+navigation. Existing Memory and setup harnesses regress ordinary behavior.
+Authored mapping receipts do not qualify a production adapter or physical access.
+
+For visual review, transfer a selected data definition from offline Symbols to
+Memory. Expect a native placeholder and exact draft identity, with no sample or
+read. Cancel a subsequent replacement and verify the draft remains; confirm it
+and verify other panes are unchanged. Exercise keyboard/Mouse and compact
+layouts. Without a qualified live adapter, Go must remain unavailable. With a
+separately qualified test profile, Go must require the complete authorized
+ordinary range and reject declared MMIO without generic byte access. Relative
+native paging and native byte mutation remain explicitly unsupported.

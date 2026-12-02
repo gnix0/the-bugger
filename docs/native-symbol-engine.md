@@ -2644,7 +2644,7 @@ integers; unnamed values are labelled without claiming source-language validity.
 
 Session shutdown retains native selection intent while revoking live state.
 The current expression-only saved-setup schema omits native definitions, warns in
-Save review and requires **Save without native Watches**. Ordinary definitions
+Save review and requires **Save without native intent**. Ordinary definitions
 and their identities remain compatible. Versioned native persistence remains SE16.
 
 ### Native Watch reads and edits
@@ -2668,6 +2668,63 @@ editing uses direct target-precision nearest-even decimal conversion, rejects
 finite overflow, supports explicit infinities and a documented canonical typed
 NaN, and preserves raw bits of supported exceptional representations. Locale and
 host rounding mode cannot silently change results.
+
+### Native Memory implementation (SE14)
+
+The Memory model owns a separate draft for each workspace pane. A draft is empty,
+an ordinary text expression or an exact native selection. `tb_memory_draft_expression`
+and `tb_memory_draft_native` perform no evaluation, target read, refresh, binding
+or consent change, including while running. They do not replace the displayed
+sample. Native drafts retain full physical/context identity independently of a
+label, helper lifetime or current runtime instance. Labels are bounded presentation
+text and are never submitted as expressions. Pointer transfer means pointer-object
+storage; it never requests the pointee.
+
+Symbols offers **Selected data to Memory draft (no access)**. Native Watch row
+actions offer **Copy native object storage to Memory draft (no read)**. Both reuse
+the destination review, reveal hidden/minimized destinations and retain the exact
+source selection. Review captures destination draft revisions; changed source
+identity or destination draft requires a fresh review before replacement. A native
+Watch's location evidence can derive Memory intent without adding type, binding
+or access claims. Failure retains the previous draft and never substitutes a name.
+
+The field renders native labels as placeholders. Editing text replaces the native
+draft with ordinary text; cursor movement does not. Placeholder text never enters
+the buffer, command or history. Header and cached Details distinguish unapplied
+draft identity from the displayed configuration and previously read bytes.
+
+**Go** is a separate deliberate operation. A qualified metadata-only adapter must
+supply current artifact correspondence, one selected instance and a complete
+section mapping. The existing Memory ordinary-region/access-range policy must
+independently authorize the entire requested range. Native reads cannot clip a
+request to a shorter authorized prefix or use generic bytes across declared MMIO.
+Admission and final transmission recheck exact evidence, instance, target/context,
+view revision, address width and complete authorization. No default live adapter
+is qualified; missing evidence leaves Go unavailable without expression fallback.
+
+Native Go uses the existing Memory scheduler, controller, bounded byte read and
+presentation. Reply fields must be unique and provide ordered, complete coverage;
+malformed, partial, stale or revoked replies cannot publish a fresh sample. Exact
+facts and receipt ownership remain retained through request retirement. Native
+samples are not stored in the ordinary address-only browsing cache. Relative
+paging and native Memory byte mutation remain unsupported in this initial profile;
+new drafts and explicit Go select another range. Ordinary Memory and independent
+Stack clients retain their existing behavior. Explicit MMIO-mode selection retires
+the active native byte configuration without granting consent or discarding its
+separate draft.
+
+The existing Memory range maximum remains 1,024 bytes across at most 32 workspace
+pane drafts. Complete draft labels/text are limited to 255 bytes; over-limit
+replacement fails rather than truncating actionable input. The frontend charges
+the full shared Memory model allocation once; prepared facts, copied evidence and
+runtime guards use their existing accounts. No resource ceiling is increased.
+
+Session shutdown retains native drafts while clearing adapters, runtime addresses,
+samples and permissions. Ordinary definitions retain their prior reset behavior.
+The current saved-setup schema omits native Memory drafts and native Watches with
+an explicit count and **Save without native intent** review. It never serializes a
+native label or resolved address as an ordinary expression. Versioned persistence
+and explicit reassociation remain SE16.
 
 ### Memory drafts and saved setups
 

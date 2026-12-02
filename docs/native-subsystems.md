@@ -35,6 +35,10 @@ The default frontend does not yet qualify live access. Its
 [host verification is complete](validation.md#se13-host-delivery-closeout--2026-12-02);
 remaining consumers and F07 acceptance stay separate.
 
+SE14 connects exact definitions to [Memory drafts and explicit guarded Go](native-symbol-engine.md#native-memory-implementation-se14).
+Transfer remains metadata-only. Backend qualification, full host verification and
+remaining F07 acceptance are separate from the implemented draft consumer.
+
 ## Future candidates
 
 Each candidate has separately reviewable research, design, implementation,

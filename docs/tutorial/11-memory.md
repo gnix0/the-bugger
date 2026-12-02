@@ -127,3 +127,27 @@ Transfers into Memory only populate its frontend input: they neither evaluate
 an expression nor refresh the previous configured view. Replacing a populated
 draft requires an explicit destination choice. The displayed old sample and the
 new draft retain their different meanings until Go is deliberately requested.
+
+
+## Native drafts from Symbols or Watches
+
+In Symbols, select a data definition and choose **Options → Selected data to
+Memory draft (no access)**. A native Watch's row menu also offers **Copy native
+object storage to Memory draft (no read)**. Review the destination, including any
+draft replacement, then confirm. The destination is revealed and shows a native
+placeholder; **Details** retains the exact identity even when names repeat.
+
+Transfer does not evaluate, read, refresh or grant permission, and works without
+a running debugger. For a pointer, it selects the pointer object's storage,
+not the pointee. Existing displayed bytes belong to the previous explicit read
+until Go succeeds. Typing replaces the native draft with ordinary address text;
+the placeholder itself is never input.
+
+**Go** separately requires current qualified correspondence/mapping and complete
+ordinary-range authorization. No default live adapter is qualified yet, so native
+Go stays unavailable in the default frontend. It cannot fall back to evaluating
+a label or clip the requested range into an authorized prefix. Declared MMIO
+retains its separate explicit-width workflow. Native relative paging and byte
+editing are unsupported in this initial profile; ordinary Memory keeps its
+existing controls. Native drafts are omitted from saved setups with an explicit
+**Save without native intent** review; no resolved address is restored as authority.

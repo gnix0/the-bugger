@@ -82,6 +82,7 @@ bool tb_native_watch_edit_apply(TbNativeWatch_t *watch, const char *input);
 void tb_native_watch_edit_cancel(TbNativeWatch_t *watch);
 bool tb_native_watch_edit_reconcile(TbNativeWatch_t *watch);
 bool tb_native_watch_view(const TbNativeWatch_t *watch, TbNativeWatchView_t *view);
+TbSymbolPreparedFact_t *tb_native_watch_fact(TbNativeWatch_t *watch);
 uint64_t tb_native_watch_revision(const TbNativeWatch_t *watch);
 const char *tb_native_watch_error(const TbNativeWatch_t *watch);
 bool tb_native_watch_identity(const TbNativeWatch_t *watch, TbSymbolPreparedView_t *selection);

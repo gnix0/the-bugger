@@ -10,6 +10,7 @@ struct tb_setup_capture {
     TbSetupBreak_t *retained;
     size_t          retained_count;
     size_t          native_omissions;
+    size_t          memory_omissions;
     uint64_t        panes[TB_MAX_PANES];
     uint64_t        watches[TB_SETUP_WATCHES];
     uint64_t        breaks[TB_SETUP_BREAKS];
@@ -53,6 +54,12 @@ void tb_setup_capture_destroy(TbSetupCapture_t *c)
 size_t tb_setup_capture_native_omissions(const TbSetupCapture_t *capture)
 {
     return capture ? capture->native_omissions : 0;
+}
+
+
+size_t tb_setup_capture_memory_omissions(const TbSetupCapture_t *capture)
+{
+    return capture ? capture->memory_omissions : 0;
 }
 
 
@@ -153,6 +160,7 @@ bool tb_setup_capture_update(TbSetupCapture_t *c, const TbLayout_t *layout, cons
         };
     }
 
+    size_t memory_omissions = 0;
     for (int i = 0; i < TB_MAX_PANES; ++i) {
         if (!tb_layout_has_pane(layout, i))
             continue;
@@ -203,7 +211,13 @@ bool tb_setup_capture_update(TbSetupCapture_t *c, const TbLayout_t *layout, cons
         if (!m || !expressions[i] || strlen(expressions[i]) >= sizeof(p->memory_expression))
             return false;
 
-        memcpy(p->memory_expression, expressions[i], strlen(expressions[i]) + 1);
+        TbMemoryDraft_t draft;
+        if (tb_memory_draft(memory, i, &draft) && draft.kind == TB_MEMORY_DRAFT_NATIVE) {
+            ++memory_omissions;
+            p->memory_expression[0] = 0;
+        } else {
+            memcpy(p->memory_expression, expressions[i], strlen(expressions[i]) + 1);
+        }
         p->memory_bytes = m->length;
         p->memory_group = m->grouping;
     }
@@ -297,6 +311,7 @@ bool tb_setup_capture_update(TbSetupCapture_t *c, const TbLayout_t *layout, cons
     memcpy(c->panes, pane_keys, sizeof(c->panes));
     memcpy(c->watches, watch_keys, sizeof(c->watches));
     c->native_omissions = native_omissions;
+    c->memory_omissions = memory_omissions;
     memcpy(c->breaks, break_keys, sizeof(c->breaks));
 
     return c->saved || tb_setup_capture_saved(c);
@@ -367,6 +382,7 @@ bool tb_setup_capture_restore(TbSetupCapture_t *c, const TbSetup_t *s, TbLayout_
     c->retained       = retained;
     c->retained_count = s->break_count;
     c->native_omissions = 0;
+    c->memory_omissions = 0;
     *c->current       = *s;
     memset(c->breaks, 0, sizeof(c->breaks));
     memset(c->watches, 0, sizeof(c->watches));

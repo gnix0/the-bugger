@@ -145,6 +145,9 @@ bool tb_variables_watch(TbVariables_t *variables, const char *expression);
 bool tb_variables_native_watch(TbVariables_t *variables, TbSymbolPreparedFact_t *fact,
                                  const char *display_label);
 void tb_variables_native_adapter(TbVariables_t *variables, TbNativeWatchAdapter_t adapter);
+/* Retained exact source selection for another inert consumer, never a value. */
+TbSymbolPreparedFact_t *tb_variables_native_fact(TbVariables_t *variables, size_t row,
+    TbWatchDefinition_t *definition);
 const char *tb_variables_native_status(const TbVariables_t *variables, size_t row);
 const char *tb_variables_native_unavailable(const TbVariables_t *variables, size_t row);
 bool tb_variables_native_sample(const TbVariables_t *variables, size_t row,

@@ -26,9 +26,9 @@ None of these is a snapshot of a running machine. Reopening a profile does not r
 
 You can reuse a board connection without changing your personal controls. After restoring a setup, Read a Watch explicitly to obtain its value, and check that the saved breakpoints were installed; a saved definition does not guarantee available hardware resources.
 
-Native Watch definitions selected from Symbols are not ordinary expressions.
-The current setup format omits them; Save review reports the count and requires
-**Save without native Watches**. Other definitions remain saveable. Native intent
+Native Watch definitions and native Memory drafts are not ordinary expressions.
+The current setup format omits them; Save review reports their counts and requires
+**Save without native intent**. Other definitions remain saveable. Native intent
 can survive ending a session in the running frontend, but reopening a saved setup
 does not restore it or any previous live binding/permission.
 

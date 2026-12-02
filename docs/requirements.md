@@ -701,6 +701,12 @@ project-owned C17 artifact decoding across supported target formats. GDB/MI
 continues supported live debugger operations; no replacement debugger, new
 runtime dependency or public SDK is introduced.
 
+SE14 implements [native Memory drafts](native-symbol-engine.md#native-memory-implementation-se14)
+and a separately guarded explicit Go path. Transfer retains pointer-object storage
+without evaluation or access; complete current mapping and ordinary-range consent
+remain prerequisites. Native Memory persistence, relative paging and native byte
+edits are not established by this consumer. Ordinary Memory behavior is preserved.
+
 F07 shall discover supported functions and nonlocal data from explicitly admitted
 ELF/DWARF artifacts, preserving exact physical identities, provenance,
 relationships and unsupported coverage. DWARF is the default; ELF symbol-table

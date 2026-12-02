@@ -77,7 +77,10 @@ static void choose(TestTerminal *terminal, const char *label)
                 column >= 6 && terminal->cells[row][column - 6] == '>' &&
                 (!strcmp(label, "Linux application") || !strcmp(label, "Embedded target - OpenOCD") ||
                  !strcmp(label, "Connect to GDB server"));
-            if (launcher || terminal->underline[row][column] || terminal->inverse[row][column]) {
+            bool tab = !strcmp(label, "Watches") || !strcmp(label, "Symbols");
+            bool focused = tab ? terminal->inverse[row][column]
+                               : terminal->underline[row][column] || terminal->inverse[row][column];
+            if (launcher || focused) {
                 unsigned frames = terminal->synchronized_frames;
                 test_terminal_send(terminal, "\r");
                 settle(terminal, frames + 1);
@@ -174,6 +177,16 @@ static void native_transfer(TestTerminal *terminal, bool offline)
         test_terminal_expect(terminal, "CONTENT FOCUS");
         test_terminal_send(terminal, "\033[19~");
         test_terminal_expect(terminal, "Watches row actions");
+        menu(terminal, "Watches row actions", "Copy native object storage to Memory draft");
+        test_terminal_expect(terminal, "Copy to Memory draft");
+        settle(terminal, terminal->synchronized_frames);
+        const char *memory = test_terminal_find(terminal, "Replace draft in", NULL, NULL)
+            ? "Replace draft in" : "Use pane";
+        menu(terminal, "Copy to Memory draft", memory);
+        test_terminal_expect(terminal, "Native draft C");
+        choose(terminal, "Watches");
+        test_terminal_send(terminal, "\033OQ\033[19~");
+        test_terminal_expect(terminal, "Watches row actions");
         menu(terminal, "Watches row actions", "Remove selected watch");
         test_terminal_expect(terminal, "Add a watch; Read requests its value.");
         return;
@@ -201,6 +214,24 @@ static void native_transfer(TestTerminal *terminal, bool offline)
     test_terminal_expect(terminal, "Locals / Watches inspection");
     menu(terminal, "Locals / Watches inspection", "Remove selected watch");
     test_terminal_expect(terminal, "Add a watch; Read requests its value.");
+}
+
+
+static void native_memory_transfer(TestTerminal *terminal)
+{
+    choose(terminal, "Symbols");
+    options(terminal);
+    menu(terminal, "Symbols: draft query controls", "Selected data to Memory draft");
+    test_terminal_expect(terminal, "Copy to Memory draft");
+    settle(terminal, terminal->synchronized_frames);
+    const char *destination = test_terminal_find(terminal, "Replace draft in", NULL, NULL)
+        ? "Replace draft in" : test_terminal_find(terminal, "Use pane", NULL, NULL)
+            ? "Use pane" : "Add destination tab";
+    menu(terminal, "Copy to Memory draft", destination);
+    test_terminal_expect(terminal, "Native draft C");
+    test_terminal_resize(terminal, 20, 80);
+    test_terminal_resize(terminal, 50, 180);
+    test_terminal_expect(terminal, "Native draft C");
 }
 
 
@@ -285,6 +316,7 @@ int main(int argc, char **argv)
     /* Offline workspace never presents simulated values as debugger results. */
     test_terminal_expect(&terminal, "Offline workspace. Choose Symbols");
     native_transfer(&terminal, true);
+    native_memory_transfer(&terminal);
     test_terminal_send(&terminal, "\021");
     test_terminal_stop(&terminal, 0);
     char trace[256];
@@ -331,6 +363,7 @@ int main(int argc, char **argv)
     choose(&terminal, "Source options");
     menu(&terminal, "Offline Source", "Close offline Source preview");
     native_transfer(&terminal, false);
+    native_memory_transfer(&terminal);
     no_target_access(trace, before.st_size);
     test_terminal_send(&terminal, "\021");
     choose(&terminal, "Close session");
