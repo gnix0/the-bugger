@@ -11377,3 +11377,39 @@ hardware qualification. The full bounded grammar walk runs in one parser call;
 recovery limits do not promise a particular UI latency. SE15 Source actions and
 guarded DSO/Console integration have not started. F07 acceptance and release
 validation remain independent gates.
+
+
+### D04 host failure and correlation-lifetime correction — 2026-12-02
+
+The maintainer's `build/d04-rejection-owner-20261202/` run completed 220 commands
+with one failure: `test-break-native` could not obtain a new disassembly window.
+The other 219 commands, complete static analysis and fortified test-source
+compilation passed. No inputs changed during that run. The failed log reports
+`Code request unavailable; retry while stopped`; the existing native browsing
+assertion remains unchanged.
+
+Successful replies incorrectly retained consumed correlation entries, filling
+the fixed history during normal browsing. A complete valid normal or rejected
+frame now consumes its proof immediately. Timeout/cancellation still retains
+proof for unresolved replies, and active rejection remains pinned through expiry.
+The capacity, retention interval and failure contracts are unchanged. An oversized
+duplicate of a consumed reply receives no recovery permission.
+
+Focused verification is retained under `build/d04-fix-work-20261202/`:
+
+- `make test-controller` passed, including more than 128 consecutive successful
+  eligible requests, fatal oversized replay after proof consumption, saturation
+  by unresolved replies, retention expiry and active-proof pinning. Existing
+  controller lifecycle, transport and interactive harness checks also passed.
+- The unchanged failing `test-break-native` command passed against rebuilt
+  production code and the same maintained fixture sources, including sustained
+  code browsing, breakpoint CRUD, conditions, ignore counts, pending locations,
+  hardware policy and run-to cleanup.
+- The changed controller passed analyzer/bugprone checks with warnings as errors
+  under Ubuntu LLVM 18.1.3 and LLVM 23.1.5. Earlier passing full analysis and
+  test-source compilation apply to the preceding snapshot; fresh final host
+  verification of this behavioral correction remains pending.
+
+The original failure and prior passing results are preserved; they are not full
+acceptance of the corrected tree. No SE15, hardware or release qualification is
+established by this correction.

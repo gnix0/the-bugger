@@ -204,7 +204,10 @@ static void result_release(void *context, uint64_t token, bool rejected)
     }
     for (size_t i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
         if (gdb->results[i].token == token) {
-            gdb->results[i].pinned = false;
+            /* A complete validated frame consumes its proof. Retention is
+             * needed for unresolved replies, not a rate limit on completed
+             * requests. Duplicate frames acquire no recovery permission. */
+            memset(&gdb->results[i], 0, sizeof(gdb->results[i]));
             break;
         }
     }

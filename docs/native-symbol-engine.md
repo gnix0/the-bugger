@@ -2858,13 +2858,18 @@ retains its previous catalog/listing and never retries an oversized result throu
 another disassembly mode. Existing action and read authorization remain required.
 
 Admission reserves one correlation entry before any request can be sent. Only a
-fully transmitted, exact canonical token can pin an entry. Completion retains its
-eligibility for the interval above; unsent cancelled requests release theirs.
+fully transmitted, exact canonical token can pin an entry. Timeout/cancellation
+retains eligibility for a still-unresolved reply for the interval above; unsent
+cancelled requests release theirs. A complete valid normal or rejected frame
+consumes its proof immediately, so successful traffic does not exhaust retained
+history. A duplicate frame receives no recovery permission from the consumed
+proof. Tokens remain monotonic within the debugger process.
+
 A partially received eligible result keeps its entry pinned even if the request
 times out and the ordinary retention interval expires. New admissions fail Busy
-when no unpinned expired/free entry remains. No history entry is silently evicted.
-Tokens remain monotonic within the debugger process, and a fresh process clears
-both parser state and correlation history.
+when no unpinned expired/free entry remains. No unresolved or pinned history entry
+is silently evicted. A fresh process clears both parser state and correlation
+history.
 
 The parser records time from the first byte, including a fragmented numeric
 prefix. The parent checks the absolute deadline even without incoming data;

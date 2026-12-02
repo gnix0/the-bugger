@@ -141,7 +141,8 @@ int main(int argc, char *argv[])
         char *command = line + digits;
         if (strncmp(mode, "reject-", 7) == 0 &&
             strcmp(command, "-file-list-exec-source-files\n") == 0) {
-            if (strcmp(mode, "reject-small") == 0) {
+            if (strcmp(mode, "reject-small") == 0 || strcmp(mode, "reject-consumed") == 0) {
+                (void)snprintf(held, sizeof(held), "%s", token);
                 reply(token, "^done,files=[]");
             } else if (strcmp(mode, "reject-held") == 0 || strcmp(mode, "reject-pressure") == 0) {
                 if (!*held)
@@ -166,7 +167,7 @@ int main(int argc, char *argv[])
         } else if (strcmp(mode, "reject-pressure") == 0 && strcmp(command, "-recovery-prefix\n") == 0) {
             (void)printf("%s^done,v=\"", held);
         } else if (strncmp(mode, "reject-", 7) == 0 && strcmp(command, "-release\n") == 0 && *held) {
-            if (strcmp(mode, "reject-held") == 0)
+            if (strcmp(mode, "reject-held") == 0 || strcmp(mode, "reject-consumed") == 0)
                 (void)printf("%s^done,v=\"", held);
             rejection_body(mode);
             held[0] = 0;

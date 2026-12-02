@@ -80,7 +80,9 @@ escapes, malformed containers, EOF and the absolute first-byte deadline. Allocat
 injection must fail rather than turn allocation exhaustion into recoverable input.
 Controller cases exercise explicit eligibility, one command-specific failure,
 continued valid requests, late results, active proof pinning across retention
-expiry, saturation without eviction and normal expiry. The test clock advances
+expiry, saturation by unresolved replies without eviction and normal expiry.
+Successful traffic exceeding the history capacity consumes its proof without
+blocking further requests; an oversized duplicate gets no recovery permission. The test clock advances
 retention time without a minute-long wait; it does not alter production timing.
 Unsafe asynchronous, unknown-token, expired-proof, malformed, truncated and
 non-opted-in oversized replies still terminate the connection. Code regressions

@@ -526,12 +526,35 @@ static void rejection_recovery(const char *peer)
 
     Observer observer = create();
     start(&observer, peer, "reject-small");
-    for (unsigned i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
+    for (unsigned i = 0; i < TB_GDB_RETIRED_RESULTS * 2; ++i) {
         CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
                                         TB_GDB_SESSION, i + 1, 3000, NULL));
         pending_done(&observer);
     }
-    CHECK(observer.replies == TB_GDB_RETIRED_RESULTS);
+    CHECK(observer.replies == TB_GDB_RETIRED_RESULTS * 2 && !observer.timeouts);
+    destroy(&observer);
+
+    observer = create();
+    start(&observer, peer, "reject-consumed");
+    CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                    TB_GDB_SESSION, 998, 3000, NULL));
+    pending_done(&observer);
+    CHECK(observer.replies == 1);
+    request(&observer, "-release", TB_GDB_SESSION, 999);
+    pump_until(&observer, TB_GDB_DISCONNECTED, 3000);
+    CHECK(observer.replies == 1 && !observer.rejected && observer.cancelled == 1);
+    destroy(&observer);
+
+    observer = create();
+    start(&observer, peer, "reject-held");
+    for (unsigned i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
+        CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                        TB_GDB_SESSION, i + 1, 200, NULL));
+        if (tb_gdb_pending(observer.gdb) == TB_GDB_MAX_PENDING)
+            pending_done(&observer);
+    }
+    pending_done(&observer);
+    CHECK(observer.timeouts == TB_GDB_RETIRED_RESULTS);
     CHECK(!tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
                                      TB_GDB_SESSION, 999, 3000, NULL));
     CHECK(!tb_gdb_pending(observer.gdb));
@@ -539,9 +562,9 @@ static void rejection_recovery(const char *peer)
     pending_done(&observer);
     clock_shift += 60;
     CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
-                                    TB_GDB_SESSION, 1001, 3000, NULL));
+                                    TB_GDB_SESSION, 1001, 50, NULL));
     pending_done(&observer);
-    CHECK(observer.replies == TB_GDB_RETIRED_RESULTS + 2);
+    CHECK(observer.replies == 1 && observer.timeouts == TB_GDB_RETIRED_RESULTS + 1);
     destroy(&observer);
     puts("PASS explicit bounded rejection, command-specific failure, late/pinned correlation, "
          "fatal unsafe cases and history saturation/expiry");
