@@ -2,6 +2,7 @@
 #define THE_BUGGER_SYMBOL_PREPARED_H
 
 #include "symbol/evidence.h"
+#include "symbol/scalar.h"
 
 enum { TB_SYMBOL_PREPARED_LIMIT = 8 * 1024 * 1024 };
 
@@ -43,6 +44,7 @@ typedef struct {
     TbSymbolPreparedLocation_t location;
     TbSymbolPrepareAction_e    action;
     TbSymbolEvidenceFact_t    *support;
+    const TbSymbolScalarSchema_t *scalar;
 } TbSymbolPreparedRequest_t;
 
 typedef struct {
@@ -50,6 +52,7 @@ typedef struct {
     TbSymbolPreparedLocation_t location;
     TbSymbolPrepareAction_e    action;
     uint64_t                   identity;
+    const TbSymbolScalarSchema_t *scalar;
 } TbSymbolPreparedView_t;
 
 /* Frontend-owned immutable facts, independent of helper/cache generations.

@@ -10,6 +10,7 @@ Names, types and values have different availability. Seeing a name does not mean
 
 - [Read a local](#read-a-local)
 - [Add and remove a watch](#add-and-remove-a-watch)
+- [Native definitions from Symbols](#native-definitions-from-symbols)
 - [Expand a structure, array or pointer](#expand-a-structure-array-or-pointer)
 - [Inspect a C++ object](#inspect-a-c-object)
 - [Change numeric presentation](#change-numeric-presentation)
@@ -44,6 +45,24 @@ pointer->count
 The last expression requires the appropriate frame and a valid pointer. Function calls such as `variables_ready(0)`, assignments and user casts are not accepted in this field. A name can be accepted when you add it but still fail to resolve when you Read it in the current frame.
 
 Select a watch and use **Actions → Remove selected watch** to remove its root and tree. Watch definitions can be saved in a setup, but restored expressions are unread and grant no target-access permission.
+
+## Native definitions from Symbols
+
+In **Symbols**, select a data definition and choose **Options → Selected data to
+native Watch intent (no read)**. Review the exact selection and destination, then
+confirm. Watches selects the new unread row. This transfer does not evaluate an
+expression, read bytes or dereference a pointer. **Details** retains the exact
+artifact/context/record identity even when names are duplicated.
+
+Native definitions use a separate byte/scalar path; they never fall back to an
+ordinary expression. Read/Edit requires a qualified current runtime and
+representation adapter, which the default frontend does not yet supply. An
+unsupported type or unavailable binding remains unread with an explanation.
+Ordinary expression Watches continue to work independently.
+
+Session shutdown preserves this selection intent without live authority.
+Native definitions are not yet saved by the expression-only setup schema: Save
+review warns about omissions and offers **Save without native Watches**.
 
 ## Expand a structure, array or pointer
 

@@ -25,6 +25,8 @@ enum {
 
 typedef struct {
     TbVariable_t      row;
+    TbNativeWatch_t   *native;
+    uint64_t          native_revision;
     char              object[256];
     char              expression[256];
     char              canonical[512];
@@ -87,6 +89,7 @@ struct tb_variables {
     char                      prune[256];
     uint64_t                  serial;
     uint64_t                  revision;
+    TbNativeWatchAdapter_t    native_adapter;
     tb_variable_authorize_fn  authorize;
     void                     *authorize_user;
     TbVariableRegion_t        regions[TB_MEMORY_REGIONS];
@@ -117,6 +120,80 @@ struct tb_variables {
     char                      edit_error[192];
     TbGdbGeneration_t         edit_generation;
 };
+
+static bool native_busy(const TbVariables_t *variables)
+{
+    const Tree_t *tree = &variables->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < TB_VARIABLE_NODES; ++i) {
+        if (tree->nodes[i].used && tb_native_watch_busy(tree->nodes[i].native))
+            return true;
+    }
+
+    return false;
+}
+
+
+static Node_t *native_edit_node(TbVariables_t *variables)
+{
+    if (variables->edit_view != TB_VARIABLE_WATCHES || variables->edit_node < 0 ||
+        variables->edit_node >= TB_VARIABLE_NODES)
+        return NULL;
+    Node_t *node = &variables->trees[TB_VARIABLE_WATCHES].nodes[variables->edit_node];
+
+    return node->used && node->native ? node : NULL;
+}
+
+
+static void native_sync(TbVariables_t *variables, Node_t *node)
+{
+    TbNativeWatchView_t view;
+    if (!node->native || !tb_native_watch_view(node->native, &view))
+        return;
+
+    const char *value = view.raw_bytes ? view.value : "Unread native object";
+    char display[sizeof(node->row.value)];
+    size_t length = strlen(value);
+    bool limited = length >= sizeof(display);
+    size_t copied = limited ? sizeof(display) - 4 : length;
+    memcpy(display, value, copied);
+    if (limited)
+        memcpy(display + copied, "...", 4);
+    else
+        display[copied] = 0;
+    uint64_t revision = tb_native_watch_revision(node->native);
+    if (revision != node->native_revision || strcmp(node->row.value, display) != 0 ||
+        strcmp(node->row.type, view.type) != 0 || node->row.fresh != view.fresh ||
+        node->row.changed != view.changed || node->row.available != (view.raw_bytes != 0))
+        ++variables->revision;
+    node->native_revision = revision;
+    node->row.limited = limited;
+    memcpy(node->row.value, display, strlen(display) + 1);
+    (void)snprintf(node->row.type, sizeof(node->row.type), "%s", view.type);
+    node->row.native    = true;
+    node->row.fresh     = view.fresh;
+    node->row.changed   = view.changed;
+    node->row.available = view.raw_bytes != 0;
+    node->sampled = variables->generation;
+    if (native_edit_node(variables) == node) {
+        variables->edit_state = view.edit == TB_NATIVE_EDIT_REVIEW ? TB_VARIABLE_EDIT_READY
+                                : view.edit == TB_NATIVE_EDIT_PENDING ? TB_VARIABLE_EDIT_PENDING
+                                : view.edit == TB_NATIVE_EDIT_ACKNOWLEDGED ? TB_VARIABLE_EDIT_ACKNOWLEDGED
+                                : view.edit == TB_NATIVE_EDIT_UNCERTAIN ? TB_VARIABLE_EDIT_UNCERTAIN
+                                : TB_VARIABLE_EDIT_NONE;
+        (void)snprintf(variables->edit_error, sizeof(variables->edit_error), "%s", view.error);
+    }
+}
+
+
+static void native_release(TbVariables_t *variables)
+{
+    Tree_t *tree = &variables->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < TB_VARIABLE_NODES; ++i) {
+        if (tree->nodes[i].native && tb_native_watch_destroy(tree->nodes[i].native))
+            tree->nodes[i].native = NULL;
+    }
+}
+
 
 static bool same(TbGdbGeneration_t a, TbGdbGeneration_t b)
 {
@@ -440,6 +517,12 @@ static bool mi_number(const TbMiValue_t *value, uint64_t *out)
 }
 
 
+size_t tb_variables_storage_bytes(void)
+{
+    return sizeof(TbVariables_t);
+}
+
+
 TbVariables_t *tb_variables_create(TbGdb_t *gdb, TbContext_t *context)
 {
     TbVariables_t *v = calloc(1, sizeof(*v));
@@ -457,13 +540,33 @@ TbVariables_t *tb_variables_create(TbGdb_t *gdb, TbContext_t *context)
 
 void tb_variables_destroy(TbVariables_t *v)
 {
+    native_release(v);
     free(v);
 }
 
 
 void tb_variables_reset(TbVariables_t *v)
 {
-    /* Session owner calls reset only after the previous GDB has exited. */
+    /* Session owner calls reset only after the previous GDB has exited. Native
+     * artifact intent is independent of that process; all live authority expires. */
+    struct {
+        TbNativeWatch_t *watch;
+        uint64_t         identity;
+        TbVariableFormat_e format;
+        char             name[256];
+    } saved[TB_VARIABLE_ROOTS];
+    size_t saved_count = 0;
+    Tree_t *watches = &v->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < watches->count && saved_count < TB_VARIABLE_ROOTS; ++i) {
+        Node_t *node = &watches->nodes[watches->order[i]];
+        if (!node->native || !tb_native_watch_reset(node->native))
+            continue;
+        saved[saved_count].watch = node->native;
+        saved[saved_count].identity = node->identity;
+        saved[saved_count].format = node->row.format;
+        memcpy(saved[saved_count].name, node->row.name, sizeof(node->row.name));
+        ++saved_count;
+    }
     TbGdb_t                  *gdb       = v->gdb;
     TbContext_t              *context   = v->context;
     uint64_t                  revision  = v->revision, serial = v->serial;
@@ -479,6 +582,20 @@ void tb_variables_reset(TbVariables_t *v)
     v->serial         = serial;
     v->authorize      = authorize;
     v->authorize_user = user;
+    watches = &v->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < saved_count; ++i) {
+        int index = allocate(watches, -1);
+        if (index < 0)
+            break;
+        Node_t *node = &watches->nodes[index];
+        node->native = saved[i].watch;
+        node->identity = saved[i].identity;
+        node->row.format = saved[i].format;
+        memcpy(node->row.name, saved[i].name, sizeof(node->row.name));
+        (void)snprintf(node->key, sizeof(node->key), "n:%llu", (unsigned long long)node->identity);
+        native_sync(v, node);
+    }
+    order(watches);
 }
 
 
@@ -587,7 +704,7 @@ bool tb_variables_settled(const TbVariables_t *v, TbVariableView_e view)
 
     return (v->cleanup_failed || *t->error || view != TB_VARIABLE_LOCALS || t->names_ready ||
             t->names_failed) &&
-           (!v->waiting || v->view != (int)view);
+           (!v->waiting || v->view != (int)view) && !native_busy(v);
 }
 
 
@@ -647,7 +764,7 @@ bool tb_variables_expression(TbVariableView_e view, const TbVariables_t *v, size
 
     const Node_t *node = &tree->nodes[tree->order[row]];
     size_t        size = strlen(node->expression);
-    if (node->parent >= 0 || !tb_memory_expression(node->expression) || size >= capacity)
+    if (node->native || node->parent >= 0 || !tb_memory_expression(node->expression) || size >= capacity)
         return false;
 
     memcpy(expression, node->expression, size + 1);
@@ -660,8 +777,14 @@ bool tb_variables_read(TbVariables_t *v, TbVariableView_e view, size_t row)
 {
     Node_t *n = at(v, view, row);
 
-    if (!n || !stopped(v) || v->waiting || *v->prune)
+    if (!n || !stopped(v) || v->waiting || native_busy(v) || *v->prune)
         return false;
+    if (n->native) {
+        bool accepted = tb_native_watch_read(n->native);
+        native_sync(v, n);
+        ++v->revision;
+        return accepted;
+    }
 
     Tree_t *t = &v->trees[view];
 
@@ -759,6 +882,16 @@ bool tb_variables_format(TbVariables_t *v, TbVariableView_e view, size_t row)
 {
     Node_t *n = at(v, view, row);
 
+    if (n && n->native) {
+        static const unsigned bases[] = {0, 16, 10, 8, 2};
+        TbVariableFormat_e next = (TbVariableFormat_e)((n->row.format + 1) % TB_VARIABLE_FORMATS);
+        if (!tb_native_watch_format(n->native, bases[next]))
+            return false;
+        n->row.format = next;
+        native_sync(v, n);
+        ++v->revision;
+        return true;
+    }
     if (!n || !stopped(v) || v->waiting || !n->row.fresh || !*n->object)
         return false;
 
@@ -809,6 +942,84 @@ static bool watch_definition(TbVariables_t *v, const char *expression, bool rest
     ++v->revision;
 
     return true;
+}
+
+
+bool tb_variables_native_watch(TbVariables_t *v, TbSymbolPreparedFact_t *fact, const char *display_label)
+{
+    if (!v || !display_label || !*display_label ||
+        strlen(display_label) >= sizeof(v->trees[0].nodes[0].row.name) ||
+        v->waiting || native_busy(v) || v->serial == UINT64_MAX)
+        return false;
+    TbNativeWatch_t *watch = tb_native_watch_create(v->gdb, v->context, fact, v->native_adapter);
+    if (!watch)
+        return false;
+    Tree_t *tree = &v->trees[TB_VARIABLE_WATCHES];
+    int index = allocate(tree, -1);
+    if (index < 0) {
+        (void)tb_native_watch_destroy(watch);
+        return false;
+    }
+    Node_t *node = &tree->nodes[index];
+    node->native = watch;
+    node->identity = ++v->serial;
+    (void)snprintf(node->row.name, sizeof(node->row.name), "%s", display_label);
+    (void)snprintf(node->key, sizeof(node->key), "n:%llu", (unsigned long long)node->identity);
+    native_sync(v, node);
+    order(tree);
+    ++v->revision;
+
+    return true;
+}
+
+
+void tb_variables_native_adapter(TbVariables_t *v, TbNativeWatchAdapter_t adapter)
+{
+    if (!v)
+        return;
+    v->native_adapter = adapter;
+    Tree_t *tree = &v->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < TB_VARIABLE_NODES; ++i) {
+        if (tree->nodes[i].used && tree->nodes[i].native) {
+            tb_native_watch_adapter(tree->nodes[i].native, adapter);
+            native_sync(v, &tree->nodes[i]);
+        }
+    }
+    ++v->revision;
+}
+
+
+const char *tb_variables_native_status(const TbVariables_t *variables, size_t row)
+{
+    static const char unavailable[] = "No selected native Watch.";
+    if (!variables || row >= variables->trees[TB_VARIABLE_WATCHES].count)
+        return unavailable;
+    const Tree_t *tree = &variables->trees[TB_VARIABLE_WATCHES];
+    const Node_t *node = &tree->nodes[tree->order[row]];
+    return node->native ? tb_native_watch_error(node->native) : unavailable;
+}
+
+
+const char *tb_variables_native_unavailable(const TbVariables_t *variables, size_t row)
+{
+    if (!variables || row >= variables->trees[TB_VARIABLE_WATCHES].count)
+        return "Select a native Watch.";
+    const Tree_t *tree = &variables->trees[TB_VARIABLE_WATCHES];
+    const Node_t *node = &tree->nodes[tree->order[row]];
+
+    return tb_native_watch_unavailable(node->native);
+}
+
+
+bool tb_variables_native_sample(const TbVariables_t *variables, size_t row,
+    TbNativeWatchView_t *sample, TbSymbolPreparedView_t *intent)
+{
+    if (!variables || row >= variables->trees[TB_VARIABLE_WATCHES].count)
+        return false;
+    const Tree_t *tree = &variables->trees[TB_VARIABLE_WATCHES];
+    const Node_t *node = &tree->nodes[tree->order[row]];
+
+    return tb_native_watch_view(node->native, sample) && tb_native_watch_identity(node->native, intent);
 }
 
 
@@ -863,7 +1074,15 @@ bool tb_variables_definition(const TbVariables_t *v, size_t index, TbWatchDefini
         if (index--)
             continue;
 
+        memset(out, 0, sizeof(*out));
         out->identity = n->identity;
+        out->kind = n->native ? TB_WATCH_NATIVE : TB_WATCH_EXPRESSION;
+        (void)snprintf(out->label, sizeof(out->label), "%s", n->row.name);
+        if (n->native) {
+            TbSymbolPreparedView_t intent;
+            if (tb_native_watch_identity(n->native, &intent))
+                out->record = intent.location.record;
+        }
         out->format   = n->row.format;
         memcpy(out->expression, n->expression, sizeof(out->expression));
         return true;
@@ -893,11 +1112,18 @@ bool tb_variables_remove(TbVariables_t *v, size_t row)
     Node_t *n = at(v, TB_VARIABLE_WATCHES, row);
     Tree_t *t = &v->trees[TB_VARIABLE_WATCHES];
 
-    if (!n || v->waiting)
+    if (!n || v->waiting || native_busy(v))
         return false;
 
     while (n->parent >= 0)
         n = &t->nodes[n->parent];
+    if (n->native) {
+        TbNativeWatchView_t state;
+        if (!tb_native_watch_view(n->native, &state) || state.edit != TB_NATIVE_EDIT_NONE ||
+            !tb_native_watch_destroy(n->native))
+            return false;
+        n->native = NULL;
+    }
     retire(v, n->object);
     children_remove(t, (int)(n - t->nodes));
     memset(n, 0, sizeof(*n));
@@ -952,7 +1178,23 @@ bool tb_variables_edit_begin(TbVariables_t *v, TbVariableView_e view, size_t row
 {
     Node_t *n = at(v, view, row);
 
-    if (!n || !v->octets || !stopped(v) || v->waiting || tb_context_write_blocked(v->context) ||
+    if (n && n->native) {
+        if (!v->octets || !stopped(v) || v->waiting || native_busy(v) ||
+            (v->edit_state != TB_VARIABLE_EDIT_NONE && v->edit_state != TB_VARIABLE_EDIT_ACKNOWLEDGED) ||
+            !tb_native_watch_edit_begin(n->native)) {
+            (void)snprintf(v->edit_error, sizeof(v->edit_error), "%s", tb_native_watch_error(n->native));
+            return false;
+        }
+        v->edit_view = view;
+        v->edit_node = (int)(n - v->trees[view].nodes);
+        (void)snprintf(v->edit_old, sizeof(v->edit_old), "%s", n->row.value);
+        (void)snprintf(v->edit_type, sizeof(v->edit_type), "%s", n->row.type);
+        native_sync(v, n);
+        ++v->revision;
+        return true;
+    }
+    if (!n || !v->octets || !stopped(v) || v->waiting || native_busy(v) ||
+        tb_context_write_blocked(v->context) ||
         v->edit_state == TB_VARIABLE_EDIT_PROBING || v->edit_state == TB_VARIABLE_EDIT_READY ||
         v->edit_state == TB_VARIABLE_EDIT_PENDING || v->edit_state == TB_VARIABLE_EDIT_UNCERTAIN ||
         !n->row.fresh || !*n->object || n->row.children || !direct_lvalue(&v->trees[view], n) ||
@@ -987,6 +1229,13 @@ bool tb_variables_edit_begin(TbVariables_t *v, TbVariableView_e view, size_t row
 
 bool tb_variables_edit_apply(TbVariables_t *v, const char *value)
 {
+    Node_t *native = native_edit_node(v);
+    if (native) {
+        bool accepted = !v->waiting && !native_busy(v) && tb_native_watch_edit_apply(native->native, value);
+        native_sync(v, native);
+        ++v->revision;
+        return accepted;
+    }
     if (v->edit_state != TB_VARIABLE_EDIT_READY || v->edit_regions_epoch != v->regions_epoch || !stopped(v) ||
         !same(v->edit_generation, tb_gdb_generation(v->gdb))) {
         (void)snprintf(v->edit_error, sizeof(v->edit_error), "Edit proof expired; reopen the edit review.");
@@ -1013,6 +1262,13 @@ bool tb_variables_edit_apply(TbVariables_t *v, const char *value)
 
 void tb_variables_edit_cancel(TbVariables_t *v)
 {
+    Node_t *native = native_edit_node(v);
+    if (native) {
+        tb_native_watch_edit_cancel(native->native);
+        native_sync(v, native);
+        ++v->revision;
+        return;
+    }
     if (v->edit_state == TB_VARIABLE_EDIT_UNCERTAIN ||
         (v->edit_state == TB_VARIABLE_EDIT_PENDING && v->edit_dispatched)) {
         return;
@@ -1026,6 +1282,13 @@ void tb_variables_edit_cancel(TbVariables_t *v)
 
 bool tb_variables_edit_reconcile(TbVariables_t *v)
 {
+    Node_t *native = native_edit_node(v);
+    if (native) {
+        bool accepted = tb_native_watch_edit_reconcile(native->native);
+        native_sync(v, native);
+        ++v->revision;
+        return accepted;
+    }
     Node_t *n = v->edit_view >= 0 && v->edit_view < TB_VARIABLE_VIEWS && v->edit_node >= 0 &&
                         v->edit_node < TB_VARIABLE_NODES
                     ? &v->trees[v->edit_view].nodes[v->edit_node]
@@ -1074,6 +1337,9 @@ const char *tb_variables_edit_type(const TbVariables_t *v)
 
 static bool allowed(TbVariables_t *v, Node_t *n, TbVariableRead_e operation, bool explicit_action)
 {
+    /* Native definitions must never reach the ordinary expression path. */
+    if (n->native)
+        return false;
     /* Never discover a value in order to authorize discovering that value. */
     if (explicit_action)
         return true;
@@ -1269,6 +1535,18 @@ static void catalog(TbVariables_t *v, const TbMiValue_t *list)
 
 bool tb_variables_event(TbVariables_t *v, const TbGdbEvent_t *event)
 {
+    Tree_t *native_tree = &v->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < TB_VARIABLE_NODES; ++i) {
+        Node_t *node = &native_tree->nodes[i];
+        if (node->used && node->native && tb_native_watch_event(node->native, event)) {
+            native_sync(v, node);
+            TbNativeWatchView_t state;
+            if (tb_native_watch_view(node->native, &state))
+                (void)snprintf(native_tree->error, sizeof(native_tree->error), "%s", state.error);
+            ++v->revision;
+            return true;
+        }
+    }
     if (event->cookie < VAR_NAMES || event->cookie > VAR_EDIT_ASSIGN ||
         !(event->kind == TB_GDB_REPLY || event->kind == TB_GDB_STALE || event->kind == TB_GDB_TIMEOUT ||
           event->kind == TB_GDB_CANCELLED)) {
@@ -1613,6 +1891,10 @@ static void invalidate(TbVariables_t *v, const TbContextSnapshot_t *s)
             if (!n->used)
                 continue;
 
+            if (n->native) {
+                n->row.fresh = false;
+                continue;
+            }
             if (n->parent < 0)
                 children_remove(t, i);
             n->object[0] = 0;
@@ -1646,6 +1928,15 @@ static void invalidate(TbVariables_t *v, const TbContextSnapshot_t *s)
 
 void tb_variables_pump(TbVariables_t *v)
 {
+    Tree_t *native_tree = &v->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < TB_VARIABLE_NODES; ++i) {
+        Node_t *node = &native_tree->nodes[i];
+        if (!node->used || !node->native)
+            continue;
+        if (tb_native_watch_inflight(node->native) || (!v->waiting && !tb_gdb_pending(v->gdb)))
+            tb_native_watch_pump(node->native);
+        native_sync(v, node);
+    }
     if (v->edit_complete) {
         v->edit_complete = false;
         tb_context_write_finish(v->context, VAR_EDIT_ASSIGN,
@@ -1676,7 +1967,7 @@ void tb_variables_pump(TbVariables_t *v)
             ++v->revision;
     }
 
-    if (v->waiting)
+    if (v->waiting || native_busy(v))
         return;
 
     if (state == TB_GDB_RUNNING || !same(v->generation, tb_gdb_generation(v->gdb))) {
@@ -1814,6 +2105,8 @@ void tb_variables_pump(TbVariables_t *v)
             int     i = t->order[row];
             Node_t *n = &t->nodes[i];
 
+            if (n->native)
+                continue;
             if ((!n->wanted && !n->read && !n->expand && !n->evaluate) || n->failed)
                 continue;
 

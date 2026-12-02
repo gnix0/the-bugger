@@ -121,7 +121,8 @@ TbSymbolOperation_t *tb_symbol_operation_create(uint32_t operation, const unsign
     if ((operation >= TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
          operation <= TB_SYMBOL_OPERATION_DISCOVERY_MERGED) ||
         operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
-        operation == TB_SYMBOL_OPERATION_RECORD_PREPARE) {
+        (operation == TB_SYMBOL_OPERATION_RECORD_PREPARE ||
+          operation == TB_SYMBOL_OPERATION_SCALAR_PREPARE)) {
         if (!budgets.discovery) {
             state->outcome = TB_SYMBOL_UNSUPPORTED;
         } else {

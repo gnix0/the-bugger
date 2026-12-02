@@ -11168,3 +11168,77 @@ This completes delivery of the runtime-preparation foundation within its stated
 profile. It does not qualify a live backend, complete native consumers, establish
 new hosted CI or human visual results, or replace physical ARM/Xtensa/RISC-V
 release validation. SE13–SE16 and F07 acceptance remain separate work.
+
+
+## SE13 native Watch implementation — 2026-12-02
+
+This batch adds exact native Watch intent, scalar metadata preparation and local
+scalar conversion, plus an explicit byte read/edit consumer behind qualified
+runtime/representation callbacks. It does not install a default live adapter.
+The authored mapping/representation receipts used by tests are fixture evidence,
+not proof of correspondence or safe access on a production backend.
+
+The host was Linux x86-64 with GCC 16.2.1, GDB 18.1, Clang/clang-tidy 23.1.5,
+Ubuntu clang-tidy 18.1.3 and tmux 3.8. Focused evidence is retained locally under
+`build/se13-work-20261202/`; the sanitizer build is
+`build/se13-sanitize-20261202/`. These ignored logs are not distribution assets.
+Maintained tests and fixtures are committed with the consumer.
+
+Recorded focused checks:
+
+- `make test-symbol-scalar`: exact endian integer bounds, named/unnamed enums,
+  complete binary-safe name presentation, noncanonical bool storage, NaN raw-bit
+  preservation, IEEE midpoint/subnormal/overflow vectors and 4,096 generated
+  bit patterns per precision, round-tripping the finite cases. Rounding-mode checks used upward,
+  downward and nearest host modes; the codec uses no host floating conversion.
+- `make test-native-watch`: exact retained definitions and inert transfer,
+  explicit complete-byte reads, local formats with unchanged MI traffic,
+  authorization/representation revocation, seven malformed/partial reply modes,
+  resume during read, Review cancellation, out-of-range edits, guarded writes,
+  acknowledgement without automatic read, explicit mismatching-byte verification,
+  uncertain-write reconciliation and session reset without adapter restoration.
+  The fixture also confirms native setup omissions while preserving an ordinary
+  expression, and releases all owned frontend storage.
+- `make test-symbol-location test-symbol-query-scope test-symbol-preparation`:
+  strict scalar receipt framing/padding, independent prepared ownership and
+  evidence accounting, duplicate definitions, helper restart/closure and real
+  GCC DWARF signed, bool, enum, pointer, float/double and const-qualified metadata.
+- `make test-setup-capture`, the ordinary `test-variables` fake-MI harness and
+  `make test-m11-tui`: existing setup identities, expression authorization,
+  expansion/paging, formats, text input, rejected calls, resize and terminal
+  restoration passed independently of the native path.
+- `make test-symbol-browser-tui test-symbol-browser-tmux`: the automated terminal
+  harness passed mouse, keyboard/Vim/custom-binding and tmux scenarios, including
+  exact native transfer, destination Content Focus, unread-row removal, narrow
+  rendering, input editing and confirmed exit cleanup. The trace checks prohibit
+  value-producing traffic during metadata interaction. This is automated terminal
+  coverage, not human visual acceptance.
+
+The new native Watch and scalar harnesses also passed ASan/UBSan with Clang:
+
+```sh
+make CC=clang BUILD_DIR=build/se13-sanitize-20261202 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS=-fsanitize=address,undefined test-native-watch test-symbol-scalar
+```
+
+Focused development failures were corrected before delivery: native destination
+focus restoration, scoped menu hit testing, complete setup-fixture initialization
+and the distinction between the mutation reservation's stale marker and actual
+thread/frame invalidation. Analyzer diagnostics led to locally explicit size/shift
+bounds, typed constant/decimal results and exact constructor cleanup. Failed logs
+remain alongside subsequent corrected runs rather than being relabelled PASS.
+
+The 15 affected production translation units passed the repository's analyzer
+and bugprone checks with warnings treated as errors under both LLVM 18.1.3 and
+LLVM 23.1.5. Subsequent session-reset and shared-model accounting corrections
+received their own affected-unit reruns; source hashes identify each tested
+snapshot. Final normal `make`, `git diff --check` and 464 local documentation
+reference checks passed. The normal `build/the-bugger` binary includes the batch.
+
+Full fresh fortified host verification, whole-project analysis, fortified
+compilation of all test sources, hosted CI and maintainer acceptance remain
+pending. No production live-adapter qualification, new hardware result, SE14
+Memory draft, SE15 action/Console integration, SE16 persistence or F07 acceptance
+is established by these checks. Existing physical ARM/Xtensa/RISC-V results do
+not establish native scalar write behavior on those targets.

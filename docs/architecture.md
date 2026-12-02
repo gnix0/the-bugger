@@ -1952,7 +1952,10 @@ before transmitting the first command byte. Guards retain the proof owner and
 nonreused receipt; withdraw/republication cannot reactivate an old dispatch.
 Failed checks send no command prefix;
 partially transmitted commands retain ordinary reconciliation requirements.
-Native Watch/scalar reads, Memory drafts and exact Source/DSO actions remain their
+Native Watch/scalar consumers are implemented through the
+[SE13 contracts](native-symbol-engine.md#native-watch-implementation-se13), with
+discriminated definitions, independent scalar facts and guarded byte operations.
+The default frontend supplies no qualified live adapter. Memory drafts and exact Source/DSO actions remain their
 separate consumer gates. See the [authoritative contract](native-symbol-engine.md#runtime-preparation-foundation-se12)
 and [verification coverage](testing.md#native-runtime-preparation-se12).
 

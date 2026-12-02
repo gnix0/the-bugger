@@ -15,7 +15,8 @@ struct tb_symbol_prepared_fact {
     TbSymbolPreparedView_t  view;
     size_t                  references;
     size_t                  charge;
-    char                    path[];
+    TbSymbolScalarSchema_t  *scalar;
+    _Alignas(TbSymbolScalarSchema_t) unsigned char data[];
 };
 
 static bool eligible(TbSymbolPreparedRequest_t request)
@@ -86,7 +87,10 @@ bool tb_symbol_prepared_destroy(TbSymbolPrepared_t *owner)
 TbSymbolOutcome_e tb_symbol_prepared_publish(TbSymbolPrepared_t *owner, TbSymbolPreparedRequest_t request,
                                              TbSymbolPreparedFact_t **fact)
 {
-    if (!owner || !fact || !eligible(request))
+    if (!owner || !fact || !eligible(request) ||
+        (request.scalar && (request.action != TB_SYMBOL_PREPARE_WATCH ||
+                            !tb_symbol_scalar_schema(request.scalar) ||
+                            request.location.bytes != request.scalar->bytes)))
         return TB_SYMBOL_UNSUPPORTED;
 
     TbSymbolEvidencePlan_t         plan;
@@ -108,6 +112,16 @@ TbSymbolOutcome_e tb_symbol_prepared_publish(TbSymbolPrepared_t *owner, TbSymbol
             supported = supported || (claims[i].kind == TB_SYMBOL_CLAIM_LOCATION &&
                                       claims[i].selector == (uint64_t)request.location.kind);
     }
+    if (request.scalar) {
+        bool scalar_supported = false;
+        for (size_t i = 0; i < count; ++i) {
+            scalar_supported = scalar_supported ||
+                (claims[i].kind == TB_SYMBOL_CLAIM_SCALAR &&
+                 claims[i].coverage == TB_SYMBOL_CLAIM_COMPLETE &&
+                 tb_symbol_record_equal(&claims[i].record, &request.location.record));
+        }
+        supported = supported && scalar_supported;
+    }
     if (!supported)
         return TB_SYMBOL_UNSUPPORTED;
 
@@ -118,15 +132,21 @@ TbSymbolOutcome_e tb_symbol_prepared_publish(TbSymbolPrepared_t *owner, TbSymbol
             return TB_SYMBOL_UNSUPPORTED;
         ++path_bytes;
     }
-    if (path_bytes > SIZE_MAX - sizeof(TbSymbolPreparedFact_t) || owner->facts == SIZE_MAX ||
+    size_t scalar_bytes = request.scalar ? sizeof(TbSymbolScalarSchema_t) : 0;
+    if (path_bytes > SIZE_MAX - scalar_bytes)
+        return TB_SYMBOL_RESOURCE_FAILURE;
+    size_t extra = path_bytes + scalar_bytes;
+    if (extra > SIZE_MAX - sizeof(TbSymbolPreparedFact_t) || owner->facts == SIZE_MAX ||
         *owner->identities == UINT64_MAX)
         return TB_SYMBOL_RESOURCE_FAILURE;
 
-    size_t charge = sizeof(TbSymbolPreparedFact_t) + path_bytes;
+    size_t charge = sizeof(TbSymbolPreparedFact_t) + extra;
     if (!tb_symbol_budget_reserve(owner->account, charge))
         return TB_SYMBOL_RESOURCE_FAILURE;
 
     TbSymbolPreparedFact_t *candidate = calloc(1, charge);
+    if (candidate && request.scalar)
+        candidate->scalar = (TbSymbolScalarSchema_t *)candidate->data;
     if (!candidate || !tb_symbol_evidence_retain(request.support)) {
         free(candidate);
         (void)tb_symbol_budget_release(owner->account, charge);
@@ -142,9 +162,13 @@ TbSymbolOutcome_e tb_symbol_prepared_publish(TbSymbolPrepared_t *owner, TbSymbol
         .action   = request.action,
         .identity = ++*owner->identities
     };
+    if (request.scalar) {
+        *candidate->scalar = *request.scalar;
+        candidate->view.scalar = candidate->scalar;
+    }
     if (path_bytes) {
-        memcpy(candidate->path, request.location.path, path_bytes);
-        candidate->view.location.path = candidate->path;
+        memcpy(candidate->data + scalar_bytes, request.location.path, path_bytes);
+        candidate->view.location.path = (const char *)(candidate->data + scalar_bytes);
     }
     ++owner->facts;
     *fact = candidate;

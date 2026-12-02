@@ -230,7 +230,8 @@ actions and F07 acceptance remain separate.
 | SE10 | Actual production sizing | Accepted: measured bounded decoder/index/detail and frontend profiles; unchanged combined-tree baseline passed all 210 commands, complete analysis and fortified test compilation ([closeout](validation.md#ux-and-se10-host-closeout--2026-12-01)). Consumer and physical acceptance remain separate. |
 | SE11 | Offline artifact/Symbols/Source UI; may be accepted before runtime resolution | Offline implementation and host delivery complete; [215 test commands, full analysis and fortified test compilation passed](validation.md#se11-host-delivery-closeout--2026-12-01). Human visual review and release qualification remain separate. See [workflow](tutorial/07-source_and_disassembly.md#offline-symbols-and-recorded-source) |
 | SE12 | Runtime preparation | Implemented: inert exact-location facts, independently retained evidence, section/instance binding ownership and final transmission guards. [Host validation complete](validation.md#se12-host-delivery-closeout--2026-12-02); qualified live adapters and consumer acceptance remain separate. |
-| SE13–SE15 | Native Watches, Memory drafts, exact Source actions and guarded Console/DSO integration | Planned |
+| SE13 | Native Watches | Implemented: inert exact definitions, bounded scalar metadata/codec, qualified byte adapter and guarded Review/Apply/Verify consumer. [Focused evidence](validation.md#se13-native-watch-implementation--2026-12-02); full host verification pending. No default live adapter is qualified. |
+| SE14–SE15 | Memory drafts, exact Source actions and guarded Console/DSO integration | Planned |
 | SE16 | Inert native-intent setup compatibility | Planned |
 | F07 | Consumer and safety acceptance after applicable foundations | Planned; separate feature gate |
 

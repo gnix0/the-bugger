@@ -4,6 +4,12 @@
 
 ### Added
 
+- Exact native Watch intent transferred from Symbols without evaluation or target
+  reads, with bounded scalar metadata and local integer/enum/IEEE presentation.
+  Explicit byte reads and reviewed edits require a separately qualified runtime
+  adapter; none is enabled by default. Native definitions are omitted from saved
+  setups with an explicit warning.
+
 - Offline artifact browsing and explicit native DWARF/ELF symbol searches, with
   independent pane filters, bounded result windows, exact-record details and
   retained Source previews. Local debug companions can be discovered or attached

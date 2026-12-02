@@ -29,6 +29,11 @@ and scheduling. The Symbol Engine's [implementation gates](native-symbol-engine.
 are authoritative for that subsystem. Future candidates below are research/design
 tasks, not selected architectures or promises of implementation.
 
+SE13 adds [exact native Watch intent and local scalar interpretation](native-symbol-engine.md#native-watch-implementation-se13),
+with a separately qualified byte adapter for explicit reads and reviewed edits.
+The default frontend does not yet qualify live access. Full host verification,
+remaining consumers and F07 acceptance stay separate.
+
 ## Future candidates
 
 Each candidate has separately reviewable research, design, implementation,

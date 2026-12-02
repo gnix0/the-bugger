@@ -104,3 +104,134 @@ bool tb_symbol_record_preparation_encode(TbSymbolRecordPreparation_t view, void 
     memcpy(output, encoded, sizeof(encoded));
     return true;
 }
+
+
+bool tb_symbol_scalar_preparation_encode(TbSymbolRecordPreparation_t location,
+    const TbSymbolScalarDescription_t *scalar, void *output, size_t bytes)
+{
+    if (!scalar || !output || bytes != TB_SYMBOL_SCALAR_PREPARATION_BYTES ||
+        !tb_symbol_scalar_schema(&scalar->schema) || !scalar->count ||
+        scalar->count > TB_SYMBOL_SCALAR_TYPES)
+        return false;
+
+    unsigned char *encoded = output;
+    memset(encoded, 0, bytes);
+    if (!tb_symbol_record_preparation_encode(location, encoded, TB_SYMBOL_PREPARATION_BYTES))
+        return false;
+    uint64_t header[] = {
+        UINT64_C(0x5442534300000001), scalar->schema.kind, scalar->schema.byte_order,
+        scalar->schema.bytes, (scalar->schema.enum_signed ? UINT64_C(1) : 0) |
+            (scalar->schema.read_only ? UINT64_C(2) : 0), scalar->schema.enumerators, scalar->count
+    };
+    size_t at = TB_SYMBOL_PREPARATION_BYTES;
+    for (size_t i = 0; i < sizeof(header) / sizeof(header[0]); ++i, at += 8)
+        tb_symbol_protocol_put(encoded + at, header[i], 8);
+    for (size_t i = 0; i < TB_SYMBOL_SCALAR_TYPES; ++i) {
+        if (i >= scalar->count) {
+            at += 48;
+            continue;
+        }
+        TbSymbolRecordId_t record = scalar->records[i];
+        uint64_t values[] = {record.content_id, record.kind, record.section_index, record.unit_offset,
+                             record.record_offset, scalar->section_bytes[i]};
+        for (size_t j = 0; j < 6; ++j, at += 8)
+            tb_symbol_protocol_put(encoded + at, i < scalar->count ? values[j] : 0, 8);
+    }
+    for (size_t i = 0; i < TB_SYMBOL_SCALAR_ENUMS; ++i) {
+        if (i < scalar->schema.enumerators) {
+            tb_symbol_protocol_put(encoded + at, scalar->schema.values[i].bits, 8);
+            memcpy(encoded + at + 8, scalar->schema.values[i].name,
+                   strlen(scalar->schema.values[i].name) + 1);
+        }
+        at += 8 + TB_SYMBOL_SCALAR_NAME;
+    }
+
+    return at == bytes;
+}
+
+
+bool tb_symbol_scalar_preparation_decode(TbSymbolMatchText_t payload,
+    TbSymbolRecordPreparation_t *location, TbSymbolScalarDescription_t *scalar)
+{
+    if (!location || !scalar || payload.bytes != TB_SYMBOL_SCALAR_PREPARATION_BYTES || !payload.data)
+        return false;
+
+    TbSymbolRecordPreparation_t selected;
+    if (!tb_symbol_record_preparation_decode((TbSymbolMatchText_t) {
+        .data  = payload.data,
+        .bytes = TB_SYMBOL_PREPARATION_BYTES
+    }, &selected) || selected.location.kind != TB_SYMBOL_PREPARE_DATA ||
+        selected.location.record.kind != TB_SYMBOL_RECORD_DIE)
+        return false;
+    size_t at = TB_SYMBOL_PREPARATION_BYTES;
+    uint64_t header[7];
+    for (size_t i = 0; i < 7; ++i, at += 8)
+        header[i] = tb_symbol_protocol_get(payload.data + at, 8);
+    if (header[0] != UINT64_C(0x5442534300000001) || header[1] > TB_SYMBOL_SCALAR_BINARY64 ||
+        header[2] > TB_SYMBOL_BIG_ENDIAN || header[3] > 8 || header[4] > 3 ||
+        header[5] > TB_SYMBOL_SCALAR_ENUMS || !header[6] || header[6] > TB_SYMBOL_SCALAR_TYPES)
+        return false;
+    TbSymbolScalarDescription_t candidate = {0};
+    candidate.schema.kind = (TbSymbolScalarKind_e)header[1];
+    candidate.schema.byte_order = (TbSymbolByteOrder_e)header[2];
+    candidate.schema.bytes = (unsigned)header[3];
+    candidate.schema.enum_signed = (header[4] & 1U) != 0;
+    candidate.schema.read_only = (header[4] & 2U) != 0;
+    candidate.schema.enumerators = (size_t)header[5];
+    candidate.count = (size_t)header[6];
+    for (size_t i = 0; i < TB_SYMBOL_SCALAR_TYPES; ++i) {
+        uint64_t values[6];
+        for (size_t j = 0; j < 6; ++j, at += 8)
+            values[j] = tb_symbol_protocol_get(payload.data + at, 8);
+        if (i >= candidate.count) {
+            for (size_t j = 0; j < 6; ++j) {
+                if (values[j])
+                    return false;
+            }
+            continue;
+        }
+        if (values[1] != TB_SYMBOL_RECORD_DIE || values[0] != selected.capture.content ||
+            !values[5] || values[5] > selected.capture.backing.bytes || values[4] >= values[5])
+            return false;
+        candidate.records[i] = (TbSymbolRecordId_t) {
+            .content_id    = values[0],
+            .kind          = TB_SYMBOL_RECORD_DIE,
+            .section_index = values[2],
+            .unit_offset   = values[3],
+            .record_offset = values[4]
+        };
+        candidate.section_bytes[i] = values[5];
+        if (!tb_symbol_record_valid(&candidate.records[i]))
+            return false;
+        for (size_t j = 0; j < i; ++j) {
+            if (tb_symbol_record_equal(&candidate.records[i], &candidate.records[j]))
+                return false;
+        }
+    }
+    for (size_t i = 0; i < TB_SYMBOL_SCALAR_ENUMS; ++i) {
+        if (i < candidate.schema.enumerators) {
+            candidate.schema.values[i].bits = tb_symbol_protocol_get(payload.data + at, 8);
+            memcpy(candidate.schema.values[i].name, payload.data + at + 8, TB_SYMBOL_SCALAR_NAME);
+            size_t length = strnlen(candidate.schema.values[i].name, TB_SYMBOL_SCALAR_NAME);
+            if (!length || length == TB_SYMBOL_SCALAR_NAME)
+                return false;
+            for (size_t j = length + 1; j < TB_SYMBOL_SCALAR_NAME; ++j) {
+                if (candidate.schema.values[i].name[j])
+                    return false;
+            }
+        } else {
+            for (size_t j = 0; j < 8 + TB_SYMBOL_SCALAR_NAME; ++j) {
+                if (payload.data[at + j])
+                    return false;
+            }
+        }
+        at += 8 + TB_SYMBOL_SCALAR_NAME;
+    }
+    if (!tb_symbol_record_equal(&candidate.records[0], &selected.location.record) ||
+        !tb_symbol_scalar_schema(&candidate.schema) || selected.location.bytes != candidate.schema.bytes)
+        return false;
+
+    *location = selected;
+    *scalar   = candidate;
+    return true;
+}

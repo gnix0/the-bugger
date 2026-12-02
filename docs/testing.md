@@ -4915,3 +4915,42 @@ These checks establish the [preparation contracts](native-symbol-engine.md#runti
 not backend correspondence qualification, native Watch/Memory/Source-action
 acceptance or physical target safety. The fresh fortified host baseline, complete
 analysis and fortified test-source compilation remain separate verification.
+
+
+## Native Watch consumers (SE13)
+
+```sh
+make test-symbol-scalar test-native-watch
+make test-symbol-location test-symbol-query-scope test-symbol-preparation
+make test-setup-capture test-symbol-browser-tui test-symbol-browser-tmux
+```
+
+The scalar harness tests exact endian storage, signed bounds, bool/enum values,
+nearest-even float midpoint/subnormal/overflow vectors, finite bit-pattern
+round trips and host rounding-mode independence. The preparation harness adds
+real GCC DWARF enum, boolean, pointer, float/double and const-type examples.
+The wire/evidence harnesses check complete receipts, retained scalar ownership,
+malformed padding and publication/accounting failures.
+
+`test-native-watch` uses authored qualified evidence and the existing fake MI
+peer. It checks inert transfer/session retention, expression-schema omission,
+exact reads, zero formatting traffic, malformed/partial replies, resume races,
+representation/authorization revocation, Review cancellation, bounds rejection,
+write acknowledgement without automatic verification, explicit mismatching-byte
+verification and uncertain-write reconciliation. It does not qualify the fake
+peer as a production backend or establish physical memory behavior.
+
+The browser terminal harness transfers an exact selected definition through the
+existing destination review, displays/removes the unread native row, and checks
+that these interactions send no value-producing MI commands. Mouse, keyboard,
+Vim/custom bindings, resizing, input editing, confirmed terminal restoration and
+tmux use the same harness. Human visual review remains separate.
+
+For manual inspection, open the linked Symbols fixture without GDB, explicitly
+search a supported global, select **Options → Selected data to native Watch
+intent (no read)** and confirm a Watches destination. Expect an unread native row
+and complete identity in Details. Read stays unavailable without a qualified
+adapter. Cancel transfer, change selection during preparation and repeat in a
+narrow terminal; no stale selection may publish or trigger a target read. Save
+review must warn about omitted native definitions while retaining ordinary
+expression Watches. These steps do not establish live profile acceptance.

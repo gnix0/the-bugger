@@ -188,7 +188,7 @@ bool tb_symbol_evidence_view(const TbSymbolEvidenceFact_t *fact, TbSymbolEvidenc
 
 static bool valid_claim(TbSymbolEvidenceClaim_t claim, uint64_t content)
 {
-    if (claim.kind < TB_SYMBOL_CLAIM_ELF_DIRECTORY || claim.kind > TB_SYMBOL_CLAIM_ADDRESS_TABLE ||
+    if (claim.kind < TB_SYMBOL_CLAIM_ELF_DIRECTORY || claim.kind > TB_SYMBOL_CLAIM_SCALAR ||
         claim.coverage < TB_SYMBOL_CLAIM_COMPLETE || claim.coverage > TB_SYMBOL_CLAIM_UNSUPPORTED ||
         claim.offset > claim.section_bytes || claim.length > claim.section_bytes - claim.offset) {
         return false;

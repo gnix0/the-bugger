@@ -193,6 +193,57 @@ static void receipts(void)
         .data  = packet,
         .bytes = sizeof(packet)
     }, &decoded));
+    original.location.bytes = 4;
+    TbSymbolScalarDescription_t scalar = {
+        .schema = {
+            .kind        = TB_SYMBOL_SCALAR_ENUM,
+            .byte_order  = TB_SYMBOL_LITTLE_ENDIAN,
+            .bytes       = 4,
+            .enum_signed = true,
+            .enumerators = 1,
+            .values      = {
+                {
+                    .bits = UINT32_MAX,
+                    .name = "negative"
+                }
+            }
+        },
+        .count = 2
+    };
+    scalar.records[0] = original.location.record;
+    scalar.records[1] = original.location.record;
+    scalar.records[1].record_offset = 2;
+    scalar.section_bytes[0] = scalar.section_bytes[1] = 64;
+    unsigned char full[TB_SYMBOL_SCALAR_PREPARATION_BYTES];
+    CHECK(tb_symbol_scalar_preparation_encode(original, &scalar, full, sizeof(full)));
+    TbSymbolScalarDescription_t schema;
+    CHECK(tb_symbol_scalar_preparation_decode((TbSymbolMatchText_t) {
+        .data = full,
+        .bytes = sizeof(full)
+    }, &decoded, &schema));
+    CHECK(schema.count == 2 && schema.schema.kind == TB_SYMBOL_SCALAR_ENUM &&
+          schema.schema.values[0].bits == UINT32_MAX && !strcmp(schema.schema.values[0].name, "negative"));
+    TbSymbolScalarDescription_t old_schema = schema;
+    before = decoded;
+    for (size_t length = 0; length < sizeof(full); ++length) {
+        CHECK(!tb_symbol_scalar_preparation_decode((TbSymbolMatchText_t) {
+            .data = full,
+            .bytes = length
+        }, &decoded, &schema));
+    }
+    CHECK(memcmp(&before, &decoded, sizeof(before)) == 0 &&
+          memcmp(&old_schema, &schema, sizeof(schema)) == 0);
+    full[TB_SYMBOL_PREPARATION_BYTES + 56 + 2 * 48] = 1;
+    CHECK(!tb_symbol_scalar_preparation_decode((TbSymbolMatchText_t) {
+        .data = full,
+        .bytes = sizeof(full)
+    }, &decoded, &schema));
+    full[TB_SYMBOL_PREPARATION_BYTES + 56 + 2 * 48] = 0;
+    full[TB_SYMBOL_PREPARATION_BYTES + 56 + TB_SYMBOL_SCALAR_TYPES * 48 + 8 + 20] = 'x';
+    CHECK(!tb_symbol_scalar_preparation_decode((TbSymbolMatchText_t) {
+        .data = full,
+        .bytes = sizeof(full)
+    }, &decoded, &schema));
     original.address_offset = 9;
     CHECK(!tb_symbol_record_preparation_encode(original, packet, sizeof(packet)));
     original.address_offset = 8;

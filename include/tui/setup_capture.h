@@ -18,6 +18,8 @@ bool tb_setup_capture_update(TbSetupCapture_t *capture, const TbLayout_t *layout
                              const TbBreakpoints_t *breakpoints, const char *const expressions[TB_MAX_PANES]);
 const TbSetup_t *tb_setup_capture_current(const TbSetupCapture_t *capture);
 bool tb_setup_capture_dirty(const TbSetupCapture_t *capture);
+/* Native intent is not serialized by the expression-only setup schema. */
+size_t tb_setup_capture_native_omissions(const TbSetupCapture_t *capture);
 bool tb_setup_capture_saved(TbSetupCapture_t *capture);
 bool tb_setup_capture_baseline(TbSetupCapture_t *capture, const TbSetup_t *saved);
 /* Fresh-session local definitions. Breakpoints remain retained/uninstalled. */

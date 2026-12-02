@@ -2572,6 +2572,81 @@ indivisible; normal generation, reply-integrity and mutation-reconciliation
 contracts still apply. Guard construction, preparation and binding perform no
 debugger operation and grant no access permission.
 
+### Native Watch implementation (SE13)
+
+The Watches model distinguishes ordinary expressions from exact native definitions.
+Symbols **Options → Selected data to native Watch intent (no read)** prepares the
+selected record and opens the existing destination review. Confirming retains its
+physical identity and action-specific evidence, reveals Watches and selects the
+new row. It performs no debugger request. Selection or query replacement cancels
+obsolete preparation; missing scalar support retains unread intent without a
+name-based fallback. Offline Watches display this intent without a GDB session.
+The ordinary expression pump never evaluates a native definition.
+
+`scalar_type` follows validated variable/type relationships, qualifiers and enum
+underlying types over the captured inventory. It copies complete scalar layout,
+const qualification and enumerator names into an independently retained prepared
+fact. Pointer metadata describes the pointer object; pointee types are not read.
+The initial profile has these fixed representation constraints:
+
+| Representation | Bound and failure behavior |
+|---|---|
+| Complete scalar storage | 1, 2, 4 or 8 octets; binary32/binary64 use 4/8; other layouts unsupported |
+| Type path | At most 32 exact physical records; cycles malformed; excess unsupported |
+| Direct layout/constant lookup | At most 16 attributes per examined DIE; excess unsupported |
+| Enum inventory | At most 64 values, each with a complete name of at most 127 raw bytes; excess unsupported |
+| Edit text | At most 127 bytes, parsed completely; invalid/unrepresentable input cannot mutate storage |
+| Scalar preparation receipt | Exactly 10,488 bytes; ordinary location receipts remain 192 bytes; malformed or incomplete receipts publish nothing |
+| Formatted native value | At most 1,023 bytes; shorter row summaries explicitly mark truncation; Details retains the complete bounded value |
+
+These schema bounds do not raise the existing frontend, evidence, construction,
+prepared-fact or IPC ceilings. The frontend charges the complete shared Variables
+model allocation once, including its native bookkeeping, rather than charging a
+fictional field-only allocation. Insufficient capacity leaves the engine unavailable
+without disabling ordinary GDB workflows. The helper and frontend reserve actual owned
+allocations, including copied enum names and type dependencies. Scalar evidence
+is scoped to the exact examined records, not an artifact-wide type claim.
+
+`native_watch` implements the explicit byte read/edit consumer behind a qualified
+adapter. The adapter must provide a current selected-instance receipt, complete
+ordinary-memory footprint, separately established representation and operation
+permission. DWARF floating encoding and width identify a candidate; they do not
+prove IEEE storage. Signed storage requires two's-complement evidence, and
+pointer-object values require the supported pointer representation. The initial
+frontend installs no qualifying adapter: native intent is available, but live
+Read/Edit remains unavailable until the selected backend profile supplies these
+proofs. Legacy image/procfs navigation trust does not provide them. This is a
+consumer implementation boundary, not live F07 acceptance.
+
+Explicit Read dispatches only `-data-read-memory-bytes` for the exact object.
+Admission and final transmission check evidence, representation, mapping, context
+and access permission. Reply tuples must provide unique fields and exact,
+ordered, nonoverlapping complete coverage. Rejected, partial, stale or malformed
+replies cannot publish a fresh value. Raw bytes remain separate from formatting;
+representation or receipt withdrawal makes the sample stale. Formatting sends
+no MI request and never dereferences a pointer.
+
+Review/Apply writes exactly the supported object bytes with the existing shared
+mutation interlock. Review captures thread lifetime, frame, location, receipt and
+representation; dispatch rechecks them. An acknowledgement requests no read.
+The user explicitly Reads again to verify bytes. Uncertain writes retain the
+quarantine until explicit current-byte verification and reconciliation; unresolved
+completion requires session replacement. Cancellation cannot undo a dispatched
+mutation, and nothing automatically retries it.
+
+The decimal codec uses bounded integer arithmetic, direct target-precision
+nearest-even rounding and round-trip scientific presentation (up to 9/17 decimal
+digits). Finite overflow is rejected; very small finite values round to signed
+zero when appropriate. Explicit infinities and canonical typed quiet NaNs are
+accepted. Sampled NaN sign, payload and signaling/quiet bits remain visible and
+unchanged by formatting. Enum edits accept exact names or storage-representable
+integers; unnamed values are labelled without claiming source-language validity.
+
+Session shutdown retains native selection intent while revoking live state.
+The current expression-only saved-setup schema omits native definitions, warns in
+Save review and requires **Save without native Watches**. Ordinary definitions
+and their identities remain compatible. Versioned native persistence remains SE16.
+
 ### Native Watch reads and edits
 
 The selected adapter obtains an explicitly authorized bounded object-byte range

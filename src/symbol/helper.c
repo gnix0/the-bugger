@@ -485,7 +485,8 @@ TbSymbolAdmission_e tb_symbol_helper_submit(TbSymbolHelper_t *helper, const TbSy
 
     if ((operation == TB_SYMBOL_OPERATION_CATALOG_PLAN ||
          operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
-         operation == TB_SYMBOL_OPERATION_RECORD_PREPARE) &&
+         (operation == TB_SYMBOL_OPERATION_RECORD_PREPARE ||
+          operation == TB_SYMBOL_OPERATION_SCALAR_PREPARE)) &&
         (priority != TB_SYMBOL_CONSTRUCTION || !heavy)) {
         return TB_SYMBOL_INVALID;
     }

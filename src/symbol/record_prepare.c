@@ -19,6 +19,7 @@ typedef enum {
     PREPARE_VALUE,
     PREPARE_STORAGE,
     PREPARE_RELOCATIONS,
+    PREPARE_SCALAR,
     PREPARE_DONE
 } PreparePhase_e;
 
@@ -38,10 +39,14 @@ struct tb_symbol_record_prepare {
     TbSymbolCodeView_t           root;
     TbSymbolLocationExpression_t expression;
     TbSymbolRecordPreparation_t  view;
+    TbSymbolScalarType_t        *scalar;
+    const TbSymbolDwarfSources_t *sources;
+    bool                         want_scalar;
+    size_t                       payload_bytes;
     uint64_t                     cursor;
     uint64_t                     selected_storage;
     uint64_t                     progress;
-    unsigned char                payload[TB_SYMBOL_PREPARATION_BYTES];
+    unsigned char                payload[TB_SYMBOL_SCALAR_PREPARATION_BYTES];
     int                          descriptor;
     PreparePhase_e               phase;
     TbSymbolOutcome_e            outcome;
@@ -68,7 +73,8 @@ static TbSymbolOutcome_e location_outcome(TbSymbolLocationStatus_e status)
 TbSymbolRecordPrepare_t *tb_symbol_record_prepare_create(TbSymbolDiscoveryBuild_t      recipe,
                                                          TbSymbolSectionsView_t        directory,
                                                          const TbSymbolDwarfSources_t *sources,
-                                                         TbSymbolRecordId_t selected, int descriptor,
+                                                         TbSymbolRecordId_t selected, bool scalar,
+                                                         int descriptor,
                                                          TbSymbolBudget_t *account)
 {
     if (!account || !directory.header || !directory.entries || !tb_symbol_record_valid(&selected) ||
@@ -82,6 +88,8 @@ TbSymbolRecordPrepare_t *tb_symbol_record_prepare_create(TbSymbolDiscoveryBuild_
         (void)tb_symbol_budget_release(account, sizeof(*prepare));
         return NULL;
     }
+    prepare->want_scalar          = scalar;
+    prepare->sources              = sources;
     prepare->account              = account;
     prepare->recipe               = recipe;
     prepare->directory            = directory;
@@ -412,11 +420,12 @@ static void storage_step(TbSymbolRecordPrepare_t *prepare)
 
 static void encode(TbSymbolRecordPrepare_t *prepare)
 {
-    if (!tb_symbol_record_preparation_encode(prepare->view, prepare->payload, sizeof(prepare->payload))) {
+    if (!tb_symbol_record_preparation_encode(prepare->view, prepare->payload, TB_SYMBOL_PREPARATION_BYTES)) {
         prepare->outcome = TB_SYMBOL_MALFORMED;
         return;
     }
 
+    prepare->payload_bytes = TB_SYMBOL_PREPARATION_BYTES;
     prepare->phase   = PREPARE_DONE;
     prepare->outcome = TB_SYMBOL_SUCCESS;
 }
@@ -428,6 +437,7 @@ static uint64_t child_progress(const TbSymbolRecordPrepare_t *prepare)
         tb_symbol_dwarf_semantics_progress(prepare->semantics) +
         tb_symbol_symbols_progress(prepare->symbols) + tb_symbol_file_progress(prepare->reader) +
         tb_symbol_tables_progress(prepare->tables) + tb_symbol_table_value_progress(prepare->value) +
+        tb_symbol_scalar_type_progress(prepare->scalar) +
         prepare->code.field + prepare->code.schema_cursor + prepare->binding.cursor + prepare->lookup.cursor;
     for (unsigned i = 0; i < TB_SYMBOL_CODE_FIELDS; ++i)
         progress += prepare->code.lookup[i].cursor;
@@ -599,7 +609,17 @@ TbSymbolOutcome_e tb_symbol_record_prepare_step(TbSymbolRecordPrepare_t *prepare
         break;
     case PREPARE_RELOCATIONS: {
         if (prepare->cursor == prepare->directory.count) {
-            encode(prepare);
+            if (prepare->want_scalar && prepare->view.location.kind == TB_SYMBOL_PREPARE_DATA &&
+                prepare->view.location.record.kind == TB_SYMBOL_RECORD_DIE) {
+                prepare->scalar = tb_symbol_scalar_type_create(prepare->recipe, prepare->directory,
+                    prepare->sources, prepare->semantics, prepare->descriptor, prepare->account);
+                if (!prepare->scalar)
+                    prepare->outcome = TB_SYMBOL_RESOURCE_FAILURE;
+                else
+                    prepare->phase = PREPARE_SCALAR;
+            } else {
+                encode(prepare);
+            }
             break;
         }
         TbSymbolElfSection_t section = prepare->directory.entries[prepare->cursor++].header;
@@ -607,6 +627,34 @@ TbSymbolOutcome_e tb_symbol_record_prepare_step(TbSymbolRecordPrepare_t *prepare
             (section.info == prepare->view.location.record.section_index ||
              section.info == prepare->view.address_section))
             prepare->outcome = TB_SYMBOL_UNSUPPORTED;
+        break;
+    }
+    case PREPARE_SCALAR: {
+        TbSymbolOutcome_e outcome = tb_symbol_scalar_type_step(prepare->scalar, max_bytes);
+        if (outcome == TB_SYMBOL_PENDING)
+            break;
+        if (outcome == TB_SYMBOL_UNSUPPORTED) {
+            encode(prepare);
+            break;
+        }
+        TbSymbolScalarDescription_t scalar;
+        if (outcome != TB_SYMBOL_SUCCESS || !tb_symbol_scalar_type_view(prepare->scalar, &scalar)) {
+            prepare->outcome = outcome == TB_SYMBOL_SUCCESS ? TB_SYMBOL_MALFORMED : outcome;
+            break;
+        }
+        prepare->view.location.bytes = scalar.schema.bytes;
+        TbSymbolElfSection_t storage = prepare->directory.entries[prepare->view.location.section].header;
+        if (prepare->view.location.address < storage.address ||
+            !tb_symbol_range(prepare->view.location.address - storage.address,
+                             scalar.schema.bytes, storage.bytes) ||
+            !tb_symbol_scalar_preparation_encode(prepare->view, &scalar, prepare->payload,
+                                                 TB_SYMBOL_SCALAR_PREPARATION_BYTES)) {
+            prepare->outcome = TB_SYMBOL_MALFORMED;
+            break;
+        }
+        prepare->payload_bytes = TB_SYMBOL_SCALAR_PREPARATION_BYTES;
+        prepare->phase = PREPARE_DONE;
+        prepare->outcome = TB_SYMBOL_SUCCESS;
         break;
     }
     case PREPARE_DONE:
@@ -650,7 +698,7 @@ bool tb_symbol_record_prepare_payload(const TbSymbolRecordPrepare_t *prepare, Tb
 
     *payload = (TbSymbolMatchText_t) {
         .data  = prepare->payload,
-        .bytes = sizeof(prepare->payload)
+        .bytes = prepare->payload_bytes
     };
 
     return true;
@@ -661,6 +709,11 @@ bool tb_symbol_record_prepare_discard(TbSymbolRecordPrepare_t *prepare)
 {
     if (!prepare)
         return true;
+    if (prepare->scalar) {
+        if (tb_symbol_scalar_type_discard(prepare->scalar))
+            prepare->scalar = NULL;
+        return false;
+    }
     if (prepare->semantics) {
         if (tb_symbol_dwarf_semantics_discard(prepare->semantics))
             prepare->semantics = NULL;

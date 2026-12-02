@@ -9,6 +9,7 @@ struct tb_setup_capture {
     TbSetup_t      *next;
     TbSetupBreak_t *retained;
     size_t          retained_count;
+    size_t          native_omissions;
     uint64_t        panes[TB_MAX_PANES];
     uint64_t        watches[TB_SETUP_WATCHES];
     uint64_t        breaks[TB_SETUP_BREAKS];
@@ -46,6 +47,12 @@ void tb_setup_capture_destroy(TbSetupCapture_t *c)
 
     free(c->retained);
     free(c);
+}
+
+
+size_t tb_setup_capture_native_omissions(const TbSetupCapture_t *capture)
+{
+    return capture ? capture->native_omissions : 0;
 }
 
 
@@ -201,21 +208,29 @@ bool tb_setup_capture_update(TbSetupCapture_t *c, const TbLayout_t *layout, cons
         p->memory_group = m->grouping;
     }
 
-    s->watch_count = tb_variables_definitions(variables);
-    if (s->watch_count > TB_SETUP_WATCHES)
+    size_t definitions = tb_variables_definitions(variables);
+    size_t native_omissions = 0;
+    if (definitions > TB_SETUP_WATCHES)
         return false;
 
-    for (size_t i = 0; i < s->watch_count; ++i) {
+    for (size_t i = 0; i < definitions; ++i) {
         TbWatchDefinition_t w;
         if (!tb_variables_definition(variables, i, &w))
             return false;
+        if (w.kind == TB_WATCH_NATIVE) {
+            ++native_omissions;
+            continue;
+        }
+        if (w.kind != TB_WATCH_EXPRESSION)
+            return false;
 
+        size_t index = s->watch_count++;
         size_t prior = c->current ? key_index(c->watches, c->current->watch_count, w.identity) : 0;
-        s->watches[i].id =
+        s->watches[index].id =
             c->current && prior < c->current->watch_count ? c->current->watches[prior].id : allocate_id(s);
-        memcpy(s->watches[i].expression, w.expression, sizeof(w.expression));
-        s->watches[i].format = (int)w.format;
-        watch_keys[i]        = w.identity;
+        memcpy(s->watches[index].expression, w.expression, sizeof(w.expression));
+        s->watches[index].format = (int)w.format;
+        watch_keys[index]        = w.identity;
     }
 
     s->break_count = tb_break_definition_count(breakpoints);
@@ -281,6 +296,7 @@ bool tb_setup_capture_update(TbSetupCapture_t *c, const TbLayout_t *layout, cons
 
     memcpy(c->panes, pane_keys, sizeof(c->panes));
     memcpy(c->watches, watch_keys, sizeof(c->watches));
+    c->native_omissions = native_omissions;
     memcpy(c->breaks, break_keys, sizeof(c->breaks));
 
     return c->saved || tb_setup_capture_saved(c);
@@ -350,6 +366,7 @@ bool tb_setup_capture_restore(TbSetupCapture_t *c, const TbSetup_t *s, TbLayout_
     free(c->retained);
     c->retained       = retained;
     c->retained_count = s->break_count;
+    c->native_omissions = 0;
     *c->current       = *s;
     memset(c->breaks, 0, sizeof(c->breaks));
     memset(c->watches, 0, sizeof(c->watches));

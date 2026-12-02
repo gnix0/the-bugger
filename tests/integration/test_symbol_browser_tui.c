@@ -157,6 +157,53 @@ static void artifacts(TestTerminal *terminal)
 }
 
 
+static void native_transfer(TestTerminal *terminal, bool offline)
+{
+    choose(terminal, "Symbols");
+    options(terminal);
+    menu(terminal, "Symbols: draft query controls", "Selected data to native Watch intent");
+    test_terminal_expect(terminal, "Copy to Watches draft");
+    settle(terminal, terminal->synchronized_frames);
+    const char *destination = test_terminal_find(terminal, "Use pane", NULL, NULL)
+                                  ? "Use pane" : "Add destination tab";
+    menu(terminal, "Copy to Watches draft", destination);
+    test_terminal_expect(terminal, "Unread");
+    if (offline)
+        test_terminal_expect(terminal, "Native Watch intent");
+    if (keyboard) {
+        test_terminal_expect(terminal, "CONTENT FOCUS");
+        test_terminal_send(terminal, "\033[19~");
+        test_terminal_expect(terminal, "Watches row actions");
+        menu(terminal, "Watches row actions", "Remove selected watch");
+        test_terminal_expect(terminal, "Add a watch; Read requests its value.");
+        return;
+    } else {
+        int tab_x;
+        int tab_y;
+        CHECK(test_terminal_find(terminal, "Watches", &tab_x, &tab_y));
+        int x = -1;
+        int y = -1;
+        const char *edge = strstr(terminal->cells[tab_y] + tab_x, "...");
+        CHECK(edge);
+        int right = (int)(edge - terminal->cells[tab_y]);
+        for (int row = tab_y + 1; row < terminal->rows - 2; ++row) {
+            const char *found = strstr(terminal->cells[row] + tab_x, "Actions");
+            if (found && found - terminal->cells[row] < right) {
+                x = (int)(found - terminal->cells[row]);
+                y = row;
+            }
+        }
+        CHECK(x >= 0 && y >= 0);
+        char click[80];
+        (void)snprintf(click, sizeof(click), "\033[<0;%d;%dM\033[<0;%d;%dm", x + 1, y + 1, x + 1, y + 1);
+        test_terminal_send(terminal, click);
+    }
+    test_terminal_expect(terminal, "Locals / Watches inspection");
+    menu(terminal, "Locals / Watches inspection", "Remove selected watch");
+    test_terminal_expect(terminal, "Add a watch; Read requests its value.");
+}
+
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 4);
@@ -237,6 +284,7 @@ int main(int argc, char **argv)
     test_terminal_resize(&terminal, 50, 180);
     /* Offline workspace never presents simulated values as debugger results. */
     test_terminal_expect(&terminal, "Offline workspace. Choose Symbols");
+    native_transfer(&terminal, true);
     test_terminal_send(&terminal, "\021");
     test_terminal_stop(&terminal, 0);
     char trace[256];
@@ -280,6 +328,9 @@ int main(int argc, char **argv)
         menu(&terminal, "Native symbol details", "Section:");
     menu(&terminal, "Native symbol details", "Browse this exact recorded source");
     test_terminal_expect(&terminal, "OFFLINE SOURCE");
+    choose(&terminal, "Source options");
+    menu(&terminal, "Offline Source", "Close offline Source preview");
+    native_transfer(&terminal, false);
     no_target_access(trace, before.st_size);
     test_terminal_send(&terminal, "\021");
     choose(&terminal, "Close session");

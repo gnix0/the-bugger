@@ -14,11 +14,14 @@ typedef struct {
     uint64_t                    process;
     unsigned char              *arguments;
     size_t                      argument_bytes;
-    unsigned char               payload[TB_SYMBOL_PREPARATION_BYTES];
+    unsigned char               payload[TB_SYMBOL_SCALAR_PREPARATION_BYTES];
     TbSymbolRecordPreparation_t view;
+    TbSymbolScalarDescription_t scalar;
+    size_t                      payload_bytes;
+    size_t                      claim_count;
     TbSymbolEvidenceBuild_t    *build;
     TbSymbolEvidencePlan_t      plan;
-    TbSymbolEvidenceClaim_t   claims[2];
+    TbSymbolEvidenceClaim_t   claims[2 + TB_SYMBOL_SCALAR_TYPES];
     TbSymbolOutcome_e           outcome;
     TbSymbolOutcome_e           completion;
     bool                        received;
@@ -160,7 +163,8 @@ TbSymbolOutcome_e tb_symbol_prepare_results_request(TbSymbolPrepareResults_t *ow
     TbSymbolAdmission_e admission = tb_symbol_helper_submit(
         owner->config.helper, &(TbSymbolHelperRequest_t) {
             .identity  = pending->work,
-            .operation = TB_SYMBOL_OPERATION_RECORD_PREPARE,
+            .operation = action == TB_SYMBOL_PREPARE_WATCH ? TB_SYMBOL_OPERATION_SCALAR_PREPARE
+                                                           : TB_SYMBOL_OPERATION_RECORD_PREPARE,
             .priority  = TB_SYMBOL_CONSTRUCTION,
             .heavy     = true,
             .arguments = pending->arguments,
@@ -194,10 +198,13 @@ bool tb_symbol_prepare_results_receive(TbSymbolPrepareResults_t *owner, const Tb
                               (result.detail & UINT32_C(0xf00)) == ((uint32_t)TB_SYMBOL_FILE_CHANGED << 8U);
     if (result.descriptor >= 0 || (result.length && !result.payload) ||
         (result.outcome == TB_SYMBOL_SUCCESS &&
-         (!result.worker_completed || result.length != sizeof(pending->payload)))) {
+         (!result.worker_completed ||
+          (result.length != TB_SYMBOL_PREPARATION_BYTES && result.length != sizeof(pending->payload)) ||
+          (result.length != TB_SYMBOL_PREPARATION_BYTES && pending->action != TB_SYMBOL_PREPARE_WATCH)))) {
         pending->completion = TB_SYMBOL_MALFORMED;
     } else if (result.outcome == TB_SYMBOL_SUCCESS) {
-        memcpy(pending->payload, result.payload, sizeof(pending->payload));
+        memcpy(pending->payload, result.payload, result.length);
+        pending->payload_bytes = result.length;
     }
     pending->received = true;
 
@@ -254,12 +261,14 @@ TbSymbolOutcome_e tb_symbol_prepare_results_step(TbSymbolPrepareResults_t *owner
     }
 
     if (!pending->decoded) {
-        if (!tb_symbol_record_preparation_decode(
-                (TbSymbolMatchText_t) {
-                    .data  = pending->payload,
-                    .bytes = sizeof(pending->payload)
-                },
-                &pending->view) ||
+        TbSymbolMatchText_t packet = {
+            .data  = pending->payload,
+            .bytes = pending->payload_bytes
+        };
+        bool decoded = pending->payload_bytes == TB_SYMBOL_PREPARATION_BYTES
+                           ? tb_symbol_record_preparation_decode(packet, &pending->view)
+                           : tb_symbol_scalar_preparation_decode(packet, &pending->view, &pending->scalar);
+        if (!decoded ||
             !same_capture(pending->view.capture, pending->capture) ||
             !tb_symbol_record_equal(&pending->view.location.record, &pending->record)) {
             pending->outcome = TB_SYMBOL_MALFORMED;
@@ -283,6 +292,19 @@ TbSymbolOutcome_e tb_symbol_prepare_results_step(TbSymbolPrepareResults_t *owner
                 .section_bytes = pending->view.address_section_bytes
             };
         }
+        pending->claim_count = pending->view.indexed ? 2 : 1;
+        for (size_t i = 0; i < pending->scalar.count; ++i) {
+            TbSymbolRecordId_t record = pending->scalar.records[i];
+            pending->claims[pending->claim_count++] = (TbSymbolEvidenceClaim_t) {
+                .kind          = TB_SYMBOL_CLAIM_SCALAR,
+                .coverage      = TB_SYMBOL_CLAIM_COMPLETE,
+                .record        = record,
+                .section       = record.section_index,
+                .offset        = record.record_offset,
+                .length        = 1,
+                .section_bytes = pending->scalar.section_bytes[i]
+            };
+        }
         pending->outcome =
             tb_symbol_evidence_begin(owner->config.evidence,
                                      (TbSymbolEvidenceRequest_t) {
@@ -290,7 +312,7 @@ TbSymbolOutcome_e tb_symbol_prepare_results_step(TbSymbolPrepareResults_t *owner
                                          .request            = pending->work,
                                          .process_generation = pending->process,
                                          .claims             = pending->claims,
-                                         .claim_count        = pending->view.indexed ? 2 : 1
+                                         .claim_count        = pending->claim_count
                                      },
                                      &pending->plan, &pending->build);
         pending->decoded = true;
@@ -311,7 +333,9 @@ TbSymbolOutcome_e tb_symbol_prepare_results_step(TbSymbolPrepareResults_t *owner
                                              (TbSymbolPreparedRequest_t) {
                                                  .location = pending->view.location,
                                                  .action   = pending->action,
-                                                 .support  = support
+                                                 .support  = support,
+                                                 .scalar   = pending->scalar.count
+                                                     ? &pending->scalar.schema : NULL
                                              },
                                              &candidate);
     if (outcome != TB_SYMBOL_SUCCESS) {

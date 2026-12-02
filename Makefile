@@ -22,6 +22,8 @@ SOURCES := src/main.c src/tui/app.c src/tui/demo.c src/tui/render.c src/tui/them
 SOURCES += src/symbol/reader.c src/symbol/identity.c src/symbol/sha256.c src/symbol/wire.c src/symbol/schedule.c src/symbol/budget.c src/symbol/process.c src/symbol/worker.c src/symbol/helper.c src/symbol/admission.c src/symbol/acquire.c src/symbol/equal.c src/symbol/storage.c src/symbol/operation.c src/symbol/artifact.c src/symbol/elf.c src/symbol/file.c src/symbol/sections.c src/symbol/symbols.c src/symbol/dwarf.c src/symbol/units.c src/symbol/leb.c src/symbol/abbrev.c src/symbol/form.c src/symbol/dies.c src/symbol/references.c src/symbol/strings.c src/symbol/string_offsets.c src/symbol/attributes.c src/symbol/text.c src/symbol/entities.c src/symbol/relations.c src/symbol/graph.c src/symbol/inherit.c src/symbol/string_order.c src/symbol/inherited_text.c src/symbol/context.c src/symbol/scope_graph.c src/symbol/constants.c src/symbol/name_order.c src/symbol/qualified.c src/symbol/inline_scope.c src/symbol/locality.c src/symbol/parameters.c src/symbol/inherited_flag.c src/symbol/inherited_reference.c src/symbol/type_recipe.c src/symbol/parameter_links.c src/symbol/parameter_source.c src/symbol/callable.c
 SOURCES += src/symbol/inline_details.c src/symbol/line.c src/symbol/line_files.c src/symbol/line_reference.c src/symbol/indexed_tables.c src/symbol/ranges.c
 SOURCES += src/symbol/code_attributes.c src/symbol/tables.c src/symbol/range_index.c src/symbol/code_locations.c src/symbol/location.c src/symbol/prepared.c src/symbol/prepare_results.c src/symbol/runtime.c src/symbol/runtime_images.c src/symbol/record_prepare.c src/symbol/preparation_wire.c
+SOURCES += src/model/native_watch.c
+SOURCES += src/symbol/scalar.c src/symbol/scalar_decimal.c src/symbol/scalar_type.c
 SOURCES += src/symbol/source_file.c src/symbol/source_path.c src/symbol/md5.c
 SOURCES += src/symbol/source_context.c src/symbol/source_prepare.c src/symbol/source_check.c
 SOURCES += src/symbol/crc32.c src/symbol/companion_metadata.c
@@ -164,7 +166,9 @@ $(BUILD_DIR)/code-fixture-relocated: tests/fixtures/native/relocated/main.c test
 
 fixtures: $(BUILD_DIR)/code-fixture $(BUILD_DIR)/code-fixture-optimized $(BUILD_DIR)/code-fixture-stripped $(BUILD_DIR)/code-fixture-cpp $(BUILD_DIR)/code-fixture-relocated
 
-NATIVE_OBJECTS = $(BUILD_DIR)/src/session/paths.o $(BUILD_DIR)/src/session/native.o $(BUILD_DIR)/src/session/session.o $(BUILD_DIR)/src/session/openocd.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/registers.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/stack.o $(BUILD_DIR)/src/model/variables.o
+NATIVE_WATCH_OBJECTS = $(BUILD_DIR)/src/model/native_watch.o $(addprefix $(BUILD_DIR)/src/symbol/,prepared.o runtime.o runtime_images.o evidence.o scalar.o scalar_decimal.o artifact.o admission.o budget.o identity.o reader.o companion.o companion_receipt.o companion_metadata.o)
+
+NATIVE_OBJECTS = $(BUILD_DIR)/src/session/paths.o $(BUILD_DIR)/src/session/native.o $(BUILD_DIR)/src/session/session.o $(BUILD_DIR)/src/session/openocd.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/registers.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/stack.o $(BUILD_DIR)/src/model/variables.o $(NATIVE_WATCH_OBJECTS)
 
 $(BUILD_DIR)/test-native-words: $(BUILD_DIR)/tests/unit/test_native_words.o $(NATIVE_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
@@ -314,7 +318,7 @@ test-m10-native: all $(BUILD_DIR)/test-memory-native $(BUILD_DIR)/test-memory-tu
 
 test-native: test-m10-native
 
-$(BUILD_DIR)/test-variables: $(BUILD_DIR)/tests/integration/test_variables.o $(BUILD_DIR)/src/model/variables.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o
+$(BUILD_DIR)/test-variables: $(BUILD_DIR)/tests/integration/test_variables.o $(BUILD_DIR)/src/model/variables.o $(NATIVE_WATCH_OBJECTS) $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 .PHONY: test-m11-model
@@ -2071,7 +2075,7 @@ test-symbol-dwarf-catalog: $(BUILD_DIR)/test-symbol-dwarf-catalog
 test: test-symbol-dwarf-catalog
 -include $(BUILD_DIR)/tests/unit/test_symbol_dwarf_catalog.d
 
-SYMBOL_QUERY_SCOPE_OBJECTS := $(addprefix $(BUILD_DIR)/src/symbol/,query_scope.o evidence.o companion.o companion_receipt.o artifact.o admission.o budget.o identity.o reader.o companion_metadata.o)
+SYMBOL_QUERY_SCOPE_OBJECTS := $(addprefix $(BUILD_DIR)/src/symbol/,query_scope.o evidence.o scalar.o scalar_decimal.o companion.o companion_receipt.o artifact.o admission.o budget.o identity.o reader.o companion_metadata.o)
 
 $(BUILD_DIR)/test-symbol-query-scope: $(BUILD_DIR)/tests/unit/test_symbol_query_scope.o $(SYMBOL_QUERY_SCOPE_OBJECTS) $(BUILD_DIR)/src/symbol/prepared.o $(BUILD_DIR)/src/symbol/runtime.o $(BUILD_DIR)/src/symbol/runtime_images.o
 	$(CC) $(LDFLAGS) -Wl,--wrap=calloc -o $@ $^ $(LDLIBS)
@@ -2083,7 +2087,7 @@ test-symbol-query-scope: $(BUILD_DIR)/test-symbol-query-scope
 test: test-symbol-query-scope
 -include $(BUILD_DIR)/tests/unit/test_symbol_query_scope.d
 
-SYMBOL_DISCOVERY_OBJECTS := $(sort $(SYMBOL_DWARF_CATALOG_OBJECTS) $(SYMBOL_DWARF_CALLABLE_OBJECTS) $(BUILD_DIR)/src/symbol/record_details.o $(BUILD_DIR)/src/symbol/record_prepare.o $(BUILD_DIR)/src/symbol/preparation_wire.o $(BUILD_DIR)/src/symbol/tables.o $(BUILD_DIR)/src/symbol/location.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/inline_details.o $(BUILD_DIR)/src/symbol/policy.o $(addprefix $(BUILD_DIR)/src/symbol/,discovery.o discovery_wire.o merged.o sha256.o elf_catalog.o storage.o symbols.o))
+SYMBOL_DISCOVERY_OBJECTS := $(sort $(SYMBOL_DWARF_CATALOG_OBJECTS) $(SYMBOL_DWARF_CALLABLE_OBJECTS) $(BUILD_DIR)/src/symbol/record_details.o $(BUILD_DIR)/src/symbol/record_prepare.o $(BUILD_DIR)/src/symbol/scalar_type.o $(BUILD_DIR)/src/symbol/scalar.o $(BUILD_DIR)/src/symbol/scalar_decimal.o $(BUILD_DIR)/src/symbol/preparation_wire.o $(BUILD_DIR)/src/symbol/tables.o $(BUILD_DIR)/src/symbol/location.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/inline_details.o $(BUILD_DIR)/src/symbol/policy.o $(addprefix $(BUILD_DIR)/src/symbol/,discovery.o discovery_wire.o merged.o sha256.o elf_catalog.o storage.o symbols.o))
 SYMBOL_OPERATION_TESTS := test-symbol-helper test-symbol-helper-native test-symbol-operation \
   test-symbol-resource test-symbol-inspect test-symbol-companion-discovery test-symbol-companion-attach
 $(addprefix $(BUILD_DIR)/,$(SYMBOL_OPERATION_TESTS)): $(SYMBOL_DISCOVERY_OBJECTS)
@@ -2206,7 +2210,7 @@ test-symbol-browser-tmux: all $(BUILD_DIR)/test-symbol-browser-tui $(BUILD_DIR)/
 
 test-tmux: test-symbol-browser-tmux
 
-$(BUILD_DIR)/test-symbol-location: $(BUILD_DIR)/tests/unit/test_symbol_location.o $(addprefix $(BUILD_DIR)/src/symbol/,location.o preparation_wire.o identity.o code_locations.o range_index.o ranges.o indexed_tables.o dwarf.o leb.o reader.o)
+$(BUILD_DIR)/test-symbol-location: $(BUILD_DIR)/tests/unit/test_symbol_location.o $(addprefix $(BUILD_DIR)/src/symbol/,location.o preparation_wire.o scalar.o scalar_decimal.o identity.o code_locations.o range_index.o ranges.o indexed_tables.o dwarf.o leb.o reader.o)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-location
@@ -2219,3 +2223,25 @@ test: test-symbol-location
 .PHONY: test-symbol-preparation
 test-symbol-preparation: $(BUILD_DIR)/test-symbol-browser $(BUILD_DIR)/symbol-fixture-dwarf5
 	TB_SYMBOL_PREPARATION_ONLY=1 $(BUILD_DIR)/test-symbol-browser $(BUILD_DIR)/symbol-fixture-dwarf5 unused
+
+
+$(BUILD_DIR)/test-symbol-scalar: $(BUILD_DIR)/tests/unit/test_symbol_scalar.o $(BUILD_DIR)/src/symbol/scalar.o $(BUILD_DIR)/src/symbol/scalar_decimal.o
+	$(CC) $(LDFLAGS) -o $@ $^ -lm $(LDLIBS)
+
+.PHONY: test-symbol-scalar
+test-symbol-scalar: $(BUILD_DIR)/test-symbol-scalar
+	$(BUILD_DIR)/test-symbol-scalar
+
+test: test-symbol-scalar
+
+-include $(BUILD_DIR)/tests/unit/test_symbol_scalar.d
+
+$(BUILD_DIR)/test-native-watch: $(BUILD_DIR)/tests/integration/test_native_watch.o $(BUILD_DIR)/src/tui/setup_capture.o $(BUILD_DIR)/src/session/setup.o $(BUILD_DIR)/src/session/profiles.o $(BUILD_DIR)/src/layout/layout.o $(BUILD_DIR)/src/tui/demo.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/variables.o $(NATIVE_WATCH_OBJECTS) $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(JSON_LIBS) $(LDLIBS)
+
+.PHONY: test-native-watch
+test-native-watch: $(BUILD_DIR)/test-native-watch $(BUILD_DIR)/fake-mi
+	$(BUILD_DIR)/test-native-watch $(abspath $(BUILD_DIR)/fake-mi)
+
+test: test-native-watch
+-include $(BUILD_DIR)/tests/integration/test_native_watch.d

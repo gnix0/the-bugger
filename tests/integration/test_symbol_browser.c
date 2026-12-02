@@ -867,16 +867,22 @@ static void prepare_locations(Fixture_t *fixture, const char *path, bool indexed
             .pane = 0,
             .item = i
         };
-        CHECK(tb_symbol_browser_prepare(fixture->browser, position, TB_SYMBOL_PREPARE_MEMORY) ==
+        CHECK(tb_symbol_browser_prepare(fixture->browser, position,
+                                        i ? TB_SYMBOL_PREPARE_MEMORY : TB_SYMBOL_PREPARE_WATCH) ==
               TB_SYMBOL_SUCCESS);
         CHECK(tb_symbol_browser_details(fixture->browser, position) == TB_SYMBOL_RESOURCE_FAILURE);
         facts[i] = wait_prepared(fixture, 0);
         CHECK(tb_symbol_prepared_view(facts[i], &views[i]));
         CHECK(views[i].capture.context == context && views[i].location.kind == TB_SYMBOL_PREPARE_DATA);
+        if (!i)
+            CHECK(views[i].scalar && views[i].scalar->kind == TB_SYMBOL_SCALAR_SIGNED &&
+                  views[i].scalar->bytes == 4 && views[i].location.bytes == 4);
+        else
+            CHECK(!views[i].scalar);
         if (indexed) {
             const TbSymbolEvidenceClaim_t *claims;
             size_t count;
-            CHECK(tb_symbol_prepared_claims(facts[i], &claims, &count) && count == 2);
+            CHECK(tb_symbol_prepared_claims(facts[i], &claims, &count) && (i ? count == 2 : count > 2));
             CHECK(claims[1].kind == TB_SYMBOL_CLAIM_ADDRESS_TABLE && claims[1].length == 8 &&
                   claims[1].section != claims[0].section);
         }
@@ -953,6 +959,51 @@ static void prepare_locations(Fixture_t *fixture, const char *path, bool indexed
 }
 
 
+static void scalar_profiles(Fixture_t *fixture, const char *path)
+{
+    static const struct {
+        const char *name;
+        TbSymbolScalarKind_e kind;
+        unsigned bytes;
+        bool read_only;
+    } profiles[] = {
+        {"native_scalar_enum", TB_SYMBOL_SCALAR_ENUM, 4, false},
+        {"native_scalar_boolean", TB_SYMBOL_SCALAR_BOOLEAN, 1, false},
+        {"native_scalar_single", TB_SYMBOL_SCALAR_BINARY32, 4, false},
+        {"native_scalar_double", TB_SYMBOL_SCALAR_BINARY64, 8, false},
+        {"native_scalar_pointer", TB_SYMBOL_SCALAR_POINTER, 8, false},
+        {"native_scalar_constant", TB_SYMBOL_SCALAR_SIGNED, 8, true}
+    };
+    uint64_t context = open_artifact(fixture, path);
+    for (size_t i = 0; i < sizeof(profiles) / sizeof(profiles[0]); ++i) {
+        TbSymbolBrowserSearch_t request = search_request(context, profiles[i].name);
+        request.filters.name.mode = TB_SYMBOL_MATCH_EXACT;
+        CHECK(tb_symbol_browser_search(fixture->browser, 0, request) == TB_SYMBOL_SUCCESS);
+        CHECK(wait_query(fixture, 0).total == 1);
+        CHECK(tb_symbol_browser_prepare(fixture->browser, (TbSymbolBrowserPosition_t) {0},
+                                         TB_SYMBOL_PREPARE_WATCH) == TB_SYMBOL_SUCCESS);
+        TbSymbolPreparedFact_t *fact = wait_prepared(fixture, 0);
+        TbSymbolPreparedView_t selected;
+        CHECK(tb_symbol_prepared_view(fact, &selected) && selected.scalar);
+        CHECK(selected.scalar->kind == profiles[i].kind && selected.scalar->bytes == profiles[i].bytes &&
+              selected.scalar->read_only == profiles[i].read_only);
+        if (profiles[i].kind == TB_SYMBOL_SCALAR_ENUM) {
+            CHECK(selected.scalar->enum_signed && selected.scalar->enumerators == 2);
+            CHECK(!strcmp(selected.scalar->values[0].name, "cold") &&
+                  selected.scalar->values[0].bits == UINT32_MAX);
+            CHECK(!strcmp(selected.scalar->values[1].name, "warm") && selected.scalar->values[1].bits == 7);
+        }
+        tb_symbol_prepared_release(fact);
+    }
+    CHECK(tb_symbol_browser_close(fixture->browser, context));
+    uint64_t deadline = tb_gdb_now_ms() + 3000;
+    while (tb_symbol_browser_count(fixture->browser) && tb_gdb_now_ms() < deadline)
+        pump(fixture);
+    CHECK(!tb_symbol_browser_count(fixture->browser));
+    puts("PASS native scalar metadata, enum names, qualifiers, pointer storage and IEEE candidates");
+}
+
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--symbol-worker"))
@@ -987,6 +1038,7 @@ int main(int argc, char **argv)
         free(self);
     }
     prepare_locations(&fixture, path, argc == 4);
+    scalar_profiles(&fixture, path);
 
     tb_symbol_browser_shutdown(fixture.browser);
     bool destroyed = false;
