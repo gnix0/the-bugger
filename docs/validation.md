@@ -11096,3 +11096,48 @@ No new hosted CI, human visual review, remote/backend qualification or physical
 ARM/Xtensa/RISC-V validation is claimed. Native Watch reads/edits, Memory drafts,
 managed live Source actions, guarded DSO/Console behavior and saved native intent
 remain their separately planned gates. F07 and release acceptance remain open.
+
+
+## SE12 host failures and corrections — 2026-12-02
+
+The complete host run in `build/se12-runtime-owner-20261201/` failed one of
+216 test commands: `test-symbol-browser` stopped at its initial empty-details
+assertion. The other 215 commands passed; complete local LLVM 23 analysis and
+fortified test-source compilation returned zero. The runner correctly reports
+the command failure despite the continuing test recipe stage returning zero.
+All 587 recorded input hashes matched the tested tree before corrections.
+
+The new preparation scenario had run before an existing browser scenario that
+requires a fresh details state. Prepared Source inspection leaves retained
+historical details, so the later assertion no longer had its required initial
+state. Preparation now runs after the existing scenarios. The assertion and
+historical-details behavior are preserved.
+
+The maintainer also supplied a hosted SE11 analysis failure from Ubuntu
+LLVM 18.1.3. Its four `bugprone-sizeof-expression` diagnostics concern combined
+pointer-array size accounting in `src/symbol/discovery.c`; this check did not
+report them under local LLVM 23. The member stride now explicitly uses the two
+pointer element types and is shared by the overflow guard and allocation-size
+calculation. Element sizes, accounting, allocation layout and failure behavior
+are unchanged. No diagnostic suppression was added.
+
+Correction artifacts are retained in `build/se12-corrections-20261202/`.
+`make test-symbol-preparation` passed in `preparation.log`, and focused local
+LLVM 23 analysis of discovery passed in `analysis23-discovery.log`. A private
+diagnostic build ran the unchanged browser assertions for admission, search,
+details, Source, companions and preparation with only the lengthy self-
+reconstruction invocation excluded; it passed in `browser-subset.log`. This
+subset does not establish the complete browser target result.
+
+Complete `make analyze` additionally passed all 139 current production units
+with Ubuntu LLVM 18.1.3 in `analysis18.log` (`analysis18.exit`: zero), using
+locally extracted tool libraries and matching Clang resource headers on the
+Arch Linux host. This checks the CI analyzer version; it is not a new hosted
+Ubuntu CI result. Focused analysis of the corrected discovery unit passed with
+both LLVM 18.1.3 and LLVM 23.1.5. Normal `make` and `git diff --check` passed.
+
+Rechecking the original source/test input manifest found changes only to discovery
+size accounting and browser scenario order. The other passing test and compilation
+evidence remains applicable. Full browser reconstruction after the correction,
+hosted CI, human visual acceptance and physical release qualification remain
+pending; the original failure record is retained.

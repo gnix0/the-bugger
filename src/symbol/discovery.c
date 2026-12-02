@@ -329,11 +329,13 @@ static void parse(TbSymbolDiscoveryWork_t *work)
             finish(work, TB_SYMBOL_MALFORMED);
             return;
         }
-        uint64_t nested = tb_symbol_protocol_get(work->arguments, 8);
-        uint64_t count = tb_symbol_protocol_get(work->arguments + 8, 8);
+        uint64_t     nested      = tb_symbol_protocol_get(work->arguments, 8);
+        uint64_t     count       = tb_symbol_protocol_get(work->arguments + 8, 8);
+        const size_t member_size = sizeof(DiscoveryEntry_t *) + sizeof(const TbSymbolIndex_t *);
+
         if (nested > work->bytes - 16 || count > (work->bytes - 16 - nested) / 8 ||
             count * 8 != work->bytes - 16 - nested || count > work->owner->limit ||
-            count > SIZE_MAX / (sizeof(*work->entries) + sizeof(*work->indexes))) {
+            count > SIZE_MAX / member_size) {
             finish(work, TB_SYMBOL_MALFORMED);
             return;
         }
@@ -350,7 +352,7 @@ static void parse(TbSymbolDiscoveryWork_t *work)
         work->member_count = (size_t)count;
         work->handles_at = 16 + (size_t)nested;
         if (count) {
-            work->member_bytes = (size_t)count * (sizeof(*work->entries) + sizeof(*work->indexes));
+            work->member_bytes = (size_t)count * member_size;
             work->entries = (DiscoveryEntry_t **)allocate(work->owner->account, work->member_bytes);
             if (!work->entries) {
                 work->member_bytes = 0;

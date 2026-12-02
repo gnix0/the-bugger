@@ -974,7 +974,6 @@ int main(int argc, char **argv)
     CHECK(!tb_symbol_browser_count(fixture.browser));
     CHECK(tb_symbol_browser_open(fixture.browser, "relative") == TB_SYMBOL_INVALID);
     CHECK(tb_symbol_helper_state(fixture.helper) == TB_SYMBOL_HELPER_IDLE);
-    prepare_locations(&fixture, path, argc == 4);
     if (!getenv("TB_SYMBOL_PREPARATION_ONLY")) {
         rejected_open(&fixture, path);
         inspect(&fixture, path);
@@ -987,6 +986,7 @@ int main(int argc, char **argv)
         reconstruct(&fixture, self);
         free(self);
     }
+    prepare_locations(&fixture, path, argc == 4);
 
     tb_symbol_browser_shutdown(fixture.browser);
     bool destroyed = false;
