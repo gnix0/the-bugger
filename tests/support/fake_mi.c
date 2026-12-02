@@ -24,6 +24,28 @@ static void reply(const char *token, const char *body)
     (void)fflush(stdout);
 }
 
+
+static void rejection_body(const char *mode)
+{
+    if (strcmp(mode, "reject-values") == 0) {
+        fputs("v=[", stdout);
+        for (unsigned i = 0; i < TB_MI_MAX_VALUES; ++i)
+            fputs(i ? ",\"\"" : "\"\"", stdout);
+        puts("]");
+        return;
+    }
+
+    char chunk[4096];
+    memset(chunk, 'x', sizeof(chunk));
+    for (unsigned i = 0; i < TB_MI_MAX_RECORD_BYTES / sizeof(chunk); ++i)
+        (void)fwrite(chunk, 1, sizeof(chunk), stdout);
+    if (strcmp(mode, "reject-malformed") == 0)
+        puts("\\q\"");
+    else if (strcmp(mode, "reject-truncated") != 0)
+        puts("\"");
+}
+
+
 static void quoted(const char *text)
 {
     (void)putchar('"');
@@ -117,7 +139,39 @@ int main(int argc, char *argv[])
         char token[32];
         memcpy(token, line, digits); token[digits] = '\0';
         char *command = line + digits;
-        if (!strcmp(mode, "f01") && !strncmp(command, "-fcase ", 7)) {
+        if (strncmp(mode, "reject-", 7) == 0 &&
+            strcmp(command, "-file-list-exec-source-files\n") == 0) {
+            if (strcmp(mode, "reject-small") == 0) {
+                reply(token, "^done,files=[]");
+            } else if (strcmp(mode, "reject-held") == 0 || strcmp(mode, "reject-pressure") == 0) {
+                if (!*held)
+                    (void)snprintf(held, sizeof(held), "%s", token);
+            } else {
+                if (strcmp(mode, "reject-async") == 0)
+                    fputs("*stopped,v=\"", stdout);
+                else if (strcmp(mode, "reject-unknown") == 0)
+                    fputs("999999^done,v=\"", stdout);
+                else
+                    (void)printf("%s^done,%s", token, strcmp(mode, "reject-values") == 0 ? "" : "v=\"");
+                if (strcmp(mode, "reject-pinned") == 0) {
+                    (void)snprintf(held, sizeof(held), "%s", token);
+                } else {
+                    rejection_body(mode);
+                    if (strcmp(mode, "reject-truncated") == 0) {
+                        (void)fflush(stdout);
+                        break;
+                    }
+                }
+            }
+        } else if (strcmp(mode, "reject-pressure") == 0 && strcmp(command, "-recovery-prefix\n") == 0) {
+            (void)printf("%s^done,v=\"", held);
+        } else if (strncmp(mode, "reject-", 7) == 0 && strcmp(command, "-release\n") == 0 && *held) {
+            if (strcmp(mode, "reject-held") == 0)
+                (void)printf("%s^done,v=\"", held);
+            rejection_body(mode);
+            held[0] = 0;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "f01") && !strncmp(command, "-fcase ", 7)) {
             f01_case = (unsigned)strtoul(command + 7 + (command[7] == '"'), NULL, 10);
             if (f01_case == 9) { f01_exists = true; }
             if (f01_case == 11) { f01_exists = false; }
@@ -580,6 +634,10 @@ int main(int argc, char *argv[])
             if (code_bad_reply) {
                 if (code_bad_reply == 1) { reply(token, "^done,asm_insns=\"invalid\""); }
                 else if (code_bad_reply == 2) { reply(token, "^done,asm_insns=[]"); }
+                else if (code_bad_reply == 4) {
+                    (void)printf("%s^done,v=\"", token);
+                    rejection_body("reject-bytes");
+                }
                 else { reply(token, "^done,asm_insns=[{address=\"0x6000\",inst=\"nop\"},{address=\"invalid\",inst=\"nop\"}]"); }
                 code_bad_reply = 0;
             } else if (code_page_error) {

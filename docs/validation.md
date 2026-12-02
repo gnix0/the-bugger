@@ -11324,3 +11324,56 @@ behavior or physical bus transactions. Full fresh fortified host verification,
 complete analysis/test-source compilation, hosted CI and maintainer acceptance
 remain pending. Human visual review, live-profile qualification, SE15/SE16, F07
 acceptance and the native/physical ARM/Xtensa/RISC-V release matrix remain separate.
+
+
+## SE14 host delivery closeout — 2026-12-02
+
+The maintainer reported PASS for `build/se14-memory-owner-20261202/`. Inspection
+confirmed all 219 test commands passed, complete static analysis and fortified
+test-source compilation returned zero, and no failed commands or changed inputs
+were recorded. All 596 retained input hashes matched the delivered working tree.
+The analysis log completed all 143 production translation units.
+
+SE14 host verification is complete and maintainer continuation was authorized.
+Default live-adapter qualification, human appearance review, hosted CI and the
+physical release matrix remain separate. This does not establish F07 acceptance.
+
+
+## D04 bounded MI rejection recovery — 2026-12-02
+
+Implemented explicitly eligible Source catalog/disassembly rejection through the
+shared controller and a separate non-tree grammar validator. Ordinary parser
+limits and fail-closed asynchronous handling remain unchanged. Exact correlation
+is reserved at admission, pinned during an eligible record and retained after
+completion; no history entry is evicted to admit another request.
+
+Focused logs are retained under `build/d04-work-20261202/`:
+
+- `make test-mi test-mi-rejection test-controller`: existing grammar/corpus and
+  allocation-failure checks, byte/value/depth boundaries, fragmented records,
+  EOF, exact first-byte deadline, valid subsequent records and fatal unsafe input.
+  Controller checks cover live and timed-out requests, pinned proof across
+  retention expiry, full history, explicit admission failure and expiry reuse.
+  Retention tests advance a wrapped monotonic clock rather than waiting a minute.
+- `make build/test-code build/fake-mi` followed by
+  `build/test-code "$PWD/build/fake-mi"`: previous mixed disassembly survives
+  oversized rejection, no fallback/retry is sent, and existing Source, paging,
+  cache, stale-context and hidden/running request assertions remain enforced.
+- Parser corpus, allocation and rejection tests passed Clang ASan/UBSan using
+  `BUILD_DIR=build/d04-sanitize-20261202`, `CC=clang`,
+  `CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer'` and
+  `LDFLAGS=-fsanitize=address,undefined`.
+
+The three changed production units passed the repository analyzer/bugprone checks
+with warnings treated as errors under Ubuntu LLVM 18.1.3 and LLVM 23.1.5. Source
+hashes and stable input manifests are retained with the analyzer logs. Normal
+`make`, `git diff --check` and 399 local documentation-reference checks passed.
+Development failures remain in the same directory; corrected focused logs identify the final
+checks. Full fresh fortified host verification, complete project analysis,
+fortified test-source compilation and maintainer acceptance remain pending.
+
+These authored MI and local parser tests establish no new GDB-version, remote or
+hardware qualification. The full bounded grammar walk runs in one parser call;
+recovery limits do not promise a particular UI latency. SE15 Source actions and
+guarded DSO/Console integration have not started. F07 acceptance and release
+validation remain independent gates.

@@ -33,6 +33,13 @@ typedef struct {
     void                  *guard_context;
 } Request_t;
 
+typedef struct {
+    uint64_t token;
+    uint64_t expires;
+    bool     active;
+    bool     pinned;
+} RetiredResult_t;
+
 struct tb_gdb {
     tb_gdb_emit_fn     emit;
     void              *context;
@@ -63,6 +70,7 @@ struct tb_gdb {
     bool               reconcile_stopped;
     TbMiParser_t       parser;
     Request_t          requests[TB_GDB_MAX_PENDING];
+    RetiredResult_t    results[TB_GDB_RETIRED_RESULTS];
 };
 
 uint64_t tb_gdb_now_ms(void)
@@ -123,13 +131,101 @@ static void fd_close(int *fd)
 
 static void complete(TbGdb_t *gdb, Request_t *request, TbGdbEventKind_e kind, const TbMiRecord_t *record)
 {
-    if (!request->setup && !request->state_query)
+    if (!request->setup && !request->state_query && kind != TB_GDB_REJECTED)
         event(gdb, kind, request, record, NULL, 0, 0);
     if (request->state_query && kind == TB_GDB_TIMEOUT)
         diagnostic(gdb, "Execution-state verification timed out; state remains unconfirmed.", ETIMEDOUT);
 
+    for (size_t i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
+        RetiredResult_t *result = &gdb->results[i];
+        if (result->token != request->token)
+            continue;
+
+        if (request->written == request->length) {
+            result->active  = false;
+            result->expires = tb_gdb_now_ms() + TB_GDB_RESULT_RETENTION_MS;
+        } else if (!result->pinned) {
+            memset(result, 0, sizeof(*result));
+        }
+        break;
+    }
+
     free(request->wire);
     memset(request, 0, sizeof(*request));
+}
+
+
+static bool result_claim(void *context, uint64_t token)
+{
+    TbGdb_t *gdb = context;
+    uint64_t now = tb_gdb_now_ms();
+    for (size_t i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
+        RetiredResult_t *result = &gdb->results[i];
+        if (result->token != token || result->pinned)
+            continue;
+        if (!result->active) {
+            if (now >= result->expires)
+                return false;
+            result->pinned = true;
+            return true;
+        }
+        for (size_t j = 0; j < TB_GDB_MAX_PENDING; ++j) {
+            const Request_t *request = &gdb->requests[j];
+            if (request->wire && request->token == token && request->written == request->length) {
+                result->pinned = true;
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+
+static void result_release(void *context, uint64_t token, bool rejected)
+{
+    TbGdb_t *gdb = context;
+    if (rejected) {
+        for (size_t i = 0; i < TB_GDB_MAX_PENDING; ++i) {
+            Request_t *request = &gdb->requests[i];
+            if (request->wire && request->token == token) {
+                if (tb_gdb_now_ms() >= request->deadline) {
+                    complete(gdb, request, TB_GDB_TIMEOUT, NULL);
+                    break;
+                }
+                if (!request->setup && !request->state_query) {
+                    const char *text = "complete correlated MI result exceeds ordinary limits";
+                    event(gdb, TB_GDB_REJECTED, request, NULL, text, strlen(text), EOVERFLOW);
+                }
+                complete(gdb, request, TB_GDB_REJECTED, NULL);
+                break;
+            }
+        }
+    }
+    for (size_t i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
+        if (gdb->results[i].token == token) {
+            gdb->results[i].pinned = false;
+            break;
+        }
+    }
+}
+
+
+static uint64_t result_clock(void *context)
+{
+    (void)context;
+    return tb_gdb_now_ms();
+}
+
+
+static void result_parser(TbGdb_t *gdb)
+{
+    (void)tb_mi_parser_recovery(&gdb->parser, (TbMiRecovery_t) {
+        .claim   = result_claim,
+        .release = result_release,
+        .clock   = result_clock,
+        .context = gdb
+    });
 }
 
 
@@ -323,6 +419,8 @@ bool tb_gdb_start(TbGdb_t *gdb, const char *executable, unsigned startup_ms)
     free(gdb->executable);
     gdb->executable = copy;
     tb_mi_parser_destroy(&gdb->parser);
+    memset(gdb->results, 0, sizeof(gdb->results));
+    result_parser(gdb);
 
     ++gdb->generation.session;
     gdb->generation.stop = gdb->generation.context = 0;
@@ -502,6 +600,43 @@ bool tb_gdb_request(TbGdb_t *gdb, const char *operation, const char *const args[
     }
 
     return enqueue(gdb, operation, args, count, scope, cookie, timeout_ms, token, false);
+}
+
+
+bool tb_gdb_request_rejectable(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
+    TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token)
+{
+    if (!gdb || !operation ||
+        (strcmp(operation, "-file-list-exec-source-files") != 0 &&
+         strcmp(operation, "-data-disassemble") != 0))
+        return false;
+
+    RetiredResult_t *slot = NULL;
+    uint64_t now = tb_gdb_now_ms();
+    for (size_t i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
+        RetiredResult_t *result = &gdb->results[i];
+        if (!result->token || (!result->active && !result->pinned && now >= result->expires)) {
+            slot = result;
+            break;
+        }
+    }
+    if (!slot) {
+        diagnostic(gdb, "bounded result-correlation history is full", ENOBUFS);
+        return false;
+    }
+
+    uint64_t admitted;
+    if (!tb_gdb_request(gdb, operation, args, count, scope, cookie, timeout_ms, &admitted))
+        return false;
+
+    *slot = (RetiredResult_t) {
+        .token  = admitted,
+        .active = true
+    };
+    if (token)
+        *token = admitted;
+
+    return true;
 }
 
 
@@ -807,6 +942,10 @@ int tb_gdb_timeout(const TbGdb_t *gdb, int maximum_ms)
             deadline = gdb->requests[i].deadline;
     }
 
+    uint64_t rejection = tb_mi_parser_deadline(&gdb->parser);
+    if (!gdb->closing && rejection && rejection < deadline)
+        deadline = rejection;
+
     return deadline <= now ? 0 : (int)(deadline - now);
 }
 
@@ -941,6 +1080,8 @@ void tb_gdb_abort(TbGdb_t *gdb)
 static void deadlines(TbGdb_t *gdb)
 {
     uint64_t now = tb_gdb_now_ms();
+    if (!gdb->closing && tb_mi_parser_expire(&gdb->parser, parsed, gdb) != TB_MI_OK)
+        broken(gdb, "bounded result rejection expired", EPROTO);
     if (!gdb->closing && gdb->state == TB_GDB_STARTING && now >= gdb->startup_deadline)
         broken(gdb, "debugger startup timed out", ETIMEDOUT);
     for (size_t i = 0; i < TB_GDB_MAX_PENDING && !gdb->closing; ++i) {
@@ -1057,6 +1198,7 @@ void tb_gdb_pump(TbGdb_t *gdb, int wait_ms)
         if (fallback) {
             diagnostic(gdb, "MI3 interpreter unavailable; retrying MI2 before target connection", 0);
             tb_mi_parser_destroy(&gdb->parser);
+            result_parser(gdb);
             gdb->version          = 2;
             gdb->startup_deadline = tb_gdb_now_ms() + gdb->startup_ms;
             (void)spawn_peer(gdb);

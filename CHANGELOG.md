@@ -33,6 +33,11 @@
 
 ### Fixed
 
+- Oversized, completely valid Source catalog and disassembly replies now fail
+  their correlated command without disconnecting GDB. Malformed, uncorrelated
+  and over-budget replies remain fatal; previous Code data stays visible without
+  an automatic retry.
+
 - CPU-register Edit stays unavailable until cancelled probe cleanup and other
   required debugger work finish; readiness never queues an edit.
 

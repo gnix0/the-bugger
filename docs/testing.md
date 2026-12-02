@@ -66,6 +66,31 @@ The [suite catalog](../tests/README.md) lists individual binaries; fixture READM
 specify authored data and target behavior. Record results in the [validation register](validation.md) and raw logs under
 ignored `build/`.
 
+## Bounded MI rejection (D04)
+
+```sh
+make test-mi test-mi-rejection test-controller
+make build/test-code build/fake-mi
+build/test-code "$PWD/build/fake-mi"
+```
+
+The rejection harness checks ordinary and recovery byte/value ceilings, unchanged
+depth limits, arbitrary small-record splits, large fragmented records, string
+escapes, malformed containers, EOF and the absolute first-byte deadline. Allocation
+injection must fail rather than turn allocation exhaustion into recoverable input.
+Controller cases exercise explicit eligibility, one command-specific failure,
+continued valid requests, late results, active proof pinning across retention
+expiry, saturation without eviction and normal expiry. The test clock advances
+retention time without a minute-long wait; it does not alter production timing.
+Unsafe asynchronous, unknown-token, expired-proof, malformed, truncated and
+non-opted-in oversized replies still terminate the connection. Code regressions
+retain the previous mixed listing and issue no fallback after rejection.
+
+These are authored protocol/fault tests, not backend or physical qualification.
+The [recovery contract](native-symbol-engine.md#d04-bounded-mi-rejection-recovery)
+defines the fixed limits. Full host verification includes this target through
+`test-ci`, complete analysis and fortified compilation of its test sources.
+
 ## Stack inspection (F02)
 
 The UI regression cases also cover the v0.1.5 inspection refinements:

@@ -116,8 +116,8 @@ static bool quoted(Parse_t *parse, TbMiString_t *string)
         return false;
     }
 
-    char *decoded = malloc(end - start + 1);
-    if (decoded == NULL) {
+    char *decoded = string ? malloc(end - start + 1) : NULL;
+    if (string && decoded == NULL) {
         fail(parse, TB_MI_NOMEM, start, "out of memory");
         return false;
     }
@@ -192,14 +192,18 @@ static bool quoted(Parse_t *parse, TbMiString_t *string)
             free(decoded);
             return false;
         }
-        decoded[used++] = (char)c;
+        if (decoded)
+            decoded[used] = (char)c;
+        ++used;
     }
 
-    decoded[used] = '\0';
-    *string       = (TbMiString_t) {
-        decoded,
-        used
-    };
+    if (string) {
+        decoded[used] = '\0';
+        *string = (TbMiString_t) {
+            .data   = decoded,
+            .length = used
+        };
+    }
 
     parse->at = end + 1;
 
@@ -504,40 +508,246 @@ TbMiStatus_e tb_mi_parse(const char *data, size_t length, TbMiRecord_t **record,
 }
 
 
+/* A separate grammar walk consumes no names, strings or value nodes. The
+ * ordinary parser remains authoritative for deliverable trees. A valid bounded
+ * rejection proves framing only and never exposes an interpreted prefix. */
+static bool validate_value(Parse_t *parse, size_t depth, bool script);
+
+static bool validate_entry(Parse_t *parse, bool named, size_t depth)
+{
+    bool script = false;
+    if (named) {
+        size_t start = parse->at;
+        while (parse->at < parse->length && word((unsigned char)parse->data[parse->at]))
+            ++parse->at;
+
+        if (start == parse->at || !take(parse, '=')) {
+            fail(parse, TB_MI_INVALID, parse->at, "expected result name and '='");
+            return false;
+        }
+        script = parse->at - start == 7 && memcmp(parse->data + start, "script=", 7) == 0;
+    }
+
+    return validate_value(parse, depth, script);
+}
+
+
+static bool validate_value(Parse_t *parse, size_t depth, bool script)
+{
+    if (parse->values == TB_MI_REJECTION_VALUES) {
+        fail(parse, TB_MI_LIMIT, parse->at, "rejection exceeds value-count limit");
+        return false;
+    }
+    if (parse->at == parse->length) {
+        fail(parse, TB_MI_INVALID, parse->at, "expected a value");
+        return false;
+    }
+
+    char marker = parse->data[parse->at];
+    if (marker != '"' && marker != '{' && marker != '[') {
+        fail(parse, TB_MI_INVALID, parse->at, "expected string, tuple or list");
+        return false;
+    }
+    if (marker != '"' && depth == TB_MI_MAX_DEPTH) {
+        fail(parse, TB_MI_LIMIT, parse->at, "record exceeds nesting limit");
+        return false;
+    }
+
+    ++parse->values;
+    if (marker == '"')
+        return quoted(parse, NULL);
+
+    ++parse->at;
+    char close = marker == '{' ? '}' : ']';
+    if (take(parse, close))
+        return true;
+
+    bool script_values = script && marker == '{' && parse->at < parse->length &&
+                         parse->data[parse->at] == '"';
+    bool named = (marker == '{' && !script_values) ||
+                 (parse->at < parse->length && parse->data[parse->at] != '"' &&
+                  parse->data[parse->at] != '{' && parse->data[parse->at] != '[');
+    while (true) {
+        if (script_values && (parse->at == parse->length || parse->data[parse->at] != '"')) {
+            fail(parse, TB_MI_INVALID, parse->at, "expected breakpoint command string");
+            return false;
+        }
+        if (!validate_entry(parse, named, depth + 1))
+            return false;
+        if (take(parse, close))
+            return true;
+        if (!take(parse, ',')) {
+            fail(parse, TB_MI_INVALID, parse->at, "expected comma or container end");
+            return false;
+        }
+    }
+}
+
+
+static bool validate_rejection(const char *data, size_t length, TbMiError_t *error)
+{
+    Parse_t parse = {
+        .data   = data,
+        .length = length
+    };
+    while (parse.at < length && digit((unsigned char)data[parse.at]))
+        ++parse.at;
+
+    if (!parse.at || !take(&parse, '^')) {
+        fail(&parse, TB_MI_INVALID, parse.at, "rejection requires a correlated result");
+    } else {
+        size_t start = parse.at;
+        while (parse.at < length && word((unsigned char)data[parse.at]))
+            ++parse.at;
+
+        size_t bytes = parse.at - start;
+        bool completed = (bytes == 4 && memcmp(data + start, "done", 4) == 0) ||
+                         (bytes == 5 && memcmp(data + start, "error", 5) == 0);
+        if (!completed) {
+            fail(&parse, TB_MI_INVALID, start, "rejection requires done/error result class");
+        } else {
+            while (take(&parse, ',')) {
+                if (!validate_entry(&parse, true, 0))
+                    break;
+            }
+            trailing_space(&parse);
+            if (parse.at != length)
+                fail(&parse, TB_MI_INVALID, parse.at, "unexpected trailing bytes");
+        }
+    }
+
+    *error = parse.error;
+    return parse.error.code == TB_MI_OK;
+}
+
+
+bool tb_mi_parser_recovery(TbMiParser_t *parser, TbMiRecovery_t recovery)
+{
+    if (!parser || parser->started || parser->failed || parser->halted != TB_MI_OK ||
+        !recovery.claim || !recovery.release || !recovery.clock)
+        return false;
+
+    parser->recovery = recovery;
+    return true;
+}
+
+
+uint64_t tb_mi_parser_deadline(const TbMiParser_t *parser)
+{
+    if (!parser || !parser->recovery_token)
+        return 0;
+
+    return parser->first_ms > UINT64_MAX - TB_MI_REJECTION_MS
+        ? UINT64_MAX : parser->first_ms + TB_MI_REJECTION_MS;
+}
+
+
+TbMiStatus_e tb_mi_parser_expire(TbMiParser_t *parser, tb_mi_emit_fn emit, void *context)
+{
+    if (!parser || !emit)
+        return TB_MI_INVALID;
+    if (parser->halted != TB_MI_OK)
+        return parser->halted;
+    if (!parser->recovery_token)
+        return TB_MI_OK;
+
+    if (!parser->recovery.clock || !parser->recovery.release) {
+        TbMiError_t error = {
+            .code    = TB_MI_INVALID,
+            .offset  = parser->length,
+            .message = "incomplete correlated recovery policy"
+        };
+        parser->halted = error.code;
+        emit(context, NULL, &error);
+        return error.code;
+    }
+
+    uint64_t now = parser->recovery.clock(parser->recovery.context);
+    if (now < parser->first_ms || now >= tb_mi_parser_deadline(parser)) {
+        TbMiError_t error = {
+            .code    = TB_MI_LIMIT,
+            .offset  = parser->length,
+            .message = "correlated record exceeded rejection deadline"
+        };
+        parser->halted = error.code;
+        emit(context, NULL, &error);
+        return error.code;
+    }
+
+    return TB_MI_OK;
+}
+
+
+static void claim_prefix(TbMiParser_t *parser, char next)
+{
+    if (parser->prefix_done || digit((unsigned char)next))
+        return;
+
+    parser->prefix_done = true;
+    if (!parser->recovery.claim || !parser->recovery.release || !parser->recovery.clock ||
+        next != '^' || !parser->length || parser->length > 20 ||
+        parser->buffer[0] == '0')
+        return;
+
+    uint64_t token = 0;
+    for (size_t i = 0; i < parser->length; ++i) {
+        unsigned c = (unsigned)(parser->buffer[i] - '0');
+        if (c > 9 || token > (UINT64_MAX - c) / 10)
+            return;
+        token = token * 10 + c;
+    }
+    if (parser->recovery.claim(parser->recovery.context, token))
+        parser->recovery_token = token;
+}
+
+
 static TbMiStatus_e emit_line(TbMiParser_t *parser, tb_mi_emit_fn emit, void *context, bool eof)
 {
-    TbMiError_t error  = {
-        TB_MI_OK,
-        0,
-        "no error"
-    };
-
+    TbMiError_t error = {0};
     TbMiRecord_t *record = NULL;
+    bool rejected = false;
     if (parser->discard) {
         error = (TbMiError_t) {
-            TB_MI_LIMIT,
-            TB_MI_MAX_RECORD_BYTES,
-            "record exceeds byte limit"
+            .code    = TB_MI_LIMIT,
+            .offset  = TB_MI_MAX_RECORD_BYTES,
+            .message = "record exceeds byte limit"
         };
-    } else if (parser->length == 0) {
+    } else if (!parser->length) {
         return TB_MI_OK;
     } else if (eof) {
         error = (TbMiError_t) {
-            TB_MI_TRUNCATED,
-            parser->length,
-            "unterminated record at EOF"
+            .code    = TB_MI_TRUNCATED,
+            .offset  = parser->length,
+            .message = "unterminated record at EOF"
         };
     } else {
         (void)tb_mi_parse(parser->buffer, parser->length, &record, &error);
+        if (error.code == TB_MI_LIMIT && parser->recovery_token)
+            rejected = validate_rejection(parser->buffer, parser->length, &error);
     }
 
-    parser->length  = 0;
-    parser->discard = false;
-    parser->failed  = error.code == TB_MI_NOMEM;
+    if (tb_mi_parser_expire(parser, emit, context) != TB_MI_OK) {
+        tb_mi_record_free(record);
+        return parser->halted;
+    }
 
-    emit(context, record, record == NULL ? &error : NULL);
+    uint64_t token = parser->recovery_token;
+    bool fatal = token && error.code != TB_MI_OK;
+    parser->length         = 0;
+    parser->discard        = false;
+    parser->started        = false;
+    parser->prefix_done    = false;
+    parser->recovery_token = 0;
+    parser->failed         = error.code == TB_MI_NOMEM;
+    if (fatal)
+        parser->halted = error.code;
 
-    return parser->failed ? TB_MI_NOMEM : TB_MI_OK;
+    if (token && !fatal)
+        parser->recovery.release(parser->recovery.context, token, rejected);
+    if (!rejected)
+        emit(context, record, record ? NULL : &error);
+
+    return parser->failed ? TB_MI_NOMEM : parser->halted;
 }
 
 
@@ -549,6 +759,8 @@ TbMiStatus_e tb_mi_feed(TbMiParser_t *parser, const char *data, size_t length, t
 
     if (parser->failed)
         return TB_MI_NOMEM;
+    if (parser->halted != TB_MI_OK)
+        return parser->halted;
 
     for (size_t i = 0; i < length; ++i) {
         char c = data[i];
@@ -558,8 +770,9 @@ TbMiStatus_e tb_mi_feed(TbMiParser_t *parser, const char *data, size_t length, t
                 continue;
         }
         if (c == '\r' || c == '\n') {
-            if (emit_line(parser, emit, context, false) == TB_MI_NOMEM)
-                return TB_MI_NOMEM;
+            TbMiStatus_e status = emit_line(parser, emit, context, false);
+            if (status != TB_MI_OK)
+                return status;
 
             parser->skip_lf = c == '\r';
             continue;
@@ -567,15 +780,35 @@ TbMiStatus_e tb_mi_feed(TbMiParser_t *parser, const char *data, size_t length, t
         if (parser->discard)
             continue;
 
-        if (parser->length == TB_MI_MAX_RECORD_BYTES) {
+        if (!parser->started) {
+            parser->started = true;
+            if (parser->recovery.clock)
+                parser->first_ms = parser->recovery.clock(parser->recovery.context);
+        }
+        claim_prefix(parser, c);
+        if (tb_mi_parser_expire(parser, emit, context) != TB_MI_OK)
+            return parser->halted;
+
+        size_t maximum = parser->recovery_token ? TB_MI_REJECTION_BYTES : TB_MI_MAX_RECORD_BYTES;
+        if (parser->recovery_token && parser->length == maximum) {
+            TbMiError_t error = {
+                .code    = TB_MI_LIMIT,
+                .offset  = maximum,
+                .message = "record exceeds rejection byte limit"
+            };
+            parser->halted = error.code;
+            emit(context, NULL, &error);
+            return error.code;
+        }
+        if (parser->length == maximum) {
             parser->discard = true;
             parser->length  = 0;
             continue;
         }
         if (parser->length == parser->capacity) {
             size_t capacity = parser->capacity == 0 ? 256 : parser->capacity * 2;
-            if (capacity > TB_MI_MAX_RECORD_BYTES)
-                capacity = TB_MI_MAX_RECORD_BYTES;
+            if (capacity > maximum)
+                capacity = maximum;
             char *buffer = realloc(parser->buffer, capacity);
             if (buffer == NULL) {
                 TbMiError_t error = {
@@ -605,6 +838,8 @@ TbMiStatus_e tb_mi_finish(TbMiParser_t *parser, tb_mi_emit_fn emit, void *contex
 
     if (parser->failed)
         return TB_MI_NOMEM;
+    if (parser->halted != TB_MI_OK)
+        return parser->halted;
 
     TbMiStatus_e status = emit_line(parser, emit, context, true);
     parser->skip_lf = false;

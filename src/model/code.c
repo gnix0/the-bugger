@@ -1401,8 +1401,13 @@ static bool request(TbCode_t *code, CodeJob_e job, const char *operation, const 
     code->job             = job;
     code->request_version = code->views[code->active].version;
     code->request_epoch   = code->epoch;
-    code->waiting         = tb_gdb_request(code->gdb, operation, args, count, scope,
-                                           CODE_COOKIE + (uint64_t)job, 3000, NULL);
+    bool rejectable = strcmp(operation, "-file-list-exec-source-files") == 0 ||
+                      strcmp(operation, "-data-disassemble") == 0;
+    code->waiting = rejectable
+        ? tb_gdb_request_rejectable(code->gdb, operation, args, count, scope,
+                                    CODE_COOKIE + (uint64_t)job, 3000, NULL)
+        : tb_gdb_request(code->gdb, operation, args, count, scope,
+                         CODE_COOKIE + (uint64_t)job, 3000, NULL);
 
     if (!code->waiting) {
         code->job = CODE_NONE;
@@ -1655,7 +1660,7 @@ bool tb_code_event(TbCode_t *code, const TbGdbEvent_t *event)
 
     if (event->cookie <= CODE_COOKIE || event->cookie > CODE_COOKIE + CODE_CLEAR_DIRS ||
         !(event->kind == TB_GDB_REPLY || event->kind == TB_GDB_STALE || event->kind == TB_GDB_TIMEOUT ||
-          event->kind == TB_GDB_CANCELLED)) {
+          event->kind == TB_GDB_CANCELLED || event->kind == TB_GDB_REJECTED)) {
         return false;
     }
 
@@ -1719,9 +1724,12 @@ bool tb_code_event(TbCode_t *code, const TbGdbEvent_t *event)
         safe(error, sizeof(error), event->record ? tb_mi_find(event->record->results, "msg") : NULL);
 
         if (!*error)
-            (void)snprintf(error, sizeof(error), "GDB code request timed out or failed.");
+            (void)snprintf(error, sizeof(error), "%s", event->kind == TB_GDB_REJECTED
+                ? "GDB code result exceeded ordinary limits; prior listing retained. No retry sent."
+                : "GDB code request timed out or failed.");
 
-        if (job == CODE_ASSEMBLY && view->data.mixed && !view->fallback) {
+        if (event->kind != TB_GDB_REJECTED && job == CODE_ASSEMBLY &&
+            view->data.mixed && !view->fallback) {
             view->fallback       = true;
             view->assembly_dirty = true;
         } else if (job == CODE_ASSEMBLY || job == CODE_SYMBOL) {

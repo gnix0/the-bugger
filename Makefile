@@ -99,7 +99,7 @@ $(BUILD_DIR)/fake-mi: $(BUILD_DIR)/tests/support/fake_mi.o $(BUILD_DIR)/src/gdb/
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 $(BUILD_DIR)/test-controller: $(BUILD_DIR)/tests/integration/test_controller.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o
-	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=clock_gettime -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 test-controller: $(BUILD_DIR)/test-controller $(BUILD_DIR)/fake-mi $(BUILD_DIR)/controller-demo $(BUILD_DIR)/test-controller-demo
 	$(BUILD_DIR)/test-controller $(abspath $(BUILD_DIR)/fake-mi)
@@ -2253,3 +2253,13 @@ test-native-memory: $(BUILD_DIR)/test-native-watch $(BUILD_DIR)/fake-mi
 	TB_NATIVE_MEMORY_ONLY=1 $(BUILD_DIR)/test-native-watch $(abspath $(BUILD_DIR)/fake-mi)
 
 test: test-native-memory
+
+$(BUILD_DIR)/test-mi-rejection: $(BUILD_DIR)/tests/unit/test_mi_rejection.o $(BUILD_DIR)/src/gdb/mi.o
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+.PHONY: test-mi-rejection
+test-mi-rejection: $(BUILD_DIR)/test-mi-rejection
+	$(BUILD_DIR)/test-mi-rejection
+
+test: test-mi-rejection
+-include $(BUILD_DIR)/tests/unit/test_mi_rejection.d

@@ -2848,6 +2848,49 @@ Eligibility is explicit per command result. This is no general resynchronization
 permission and does not weaken malformed asynchronous-record handling. No live
 integration acceptance precedes D04 acceptance.
 
+### Bounded rejection implementation (D04)
+
+The controller opts in only Source file catalogs (`-file-list-exec-source-files`)
+and disassembly (`-data-disassemble`) through `tb_gdb_request_rejectable`.
+The generic request API and mutation/execution operations acquire no recovery
+permission. The existing Code consumer accepts a typed `TB_GDB_REJECTED` failure,
+retains its previous catalog/listing and never retries an oversized result through
+another disassembly mode. Existing action and read authorization remain required.
+
+Admission reserves one correlation entry before any request can be sent. Only a
+fully transmitted, exact canonical token can pin an entry. Completion retains its
+eligibility for the interval above; unsent cancelled requests release theirs.
+A partially received eligible result keeps its entry pinned even if the request
+times out and the ordinary retention interval expires. New admissions fail Busy
+when no unpinned expired/free entry remains. No history entry is silently evicted.
+Tokens remain monotonic within the debugger process, and a fresh process clears
+both parser state and correlation history.
+
+The parser records time from the first byte, including a fragmented numeric
+prefix. The parent checks the absolute deadline even without incoming data;
+progress does not extend it. Eligible records alone can grow the framing buffer
+beyond the normal byte limit. Buffer capacity is retained for reuse and released
+at parser teardown. These parser/controller allocations are independent of the
+Symbol Engine accounts. They do not expand normal decoded-tree limits.
+
+When ordinary decoding reaches a byte/value limit, a separate non-tree walk
+validates the entire bounded record, preserving the same tuple/list/string and
+breakpoint-script grammar. It allocates no names, decoded strings or value nodes.
+Only a complete `done`/`error` result can be rejected nonfatally. Depth, escape,
+framing, allocation, correlation and recovery-budget failures still close the
+channel. Deadline checks bracket final validation. The bounded complete grammar
+walk runs in the parser call; the recovery allowance is not a UI latency guarantee.
+
+A live request receives exactly one correlated rejection with `EOVERFLOW` and no
+record or partial data. If it already timed out, a valid late oversized result is
+discarded under its pinned proof without a second completion. Missing or expired
+proof cannot recover an oversized result. Ordinary asynchronous and uncorrelated
+records retain fail-closed controller handling.
+
+[Focused verification](validation.md#d04-bounded-mi-rejection-recovery--2026-12-02)
+is recorded separately from full host acceptance. SE15 remains the next consumer
+gate; implementing D04 does not establish guarded breakpoint/backend qualification.
+
 ## Implementation gates and dependencies
 
 Foundation labels are independent of F IDs. Each implementation gate can use

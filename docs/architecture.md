@@ -2512,15 +2512,22 @@ Blank lines are ignored; an unterminated EOF tail is reported as truncated.
 Callbacks receive either an owned record or a temporary error with a zero-based
 record byte offset. The callback must not reenter/destroy the parser. Feed's
 success means input was consumed; recoverable parse errors arrive through the
-callback. Malformed and oversized records recover at the next line delimiter.
-Allocation failure is fatal until destroy/reinitialization, with no retry of
+callback. Standalone framing can continue after an ordinary malformed/oversized
+line, but the controller closes on parser errors. Explicit correlated recovery
+failures also halt the parser. Allocation failure is fatal until destroy/reinitialization, with no retry of
 partially consumed input. No callbacks retain pointers into input buffers.
 
 Bounds are 1 MiB per encoded record excluding its delimiter, 16,384 value nodes
-including containers, and 64 nested containers. Overlong lines are discarded
-without growing the buffer further. Limit diagnostics are explicit; the
+including containers, and 64 nested containers. Without explicit eligible-result
+proof, overlong lines are discarded without growing the buffer further. Limit diagnostics are explicit; the
 controller fails on parser errors rather than publishing partial data.
 These are defensive internal limits, not target architecture restrictions.
+
+The MI controller also supports [explicit bounded result rejection](native-symbol-engine.md#bounded-rejection-implementation-d04)
+for Source catalogs and disassembly. Oversized eligible results fail their exact
+command without publishing a prefix; malformed or uncorrelated input still closes
+the debugger connection. The generic command API grants no recovery permission.
+
 
 The parser handles result, execution/status/notification async, console/target/
 log stream and prompt records. Unknown class/field names are retained. MI tuples

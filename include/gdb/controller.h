@@ -7,9 +7,11 @@
 #include <sys/types.h>
 
 enum {
-    TB_GDB_MAX_PENDING = 64,
-    TB_GDB_MAX_COMMAND = 16384,
-    TB_GDB_IO_BUDGET   = 16384
+    TB_GDB_MAX_PENDING         = 64,
+    TB_GDB_MAX_COMMAND         = 16384,
+    TB_GDB_IO_BUDGET           = 16384,
+    TB_GDB_RETIRED_RESULTS     = 128,
+    TB_GDB_RESULT_RETENTION_MS = 60000
 };
 
 typedef struct tb_gdb TbGdb_t;
@@ -46,7 +48,8 @@ typedef enum {
     TB_GDB_DIAGNOSTIC,
     TB_GDB_STDERR,
     TB_GDB_CHILD_EXIT,
-    TB_GDB_RECONCILED
+    TB_GDB_RECONCILED,
+    TB_GDB_REJECTED
 } TbGdbEventKind_e;
 
 typedef struct {
@@ -83,6 +86,14 @@ bool tb_gdb_start(TbGdb_t *gdb, const char *executable, unsigned startup_ms);
  * (REPLY/STALE/TIMEOUT/CANCELLED). cookie is opaque caller identity. */
 bool tb_gdb_request(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
                     TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token);
+
+/* Explicitly eligible bounded metadata results only: Source file catalog and
+ * disassembly. A completely valid oversized done/error yields REJECTED with
+ * EOVERFLOW and no record, preserving the channel. All unsafe rejection cases
+ * remain fatal. Admission reserves retained correlation capacity; saturation
+ * rejects without enqueueing. Normal requests do not acquire this permission. */
+bool tb_gdb_request_rejectable(TbGdb_t *gdb, const char *operation, const char *const args[], size_t count,
+    TbGdbScope_e scope, uint64_t cookie, unsigned timeout_ms, uint64_t *token);
 
 /* Optional consumer guard for separately authorized native actions. Checked
  * before admission and immediately before the first command byte is written.

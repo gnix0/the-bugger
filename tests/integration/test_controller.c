@@ -12,6 +12,21 @@
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <time.h>
+
+int __real_clock_gettime(clockid_t clock_id, struct timespec *value);
+int __wrap_clock_gettime(clockid_t clock_id, struct timespec *value);
+
+static time_t clock_shift;
+
+int __wrap_clock_gettime(clockid_t clock_id, struct timespec *value)
+{
+    int result = __real_clock_gettime(clock_id, value);
+    if (!result && clock_id == CLOCK_MONOTONIC)
+        value->tv_sec += clock_shift;
+    return result;
+}
+
 
 typedef struct {
     TbGdb_t *gdb;
@@ -20,6 +35,7 @@ typedef struct {
     size_t cookies_count;
     bool command_error, killed, term, unexpected_exit, oversized, fallback;
     size_t echo_bytes;
+    size_t rejected;
 } Observer;
 
 static void emit(void *context, const TbGdbEvent_t *event)
@@ -35,6 +51,10 @@ static void emit(void *context, const TbGdbEvent_t *event)
         if (bytes != NULL) { observer->echo_bytes = (size_t)strtoul(bytes->string.data, NULL, 10); }
         break;
     case TB_GDB_STALE: ++observer->stale; break;
+    case TB_GDB_REJECTED:
+        CHECK(event->record == NULL && event->token != 0 && event->status == EOVERFLOW);
+        ++observer->rejected;
+        break;
     case TB_GDB_TIMEOUT: ++observer->timeouts; break;
     case TB_GDB_CANCELLED: ++observer->cancelled; break;
     case TB_GDB_DIAGNOSTIC:
@@ -429,10 +449,111 @@ static void dispatch_guards(const char *peer)
     puts("PASS admission and final transmission guards reject revoked operations without sending commands");
 }
 
+static void rejection_history_pin(const char *peer)
+{
+    Observer observer = create();
+    start(&observer, peer, "reject-pressure");
+    CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                    TB_GDB_SESSION, 900, 50, NULL));
+    pending_done(&observer);
+    CHECK(observer.timeouts == 1);
+    clock_shift += 59;
+    CHECK(tb_gdb_request(observer.gdb, "-recovery-prefix", NULL, 0,
+                         TB_GDB_SESSION, 901, 50, NULL));
+    pending_done(&observer);
+    CHECK(observer.timeouts == 2);
+    clock_shift += 2;
+
+    for (unsigned i = 0; i < TB_GDB_RETIRED_RESULTS - 1; ++i) {
+        CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                        TB_GDB_SESSION, i + 1, 200, NULL));
+        if (tb_gdb_pending(observer.gdb) == TB_GDB_MAX_PENDING)
+            pending_done(&observer);
+    }
+    pending_done(&observer);
+    CHECK(observer.timeouts == TB_GDB_RETIRED_RESULTS + 1);
+    CHECK(!tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                     TB_GDB_SESSION, 902, 1000, NULL));
+    request(&observer, "-release", TB_GDB_SESSION, 903);
+    pending_done(&observer);
+    CHECK(observer.replies == 1 && !observer.rejected && tb_gdb_state(observer.gdb) == TB_GDB_READY);
+    request(&observer, "-echo", TB_GDB_SESSION, 904);
+    pending_done(&observer);
+    CHECK(observer.replies == 2);
+    destroy(&observer);
+}
+
+
+static void rejection_recovery(const char *peer)
+{
+    const char *modes[] = {"reject-bytes", "reject-values", "reject-held", "reject-pinned",
+                           "reject-malformed", "reject-async", "reject-unknown", "reject-truncated",
+                           "reject-bytes", "reject-held"};
+    for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); ++i) {
+        Observer observer = create();
+        start(&observer, peer, modes[i]);
+        bool late = i == 2 || i == 3;
+        bool safe = i < 4;
+        CHECK(!tb_gdb_request_rejectable(observer.gdb, "-exec-continue", NULL, 0,
+                                         TB_GDB_SESSION, 901, 3000, NULL));
+        if (i == 8) {
+            CHECK(tb_gdb_request(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                  TB_GDB_SESSION, 902, 3000, NULL));
+        } else {
+            CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                            TB_GDB_SESSION, 902, late || i == 9 ? 50 : 3000, NULL));
+        }
+        pending_done(&observer);
+        if (late || i == 9) {
+            CHECK(observer.timeouts == 1 && !observer.rejected);
+            if (i == 9)
+                clock_shift += 61;
+            request(&observer, "-release", TB_GDB_SESSION, 903);
+            pending_done(&observer);
+        }
+        if (safe) {
+            CHECK(observer.rejected == (size_t)!late);
+            CHECK(tb_gdb_state(observer.gdb) == TB_GDB_READY && !observer.cancelled);
+            request(&observer, "-echo", TB_GDB_SESSION, 904);
+            pending_done(&observer);
+            CHECK(observer.replies == (late ? 2U : 1U));
+        } else {
+            pump_until(&observer, TB_GDB_DISCONNECTED, 3000);
+            CHECK(!observer.rejected && !observer.replies && observer.diagnostics);
+        }
+        destroy(&observer);
+    }
+
+    Observer observer = create();
+    start(&observer, peer, "reject-small");
+    for (unsigned i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
+        CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                        TB_GDB_SESSION, i + 1, 3000, NULL));
+        pending_done(&observer);
+    }
+    CHECK(observer.replies == TB_GDB_RETIRED_RESULTS);
+    CHECK(!tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                     TB_GDB_SESSION, 999, 3000, NULL));
+    CHECK(!tb_gdb_pending(observer.gdb));
+    request(&observer, "-echo", TB_GDB_SESSION, 1000);
+    pending_done(&observer);
+    clock_shift += 60;
+    CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                    TB_GDB_SESSION, 1001, 3000, NULL));
+    pending_done(&observer);
+    CHECK(observer.replies == TB_GDB_RETIRED_RESULTS + 2);
+    destroy(&observer);
+    puts("PASS explicit bounded rejection, command-specific failure, late/pinned correlation, "
+         "fatal unsafe cases and history saturation/expiry");
+}
+
+
 int main(int argc, char *argv[])
 {
     CHECK(argc == 2);
     CHECK(tb_gdb_create(NULL, NULL) == NULL && tb_gdb_destroy(NULL));
+    rejection_history_pin(argv[1]);
+    rejection_recovery(argv[1]);
     dispatch_guards(argv[1]);
     reservation(argv[1]); normal(argv[1]); timeouts(argv[1]); startup_failures(argv[1]);
     transport_failures(argv[1]); pressure(argv[1]); interruptions(argv[1]); resources(argv[1]);
