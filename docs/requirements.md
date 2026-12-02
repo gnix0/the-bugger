@@ -696,7 +696,7 @@ live consumer qualification, setup persistence and F07 acceptance remain separat
 SE13 implements [native Watch intent and scalar consumers](native-symbol-engine.md#native-watch-implementation-se13):
 transfer is inert, native definitions never enter expression evaluation, and
 Read/Edit requires an independently qualified adapter. No such live adapter is
-enabled by default. Full host verification remains pending. “Native” means
+enabled by default. [Host verification is complete](validation.md#se13-host-delivery-closeout--2026-12-02). “Native” means
 project-owned C17 artifact decoding across supported target formats. GDB/MI
 continues supported live debugger operations; no replacement debugger, new
 runtime dependency or public SDK is introduced.
