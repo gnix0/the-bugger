@@ -691,7 +691,7 @@ details and independently retained Source previews. Its [complete host validatio
 is recorded; human visual review and release qualification remain separate.
 The SE12 [runtime-preparation foundation](native-symbol-engine.md#runtime-preparation-foundation-se12)
 adds inert exact-location facts, revocable binding ownership and final dispatch
-guards. Its host validation is pending. Qualified backend proof producers, native
+guards. Its [host validation is complete](validation.md#se12-host-delivery-closeout--2026-12-02). Qualified backend proof producers, native
 live consumer actions, setup persistence and F07 acceptance remain separate gates. “Native” means
 project-owned C17 artifact decoding across supported target formats. GDB/MI
 continues supported live debugger operations; no replacement debugger, new

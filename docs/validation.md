@@ -11141,3 +11141,30 @@ size accounting and browser scenario order. The other passing test and compilati
 evidence remains applicable. Full browser reconstruction after the correction,
 hosted CI, human visual acceptance and physical release qualification remain
 pending; the original failure record is retained.
+
+
+## SE12 host delivery closeout — 2026-12-02
+
+The maintainer completed the corrected fortified browser target. Inspection of
+`build/se12-corrections-20261202/owner-browser.log` confirms recompilation of
+both changed translation units with `_FORTIFY_SOURCE=3`, execution of the complete
+browser target, and its final preparation/ownership cleanup PASS markers without
+failure diagnostics. This run includes the self-reconstruction case omitted from
+the earlier diagnostic subset.
+
+Together with the other 215 passing commands from the original 216-command host
+run, complete fortified test-source compilation, complete LLVM 23 analysis and
+the corrected tree's complete LLVM 18.1.3 analysis of 139 production units, this
+closes SE12 host verification. The original failed summary remains historical
+evidence; it has not been rewritten as a passing run.
+
+The original 587-input manifest differs only in the documented discovery sizing
+correction, browser scenario order and subsequent validation documentation.
+The two corrected source hashes still match those recorded before focused and
+LLVM 18 verification. No application correction or broad test rerun was needed
+after reviewing the completed browser log.
+
+This completes delivery of the runtime-preparation foundation within its stated
+profile. It does not qualify a live backend, complete native consumers, establish
+new hosted CI or human visual results, or replace physical ARM/Xtensa/RISC-V
+release validation. SE13–SE16 and F07 acceptance remain separate work.
