@@ -61,6 +61,7 @@ int main(int argc, char **argv)
     test_terminal_expect(&t, "Executable / ELF"); test_terminal_send(&t, "\t\025"); test_terminal_send(&t, argv[2]);
     click(&t, "Review session"); click(&t, "Start native"); test_terminal_expect(&t, "LIVE | Loaded");
     test_terminal_lower(&t, 2, true); test_terminal_click_input(&t, "Send"); test_terminal_send(&t, "break stack_checkpoint\r");
+    test_terminal_console_authorize(&t, false);
     test_terminal_pump(&t, 200); click(&t, "Continue");
     test_terminal_expect(&t, "LIVE | registers"); test_terminal_lower(&t, 0, true);
     int tab_x, tab_y; test_terminal_expect(&t, "Memory  Stack"); CHECK(test_terminal_find(&t, "Memory  Stack", &tab_x, &tab_y));

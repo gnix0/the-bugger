@@ -52,6 +52,7 @@ static void ram_review(const char *binary, const char *peer)
     for (unsigned i = 0; i < 30 && !test_terminal_find(&t, "Confirm user-described", NULL, NULL); ++i) { test_terminal_click(&t, "Next"); }
     test_terminal_click(&t, "Confirm user-described"); test_terminal_click(&t, "[ Back ]");
     test_terminal_lower(&t, 2, true); test_terminal_click_input(&t, "Send"); test_terminal_send(&t, "echo harmless\r");
+    test_terminal_console_authorize(&t, false);
     test_terminal_expect(&t, "GDB command completed."); test_terminal_click(&t, "Setup");
     test_terminal_expect(&t, "Review STM32F446RE RAM evidence");
     test_terminal_send(&t, "\021"); test_terminal_click(&t, "Close session"); test_terminal_stop(&t, 0);
@@ -97,6 +98,7 @@ int main(int argc, char **argv)
     test_terminal_expect(&t, "Untrustworthy MMIO response");
     test_terminal_lower(&t, 2, true); test_terminal_click_input(&t, "Send");
     test_terminal_send(&t, "echo harmless\r");
+    test_terminal_console_authorize(&t, false);
     /* Open Memory Options by minimizing Console again, removing ambiguity. */
     test_terminal_lower(&t, 2, false); test_terminal_click(&t, "Options");
     test_terminal_menu_click(&t, "Memory inspection options", "Temporary ranges"); test_terminal_click(&t, "1: 0x40020010");

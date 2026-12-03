@@ -11468,3 +11468,32 @@ contracts, not production loader behavior, real compiled-row acquisition,
 remote RSP envelopes or physical access. Other GDB versions, multithreaded
 loaders and the STM32, Xtensa and RISC-V matrix remain unverified by this work.
 Native intent serialization and reassociation remain SE16.
+
+
+### SE15 host failure and Console harness correction — 2026-12-03
+
+The maintainer's `build/se15-owner-20261202/` run recorded 221 test commands:
+213 passed and eight failed. Complete static analysis and fortified test-source
+compilation passed. No recorded inputs changed during the run; the retained
+commit is `b752f34`.
+
+All eight terminal failures stopped at the first arbitrary Console command's
+required authorization review. Five harnesses still expected immediate execution:
+RAM/MMIO, image mapping, native setup import, fullscreen Source and Stack.
+The setup, Stack and RAM scenarios also failed through tmux. These harnesses now
+explicitly approve the displayed review through the existing terminal helper.
+Their subsequent assertions remain unchanged, including authorization revocation,
+image invalidation, imported breakpoint intent, stepping and Stack rendering.
+Production behavior and the Console consent boundary are unchanged.
+
+The corrected harnesses compile with `_FORTIFY_SOURCE=3`. Input comparison against
+all 598 retained hashes initially identified only these five changed test files;
+production sources, fixtures and shared test support match the original run.
+All eight previously failing commands passed on focused rerun, including the
+three tmux variants, against the original fortified production binary. Complete
+output, command exit statuses and compilation logs are retained separately under
+`build/se15-fix-work-20261203/`; the original failed baseline remains evidence of
+the preceding snapshot. The unchanged production tree retains its passing full
+analysis evidence. Final verification and maintainer acceptance of the corrected
+tree remain pending. This work establishes no additional backend,
+remote or physical qualification.

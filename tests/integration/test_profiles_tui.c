@@ -279,6 +279,7 @@ static void import_setup(const char *binary, const char *fixture, TbProfiles_t *
     test_terminal_send(&term, "\t\t\t\t\025gdb");
     click("Review session"); click("Start native"); test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_lower(&term, 2, true); test_terminal_click_input(&term, "Send"); test_terminal_send(&term, "break main\r");
+    test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "Breakpoint 1"); click("Setup"); click("Review GDB breakpoints");
     test_terminal_expect(&term, "Review for import"); click("Review for import");
     click("Include reviewed definition"); test_terminal_expect(&term, "Choose hardware and ignore-count intent");
