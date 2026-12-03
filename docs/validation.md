@@ -11576,3 +11576,25 @@ Commands, compiler output, initial diagnostics and focused logs are retained und
 contracts; they do not prove producer/loader qualification, remote access
 properties or physical transactions. Three-board functional regression and F07
 acceptance follow the foundation gates, before merge/release.
+
+
+## SE16 host delivery closeout — 2026-12-03
+
+The maintainer reported PASS for `build/se16-owner-20261203/` at
+`bcf7bb7`. Inspection confirmed all 222 command records passed, complete static
+analysis covered all 143 production units, and fortified test-source compilation
+passed. All 599 retained input hashes match the delivered tree, with no changed
+inputs, failed commands or local modifications in the recorded snapshot.
+
+SE16 is accepted within its documented host scope. This does not establish F07
+consumer acceptance, qualify a default live adapter, remove earlier foundation
+profile limitations or provide physical-target evidence. Live-profile and F07
+qualification, the STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional regression
+matrix, and release acceptance remain outstanding before merge/release.
+
+The temporary local research archive recorded on 2026-11-12 was removed after
+SE16 acceptance. No build, production source, test or fixture depends on it.
+Its earlier inventory and digest remain historical evidence; the archive is no
+longer available at that path. Maintained fixtures and the documented research
+summaries remain, including their reproducibility limitations. New qualification
+must use fresh evidence rather than assume the removed archive can be reproduced.

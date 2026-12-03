@@ -233,7 +233,7 @@ actions and F07 acceptance remain separate.
 | SE13 | Native Watches | Implemented: inert exact definitions, bounded scalar metadata/codec, qualified byte adapter and guarded Review/Apply/Verify consumer. [Host verification complete](validation.md#se13-host-delivery-closeout--2026-12-02). No default live adapter is qualified. |
 | SE14 | Native Memory drafts | Implemented: inert pane-local drafts, reviewed exact transfers and guarded explicit Go through a qualified adapter. [Host verification complete](validation.md#se14-host-delivery-closeout--2026-12-02). No default live adapter is qualified. |
 | SE15 | Exact Source actions and guarded Console/DSO integration | Consumer implementation and host delivery accepted; [221 commands, full analysis and fortified test compilation passed](validation.md#se15-host-delivery-closeout--2026-12-03). No default live profile is qualified; backend and F07 acceptance remain separate. |
-| SE16 | Inert native-intent setup compatibility | Implemented versioned definitions, bounded capture and explicit reassociation/apply; [focused verification](validation.md#se16-native-setup-compatibility--2026-12-03), final host validation and acceptance pending. Live-profile/F07 and board qualification remain separate. |
+| SE16 | Inert native-intent setup compatibility | Accepted host scope: versioned definitions, bounded capture and explicit reassociation/apply; [full host validation](validation.md#se16-host-delivery-closeout--2026-12-03) passed. Live-profile/F07 and board qualification remain separate. |
 | F07 | Consumer and safety acceptance after applicable foundations | Planned; separate feature gate |
 
 The [detailed gate table](native-symbol-engine.md#implementation-gates-and-dependencies)
