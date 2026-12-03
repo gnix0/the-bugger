@@ -1895,6 +1895,71 @@ TbSymbolOutcome_e tb_symbol_browser_query_outcome(const TbSymbolBrowser_t *brows
 }
 
 
+static TbSymbolOutcome_e browser_source_request(TbSymbolBrowser_t *browser, size_t destination,
+                                                 TbSourcePreviewRequest_t request)
+{
+    if (!browser || destination >= TB_SYMBOL_BROWSER_PANES || browser->shutting_down || !browser->root_ready)
+        return TB_SYMBOL_STALE;
+
+    BrowserPane_t *pane = pane_owner(browser, destination);
+    if (!pane)
+        return TB_SYMBOL_RESOURCE_FAILURE;
+    if (!pane->source) {
+        pane->source = tb_source_preview_create((TbSourcePreviewConfig_t) {
+            .helper       = browser->helper,
+            .artifacts    = browser->artifacts,
+            .frontend     = browser->frontend,
+            .construction = &browser->construction,
+            .identities   = &browser->ids,
+            .consumer     = BROWSER_SOURCE_CONSUMER + destination,
+            .root         = browser->root,
+            .root_key     = browser->root_key,
+            .file_bytes   = browser->file_bytes,
+        });
+        if (!pane->source)
+            return TB_SYMBOL_RESOURCE_FAILURE;
+    }
+    TbSymbolOutcome_e outcome = tb_source_preview_request(pane->source, request);
+    if (outcome == TB_SYMBOL_SUCCESS)
+        pane->source_outcome = TB_SYMBOL_PENDING;
+    return outcome;
+}
+
+
+TbSymbolOutcome_e tb_symbol_browser_source_prepared(TbSymbolBrowser_t *browser,
+    TbSymbolPreparedFact_t *fact, const char *local_path, size_t destination)
+{
+    TbSymbolPreparedView_t view;
+    if (!tb_symbol_prepared_view(fact, &view) || view.action != TB_SYMBOL_PREPARE_SOURCE ||
+        !view.location.path)
+        return TB_SYMBOL_STALE;
+
+    TbSymbolEvidenceFact_t *support = tb_symbol_prepared_support(fact);
+    if (!support)
+        return TB_SYMBOL_STALE;
+
+    TbSymbolOutcome_e outcome = browser_source_request(browser, destination, (TbSourcePreviewRequest_t) {
+        .artifact = view.capture,
+        .record   = view.location.record,
+        .source   = {
+            .owner      = view.location.source_record,
+            .path       = {
+                .data  = (const unsigned char *)view.location.path,
+                .bytes = strlen(view.location.path)
+            },
+            .line       = view.location.line,
+            .status     = TB_SYMBOL_PROVENANCE_READY,
+            .derivation = view.location.source_derivation,
+            .has_line   = true
+        },
+        .support    = support,
+        .local_path = local_path && *local_path ? local_path : view.location.path
+    });
+    tb_symbol_evidence_release(support);
+    return outcome;
+}
+
+
 TbSymbolOutcome_e tb_symbol_browser_source(TbSymbolBrowser_t *browser, TbSymbolBrowserPosition_t position,
                                            const char *local_path, size_t destination)
 {
@@ -1919,28 +1984,10 @@ TbSymbolOutcome_e tb_symbol_browser_source(TbSymbolBrowser_t *browser, TbSymbolB
         recorded[source.path.bytes] = 0;
         local_path                  = recorded;
     }
-    BrowserPane_t *pane = pane_owner(browser, destination);
-    if (!pane)
-        return TB_SYMBOL_RESOURCE_FAILURE;
-    if (!pane->source) {
-        pane->source = tb_source_preview_create((TbSourcePreviewConfig_t) {
-            .helper       = browser->helper,
-            .artifacts    = browser->artifacts,
-            .frontend     = browser->frontend,
-            .construction = &browser->construction,
-            .identities   = &browser->ids,
-            .consumer     = BROWSER_SOURCE_CONSUMER + destination,
-            .root         = browser->root,
-            .root_key     = browser->root_key,
-            .file_bytes   = browser->file_bytes,
-        });
-        if (!pane->source)
-            return TB_SYMBOL_RESOURCE_FAILURE;
-    }
     TbSymbolEvidenceFact_t *support = tb_symbol_detail_results_support(browser->panes[ordinal]->details);
     if (!support)
         return TB_SYMBOL_STALE;
-    TbSymbolOutcome_e outcome = tb_source_preview_request(pane->source, (TbSourcePreviewRequest_t) {
+    TbSymbolOutcome_e outcome = browser_source_request(browser, destination, (TbSourcePreviewRequest_t) {
                                                                             .artifact   = detail.capture,
                                                                             .record     = detail.record,
                                                                             .source     = source,
@@ -1948,9 +1995,6 @@ TbSymbolOutcome_e tb_symbol_browser_source(TbSymbolBrowser_t *browser, TbSymbolB
                                                                             .local_path = local_path,
                                                                         });
     tb_symbol_evidence_release(support);
-    if (outcome == TB_SYMBOL_SUCCESS)
-        pane->source_outcome = TB_SYMBOL_PENDING;
-
     return outcome;
 }
 

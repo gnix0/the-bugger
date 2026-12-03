@@ -4,6 +4,10 @@
 
 ### Added
 
+- Versioned saved native Watch, Memory, Source and breakpoint intent, with explicit
+  reassociation and separate apply/install actions. Reload performs no native
+  discovery or target access and restores no live binding or permission.
+
 - Exact native Source/code action consumers and managed breakpoint intent with
   guarded installation, retirement and run-to. Live operations require qualified
   profiles; none is enabled by default. Console reviews permanent guarded-profile
@@ -12,14 +16,12 @@
 - Pane-local native Memory drafts transferred from exact Symbols or Watch
   selections, with reviewed replacement and a separate guarded Go operation.
   Transfer never evaluates or reads; native Go requires a qualified adapter and
-  complete ordinary-range authorization. Saved setups explicitly warn about
-  omitted native intent.
+  complete ordinary-range authorization.
 
 - Exact native Watch intent transferred from Symbols without evaluation or target
   reads, with bounded scalar metadata and local integer/enum/IEEE presentation.
   Explicit byte reads and reviewed edits require a separately qualified runtime
-  adapter; none is enabled by default. Native definitions are omitted from saved
-  setups with an explicit warning.
+  adapter; none is enabled by default.
 
 - Offline artifact browsing and explicit native DWARF/ELF symbol searches, with
   independent pane filters, bounded result windows, exact-record details and

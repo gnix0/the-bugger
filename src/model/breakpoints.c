@@ -2659,11 +2659,7 @@ bool tb_break_native_add(TbBreakpoints_t *b, TbNativeBreakRequest_t request, uin
 
     bool   source_retained = request.source && tb_symbol_prepared_retain(request.source);
     bool   valid           = !request.source || source_retained;
-    bool   supported       = !b->native.fenced && !b->native.uncertain && !b->interlock &&
-                             b->ready && b->listing_complete && !b->dirty && !b->waiting &&
-                             tb_gdb_guard_state(b->gdb) == TB_GDB_GUARD_QUALIFIED &&
-                             tb_gdb_state(b->gdb) == TB_GDB_STOPPED && b->native.adapter.prepare &&
-                             b->native.adapter.current;
+    bool   supported       = tb_break_native_supported(b);
     size_t prepared        = 0;
     for (; valid && prepared < request.count; ++prepared) {
         TbSymbolPreparedView_t  selection;
@@ -2680,7 +2676,7 @@ bool tb_break_native_add(TbBreakpoints_t *b, TbNativeBreakRequest_t request, uin
         member->view           = (TbNativeBreakView_t) {
             .record   = selection.location.record,
             .context  = selection.capture.context,
-            .ignore   = request.ignore,
+            .ignore   = request.ignore_counts ? request.ignore_counts[prepared] : request.ignore,
             .hardware = request.hardware,
             .run_to   = request.run_to,
             .state    = TB_NATIVE_BREAK_UNAVAILABLE,
@@ -2758,30 +2754,25 @@ failed:
 }
 
 
-bool tb_break_native_source(TbBreakpoints_t *b, TbNativeSourceRequest_t request,
-    uint64_t *set, uint64_t *proposed_line)
+bool tb_break_native_source_facts(TbBreakpoints_t *b, TbNativeSourceRequest_t request,
+    TbNativeSourceFacts_t *result)
 {
     TbSymbolPreparedView_t selection;
-    if (!b || !set || !proposed_line || !request.line || !b->native.adapter.source ||
-        !tb_symbol_prepared_view(request.source, &selection) || selection.action != TB_SYMBOL_PREPARE_SOURCE)
+    if (!b || !result || !request.line || !b->native.adapter.source ||
+        !tb_symbol_prepared_view(request.source, &selection) ||
+        selection.action != TB_SYMBOL_PREPARE_SOURCE || !selection.location.path)
         return false;
 
-    TbSymbolPreparedFact_t *facts[TB_BREAK_ROWS] = {0};
-    size_t                  count                = 0;
-    uint64_t                proposed             = 0;
-    if (!b->native.adapter.source(b->native.adapter.context, &selection, request.line, facts,
-            TB_BREAK_ROWS, &count,
-                                  &proposed) ||
-        !count || count > TB_BREAK_ROWS || !proposed)
+    TbNativeSourceFacts_t candidate = {0};
+    if (!b->native.adapter.source(b->native.adapter.context, &selection, request.line, candidate.facts,
+            TB_BREAK_ROWS, &candidate.count, &candidate.line) ||
+        !candidate.count || candidate.count > TB_BREAK_ROWS || !candidate.line)
         return false;
 
-    *proposed_line = proposed;
-    if (proposed != request.line && request.confirmed_line != proposed)
-        return false;
-
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0; i < candidate.count; ++i) {
         TbSymbolPreparedView_t compiled;
-        if (!tb_symbol_prepared_view(facts[i], &compiled) || compiled.location.line != proposed ||
+        if (!tb_symbol_prepared_view(candidate.facts[i], &compiled) ||
+            compiled.action != TB_SYMBOL_PREPARE_BREAKPOINT || compiled.location.line != candidate.line ||
             compiled.capture.context != selection.capture.context ||
             compiled.capture.content_revision != selection.capture.content_revision ||
             !tb_symbol_record_equal(&compiled.location.source_record, &selection.location.source_record) ||
@@ -2790,10 +2781,35 @@ bool tb_break_native_source(TbBreakpoints_t *b, TbNativeSourceRequest_t request,
             return false;
     }
 
+    *result = candidate;
+    return true;
+}
+
+
+bool tb_break_native_source(TbBreakpoints_t *b, TbNativeSourceRequest_t request,
+    uint64_t *set, uint64_t *proposed_line)
+{
+    TbNativeSourceFacts_t compiled;
+    if (!set || !proposed_line || !tb_break_native_source_facts(b, request, &compiled))
+        return false;
+
+    *proposed_line = compiled.line;
+    if (compiled.line != request.line && request.confirmed_line != compiled.line)
+        return false;
+
     request.options.source = request.source;
-    request.options.facts  = facts;
-    request.options.count  = count;
+    request.options.facts  = compiled.facts;
+    request.options.count  = compiled.count;
     return tb_break_native_add(b, request.options, set);
+}
+
+
+bool tb_break_native_supported(const TbBreakpoints_t *b)
+{
+    return b && b->native.adapter.prepare && b->native.adapter.current && !b->native.fenced &&
+           !b->native.uncertain && !b->interlock && b->ready && b->listing_complete &&
+           !b->dirty && !b->waiting && tb_gdb_guard_state(b->gdb) == TB_GDB_GUARD_QUALIFIED &&
+           tb_gdb_state(b->gdb) == TB_GDB_STOPPED;
 }
 
 
@@ -2897,6 +2913,35 @@ bool tb_break_native_view(const TbBreakpoints_t *b, size_t ordinal, TbNativeBrea
     }
 
     return false;
+}
+
+
+TbSymbolPreparedFact_t *tb_break_native_fact(TbBreakpoints_t *b, size_t ordinal,
+                                            TbSymbolPreparedFact_t **source)
+{
+    TbNativeBreakView_t view;
+    if (source)
+        *source = NULL;
+    if (!b || !source || !tb_break_native_view(b, ordinal, &view))
+        return NULL;
+
+    NativeMember_t *member = NULL;
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        if (b->native.state->members[i].view.identity == view.identity &&
+            b->native.state->members[i].fact) {
+            member = &b->native.state->members[i];
+            break;
+        }
+    }
+    NativeGroup_t *group = native_group(b->native.state, view.set);
+    if (!member || !group || !tb_symbol_prepared_retain(member->fact))
+        return NULL;
+    if (group->source && !tb_symbol_prepared_retain(group->source)) {
+        tb_symbol_prepared_release(member->fact);
+        return NULL;
+    }
+    *source = group->source;
+    return member->fact;
 }
 
 

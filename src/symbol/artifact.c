@@ -463,6 +463,21 @@ bool tb_symbol_artifact_publish(TbSymbolArtifacts_t *owner, uint64_t identity)
 }
 
 
+bool tb_symbol_artifact_fingerprint(const TbSymbolArtifacts_t *owner, TbSymbolArtifactCapture_t capture,
+                                     unsigned char digest[TB_SHA256_DIGEST_BYTES])
+{
+    ArtifactContext_t *context = owner ? lookup(&owner->contexts, capture.context) : NULL;
+    if (!context || !digest || context->state != TB_SYMBOL_ARTIFACT_RETAINED ||
+        !context->backing || !context->backing->available ||
+        context->backing->identity != capture.content ||
+        context->backing->revision != capture.content_revision)
+        return false;
+
+    memcpy(digest, context->backing->digest, TB_SHA256_DIGEST_BYTES);
+    return true;
+}
+
+
 bool tb_symbol_artifact_info(const TbSymbolArtifacts_t *owner, uint64_t identity,
                              TbSymbolArtifactInfo_t *info)
 {

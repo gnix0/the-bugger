@@ -11513,3 +11513,66 @@ Source-row, breakpoint or Disassembly adapter is qualified. Production backend,
 remote and physical-target qualification, human visual review, F07 acceptance
 and release acceptance remain separate. Native-intent setup compatibility and
 explicit reassociation remain SE16.
+
+
+## SE16 native setup compatibility — 2026-12-03
+
+The implementation adds separately versioned native setup definitions, bounded
+capture, visible unreassociated intent and explicit matching/apply workflows.
+Full host validation and maintainer acceptance remain pending; no additional
+live-profile, backend, remote or physical qualification is established.
+
+Focused schema and setup-capture checks passed legacy and native roundtrips,
+full-width coordinates, strict malformed/unknown-schema rejection and bounded
+entry capacity. The controlled-peer managed-action harness passed capture,
+roundtrip, inert reload, exact reassociation, per-member ignore preservation and
+separate guarded installation. Reload/matching emitted no variable-object,
+expression-evaluation or target-memory requests. Its reference/accounting checks
+completed without retained charges. Source-set checks rejected incomplete,
+nearby and duplicate compiled locations without partially publishing associations
+or sending installation commands. A complete match succeeded; changing the
+producer's set before Install blocked mutation. The browser preparation scenario passed
+explicit Source opening from current prepared facts with recorded correspondence.
+
+The native profile PTY scenario passed retained native intent, visible
+unreassociated review and refusal to match without a current selected Symbols
+result, together with its existing ordinary setup/profile assertions. An initial
+new assertion expected an artifact-opening prompt; the observed refusal correctly
+required a current Symbols result because the pane's metadata state already
+existed. Only that expected status was corrected. Existing Symbols PTY mouse
+and custom/Vim keyboard scenarios passed.
+
+The complete native Memory save/restart/reassociation/apply workflow also passed
+Symbols PTY mouse, custom/Vim keyboard and tmux variants. No artifact was opened
+by reload, and explicit matching/draft application issued no target operations.
+The fake peer retained its exclusive trace-file invariant; separate process
+lifetimes use separate trace-file creation. These are automated terminal results,
+not manual visual or physical acceptance.
+
+Initial LLVM 18.1.3 and LLVM 23 preflight identified a condition assignment and
+interchangeable saved/model ID parameters; LLVM 23 additionally identified signed
+promotion during digest encoding. The corrections separate lookup from the
+condition, use a typed adoption request and make digest arithmetic explicitly
+unsigned. Additional pointer bookkeeping uses an explicit pointer type for
+combined size accounting. All ten changed production units were covered by both
+analyzer versions, with corrected affected scopes passing without new
+suppressions. Final capture/UI preflight retained unchanged source/header hashes
+during each run. No production consent boundary is weakened.
+
+On this Linux x86-64 host with GCC 16.2.1, a native entry occupies 12,800 bytes,
+a setup snapshot 14,462,536 bytes, and native capture capacity/replacement-peak
+accounting reserves 57,372,472 bytes plus the UI's pointer/review-revision fields.
+These are owned-capacity measurements within the existing frontend ceiling,
+not RSS guarantees or reservations of the entire ceiling. Schema/capture tests
+passed at the native entry boundary and preserved old intent on saturation.
+A native profile payload exceeding the existing 1 MiB file limit was rejected
+without changing the saved file or published profile. Skipping restoration did
+not merge hidden native entries into replacement setups. Unread Watch format
+preferences, including unsupported scalar intent, restored without reads; stale
+support made associations unavailable and cleanup returned charges to zero.
+
+Commands, compiler output, initial diagnostics and focused logs are retained under
+`build/se16-work-20261203/`. Authored metadata and controlled responses verify
+contracts; they do not prove producer/loader qualification, remote access
+properties or physical transactions. Three-board functional regression and F07
+acceptance follow the foundation gates, before merge/release.

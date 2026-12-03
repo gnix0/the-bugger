@@ -149,5 +149,6 @@ Go stays unavailable in the default frontend. It cannot fall back to evaluating
 a label or clip the requested range into an authorized prefix. Declared MMIO
 retains its separate explicit-width workflow. Native relative paging and byte
 editing are unsupported in this initial profile; ordinary Memory keeps its
-existing controls. Native drafts are omitted from saved setups with an explicit
-**Save without native intent** review; no resolved address is restored as authority.
+existing controls. Saved native drafts reload as unreassociated intent. Explicitly
+[match and replace the destination draft](16-profiles_and_saved_setups.md#reassociate-native-intent),
+then use Go separately; no resolved address or permission is restored as authority.

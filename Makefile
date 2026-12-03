@@ -2264,8 +2264,8 @@ test-mi-rejection: $(BUILD_DIR)/test-mi-rejection
 test: test-mi-rejection
 -include $(BUILD_DIR)/tests/unit/test_mi_rejection.d
 
-$(BUILD_DIR)/test-native-break: $(BUILD_DIR)/tests/integration/test_native_break.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o $(SYMBOL_RUNTIME_OBJECTS)
-	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS)
+$(BUILD_DIR)/test-native-break: $(BUILD_DIR)/tests/integration/test_native_break.o $(BUILD_DIR)/src/model/breakpoints.o $(BUILD_DIR)/src/model/memory.o $(BUILD_DIR)/src/model/context.o $(BUILD_DIR)/src/model/code.o $(BUILD_DIR)/src/model/browse.o $(BUILD_DIR)/src/model/monitor.o $(BUILD_DIR)/src/model/mmio.o $(BUILD_DIR)/src/model/images.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/session/paths.o $(SYMBOL_RUNTIME_OBJECTS) $(BUILD_DIR)/src/tui/setup_capture.o $(BUILD_DIR)/src/session/setup.o $(BUILD_DIR)/src/tui/demo.o $(BUILD_DIR)/src/layout/layout.o $(BUILD_DIR)/src/model/variables.o $(BUILD_DIR)/src/model/native_watch.o
+	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(JSON_LIBS)
 
 .PHONY: test-native-break
 test-native-break: $(BUILD_DIR)/test-native-break $(BUILD_DIR)/fake-mi
@@ -2274,3 +2274,13 @@ test-native-break: $(BUILD_DIR)/test-native-break $(BUILD_DIR)/fake-mi
 test: test-native-break
 
 -include $(BUILD_DIR)/tests/integration/test_native_break.d
+
+$(BUILD_DIR)/test-setup-native: $(BUILD_DIR)/tests/unit/test_setup_native.o $(BUILD_DIR)/src/session/setup.o
+	$(CC) $(LDFLAGS) -o $@ $^ $(JSON_LIBS) $(LDLIBS)
+
+.PHONY: test-setup-native
+test-setup-native: $(BUILD_DIR)/test-setup-native
+	$(BUILD_DIR)/test-setup-native
+
+test: test-setup-native
+-include $(BUILD_DIR)/tests/unit/test_setup_native.d

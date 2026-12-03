@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "model/breakpoints.h"
 #include "model/code.h"
+#include "tui/setup_capture.h"
 #include "../support/check.h"
 
 #include <fcntl.h>
@@ -17,7 +18,10 @@ typedef struct {
     TbCode_t                 *code;
     TbSymbolPreparedFact_t   *source;
     TbSymbolPreparedFact_t   *disassembly;
+    TbSymbolPreparedFact_t   *watch;
+    TbSymbolPreparedFact_t   *memory;
     bool                      allow;
+    unsigned                  source_case;
     TbSymbolBudget_t          frontend;
     TbSymbolBudget_t          evidence_budget;
     TbSymbolBudget_t          construction;
@@ -217,7 +221,7 @@ static void selection(Fixture_t *fixture)
         .unit_offset   = 0,
         .record_offset = 1
     };
-    TbSymbolEvidenceClaim_t claims[4] = {
+    TbSymbolEvidenceClaim_t claims[6] = {
         {
             .kind          = TB_SYMBOL_CLAIM_LOCATION,
             .coverage      = TB_SYMBOL_CLAIM_COMPLETE,
@@ -236,6 +240,10 @@ static void selection(Fixture_t *fixture)
     claims[2].selector                = 1;
     claims[3]                         = claims[2];
     claims[3].selector                = 2;
+    claims[4]                         = claims[0];
+    claims[4].selector                = TB_SYMBOL_PREPARE_DATA;
+    claims[5]                         = claims[0];
+    claims[5].kind                    = TB_SYMBOL_CLAIM_SCALAR;
     TbSymbolEvidencePlan_t   plan;
     TbSymbolEvidenceBuild_t *build = NULL;
     CHECK(tb_symbol_evidence_begin(
@@ -250,7 +258,7 @@ static void selection(Fixture_t *fixture)
                   },
                   .process_generation = 1,
                   .claims             = claims,
-                  .claim_count        = 4
+                  .claim_count        = 6
               },
               &plan, &build) == TB_SYMBOL_SUCCESS);
     TbSymbolOutcome_e outcome;
@@ -309,6 +317,25 @@ static void selection(Fixture_t *fixture)
                                          .support  = support
                                      },
                                      &fixture->disassembly) == TB_SYMBOL_SUCCESS);
+    TbSymbolScalarSchema_t scalar = {
+        .kind       = TB_SYMBOL_SCALAR_UNSIGNED,
+        .byte_order = TB_SYMBOL_LITTLE_ENDIAN,
+        .bytes      = 4
+    };
+    CHECK(tb_symbol_prepared_publish(fixture->prepared, (TbSymbolPreparedRequest_t) {
+        .location = {
+            .record  = record,
+            .kind    = TB_SYMBOL_PREPARE_DATA,
+            .section = 5,
+            .address = 0x2000,
+            .bytes   = 4
+        },
+        .action  = TB_SYMBOL_PREPARE_WATCH,
+        .support = support,
+        .scalar  = &scalar
+    }, &fixture->watch) == TB_SYMBOL_SUCCESS);
+    fixture->memory = tb_symbol_prepared_memory(fixture->watch);
+    CHECK(fixture->memory);
     tb_symbol_evidence_release(support);
 }
 
@@ -388,6 +415,8 @@ static void finish(Fixture_t *fixture)
         tb_symbol_prepared_release(fixture->selection[i]);
     tb_symbol_prepared_release(fixture->source);
     tb_symbol_prepared_release(fixture->disassembly);
+    tb_symbol_prepared_release(fixture->watch);
+    tb_symbol_prepared_release(fixture->memory);
     CHECK(tb_symbol_runtime_images_destroy(fixture->images));
     CHECK(tb_symbol_prepared_destroy(fixture->prepared));
     unsigned collected = 0;
@@ -415,8 +444,16 @@ static bool compiled_source(void *user, const TbSymbolPreparedView_t *source, ui
 
     facts[0]  = fixture->selection[0];
     facts[1]  = fixture->selection[1];
-    *count    = 2;
-    *proposed = 8;
+    *count    = fixture->source_case == 1 ? 1 : 2;
+    *proposed = fixture->source_case == 2 ? 9 : 8;
+    if (fixture->source_case == 3)
+        facts[1] = facts[0];
+    if (fixture->source_case == 4) {
+        if (capacity < 3)
+            return false;
+        facts[2] = facts[0];
+        *count = 3;
+    }
     return true;
 }
 
@@ -740,9 +777,283 @@ static void ownership_failure(const char *tool, const char *fault)
 }
 
 
+static void unread_persistence(const char *tool)
+{
+    Fixture_t fixture;
+    start(&fixture, tool);
+    CHECK(tb_symbol_budget_reserve(&fixture.frontend, tb_variables_storage_bytes()));
+    TbSymbolPreparedView_t selected;
+    CHECK(tb_symbol_prepared_view(fixture.watch, &selected));
+    TbSymbolEvidenceFact_t *support = tb_symbol_prepared_support(fixture.watch);
+    TbSymbolPreparedFact_t *untyped = NULL;
+    CHECK(support && tb_symbol_prepared_publish(fixture.prepared, (TbSymbolPreparedRequest_t) {
+        .location = selected.location,
+        .action   = TB_SYMBOL_PREPARE_WATCH,
+        .support  = support
+    }, &untyped) == TB_SYMBOL_SUCCESS);
+    tb_symbol_evidence_release(support);
+    TbVariables_t *variables = tb_variables_create(fixture.gdb, fixture.context);
+    uint64_t identity = 0;
+    CHECK(variables && tb_variables_native_restore(variables, untyped, "Unsupported scalar intent",
+                                                   TB_VARIABLE_HEX, &identity));
+    TbWatchDefinition_t definition;
+    CHECK(tb_variables_definition(variables, 0, &definition) && definition.identity == identity);
+    CHECK(definition.kind == TB_WATCH_NATIVE && definition.format == TB_VARIABLE_HEX);
+    CHECK(!tb_variables_row(variables, TB_VARIABLE_WATCHES, 0)->fresh);
+    CHECK(!tb_variables_read(variables, TB_VARIABLE_WATCHES, 0));
+    drain(&fixture);
+    CHECK(!traffic(&fixture, "-var-create") && !traffic(&fixture, "-data-read-memory") &&
+          !traffic(&fixture, "-data-evaluate-expression"));
+    tb_variables_destroy(variables);
+    tb_symbol_prepared_release(untyped);
+    CHECK(tb_symbol_budget_release(&fixture.frontend, tb_variables_storage_bytes()));
+    finish(&fixture);
+}
+
+
+static bool saved_source(void *user, int pane, TbSymbolPreparedFact_t **fact, char local_path[TB_SETUP_PATH])
+{
+    Fixture_t *fixture = user;
+    *fact = NULL;
+    if (pane != 0)
+        return false;
+    CHECK(tb_symbol_prepared_retain(fixture->source));
+    *fact = fixture->source;
+    memcpy(local_path, "/mapped/source.c", sizeof("/mapped/source.c"));
+    return true;
+}
+
+
+static void persistence(const char *tool)
+{
+    Fixture_t fixture;
+    start(&fixture, tool);
+    fixture.frontend.limit = 128 * 1024 * 1024;
+    size_t charge = tb_setup_capture_native_storage_bytes() + 2 * tb_memory_storage_bytes() +
+                    2 * tb_variables_storage_bytes();
+    CHECK(tb_symbol_budget_reserve(&fixture.frontend, charge));
+    TbMemory_t *memory = tb_memory_create(fixture.gdb, fixture.context);
+    TbMemory_t *restored_memory = tb_memory_create(fixture.gdb, fixture.context);
+    TbVariables_t *variables = tb_variables_create(fixture.gdb, fixture.context);
+    TbVariables_t *restored_variables = tb_variables_create(fixture.gdb, fixture.context);
+    CHECK(memory && restored_memory && variables && restored_variables);
+    uint64_t watch = 0;
+    CHECK(tb_variables_native_restore(variables, fixture.watch, "same name", TB_VARIABLE_HEX, &watch));
+    CHECK(tb_memory_draft_native(memory, 3, fixture.memory, "same name"));
+    unsigned ignores[] = {3, 7};
+    uint64_t original = 0;
+    CHECK(tb_break_native_add(fixture.breakpoints, (TbNativeBreakRequest_t) {
+        .source        = fixture.source,
+        .facts         = fixture.selection,
+        .count         = 2,
+        .ignore_counts = ignores
+    }, &original));
+    CHECK(!traffic(&fixture, "-break-insert"));
+    uint64_t temporary = 0;
+    CHECK(tb_break_native_add(fixture.breakpoints, (TbNativeBreakRequest_t) {
+        .facts  = fixture.selection,
+        .count  = 1,
+        .thread = "7",
+        .run_to = true
+    }, &temporary));
+    TbLayout_t layout;
+    TbDemo_t workspace;
+    tb_layout_init(&layout);
+    tb_demo_init(&workspace);
+    const char *expressions[TB_MAX_PANES];
+    for (size_t i = 0; i < TB_MAX_PANES; ++i)
+        expressions[i] = "";
+    TbSetupCapture_t *capture = tb_setup_capture_create(NULL);
+    CHECK(capture && tb_setup_capture_update(capture, &layout, &workspace, fixture.code, memory,
+                                             variables, fixture.breakpoints, expressions));
+    CHECK(tb_setup_capture_symbols(capture, (TbSetupNativeCapture_t) {
+        .artifacts   = fixture.artifacts,
+        .memory      = memory,
+        .variables   = variables,
+        .breakpoints = fixture.breakpoints,
+        .source      = saved_source,
+        .context     = &fixture
+    }));
+    CHECK(tb_setup_capture_native_count(capture) == 6);
+    json_object *encoded = tb_setup_encode(tb_setup_capture_current(capture));
+    CHECK(encoded);
+    TbSetup_t *decoded = tb_setup_decode(encoded);
+    CHECK(decoded && decoded->native_count == 6 && !decoded->watch_count);
+    CHECK(!*decoded->panes[3].memory_expression);
+    json_object_put(encoded);
+    size_t capacity_charge = 4 * (sizeof(decoded->native) + sizeof(decoded->native_count));
+    CHECK(tb_symbol_budget_reserve(&fixture.frontend, capacity_charge));
+    TbSetup_t *full = malloc(sizeof(*full));
+    CHECK(full);
+    *full = *decoded;
+    TbSetupNative_t watch_template = {0};
+    for (size_t i = 0; i < decoded->native_count; ++i) {
+        if (decoded->native[i].kind == TB_SETUP_NATIVE_WATCH)
+            watch_template = decoded->native[i];
+    }
+    CHECK(watch_template.id);
+    full->native_count = TB_SETUP_NATIVE;
+    for (size_t i = 0; i < TB_SETUP_NATIVE; ++i) {
+        full->native[i] = watch_template;
+        full->native[i].id = full->next_id++;
+    }
+    TbSetupCapture_t *saturated = tb_setup_capture_create(full);
+    CHECK(saturated && tb_setup_capture_restore(saturated, full, &layout, &workspace, fixture.code,
+                                                 restored_memory, restored_variables));
+    CHECK(tb_setup_capture_update(saturated, &layout, &workspace, fixture.code, memory,
+                                    variables, fixture.breakpoints, expressions));
+    CHECK(!tb_setup_capture_symbols(saturated, (TbSetupNativeCapture_t) {
+        .artifacts   = fixture.artifacts,
+        .memory      = memory,
+        .variables   = variables,
+        .breakpoints = fixture.breakpoints
+    }));
+    CHECK(strstr(tb_setup_capture_native_error(saturated), "capacity"));
+    CHECK(tb_setup_capture_native_count(saturated) == TB_SETUP_NATIVE);
+    CHECK(tb_setup_capture_native_entry(saturated, 0)->id == full->native[0].id);
+    tb_setup_capture_destroy(saturated);
+    free(full);
+    CHECK(tb_symbol_budget_release(&fixture.frontend, capacity_charge));
+    TbSetupCapture_t *restored = tb_setup_capture_create(decoded);
+    CHECK(restored && tb_setup_capture_restore(restored, decoded, &layout, &workspace, fixture.code,
+                                               restored_memory, restored_variables));
+    CHECK(!tb_variables_definitions(restored_variables));
+    TbMemoryDraft_t draft;
+    CHECK(tb_memory_draft(restored_memory, 3, &draft) && draft.kind != TB_MEMORY_DRAFT_NATIVE);
+    uint64_t group = 0;
+    uint64_t watch_id = 0;
+    for (size_t i = 0; i < tb_setup_capture_native_count(restored); ++i) {
+        const TbSetupNative_t *entry = tb_setup_capture_native_entry(restored, i);
+        CHECK(!tb_setup_capture_native_fact(restored, entry->id));
+        TbSymbolPreparedFact_t *fact = entry->kind == TB_SETUP_NATIVE_WATCH ? fixture.watch
+            : entry->kind == TB_SETUP_NATIVE_MEMORY ? fixture.memory
+            : entry->kind == TB_SETUP_NATIVE_SOURCE ? fixture.source
+            : fixture.selection[entry->location.row == 2 ? 1 : 0];
+        TbSetupNative_t changed = *entry;
+        changed.digest[0] = changed.digest[0] == 'b' ? 'c' : 'b';
+        CHECK(!tb_setup_native_matches(&changed, fixture.artifacts, fact));
+        CHECK(!tb_setup_capture_native_associate(restored, &changed, fixture.artifacts, fact));
+        CHECK(tb_setup_capture_native_associate(restored, entry, fixture.artifacts, fact));
+        if (entry->kind == TB_SETUP_NATIVE_WATCH)
+            watch_id = entry->id;
+        if (entry->kind == TB_SETUP_NATIVE_BREAKPOINT)
+            group = entry->group;
+    }
+    CHECK(watch_id && group && !traffic(&fixture, "-break-insert"));
+    for (size_t i = 0; i < tb_setup_capture_native_count(restored); ++i) {
+        const TbSetupNative_t *entry = tb_setup_capture_native_entry(restored, i);
+        if (entry->kind != TB_SETUP_NATIVE_WATCH && entry->kind != TB_SETUP_NATIVE_MEMORY)
+            continue;
+        TbSymbolPreparedFact_t *fact = tb_setup_capture_native_fact(restored, entry->id);
+        CHECK(fact && tb_setup_capture_native_ready(restored, entry->id, fixture.artifacts));
+        uint64_t model = entry->pane;
+        if (entry->kind == TB_SETUP_NATIVE_WATCH) {
+            CHECK(tb_variables_native_restore(restored_variables, fact, entry->label,
+                                               (TbVariableFormat_e)entry->format, &model));
+            TbWatchDefinition_t definition;
+            CHECK(tb_variables_definition(restored_variables, 0, &definition));
+            CHECK(definition.kind == TB_WATCH_NATIVE && definition.format == TB_VARIABLE_HEX);
+            CHECK(!tb_variables_row(restored_variables, TB_VARIABLE_WATCHES, 0)->fresh);
+        } else {
+            CHECK(tb_memory_draft_native(restored_memory, 3, fact, entry->label));
+            CHECK(tb_memory_draft(restored_memory, 3, &draft) && draft.kind == TB_MEMORY_DRAFT_NATIVE);
+        }
+        CHECK(tb_setup_capture_native_adopt(restored, (TbSetupNativeAdoption_t) {
+            .saved = entry->id,
+            .model = model
+        }));
+        CHECK(!tb_setup_capture_native_ready(restored, entry->id, fixture.artifacts));
+        tb_symbol_prepared_release(fact);
+    }
+    CHECK(!traffic(&fixture, "-var-create") && !traffic(&fixture, "-data-read-memory") &&
+          !traffic(&fixture, "-data-evaluate-expression"));
+    adapter(&fixture);
+    CHECK(!traffic(&fixture, "-break-insert"));
+    const TbSetupNative_t *member = NULL;
+    for (size_t i = 0; i < tb_setup_capture_native_count(restored); ++i) {
+        const TbSetupNative_t *entry = tb_setup_capture_native_entry(restored, i);
+        if (entry->id == group)
+            member = entry;
+    }
+    CHECK(member);
+    tb_setup_capture_native_clear(restored);
+    const TbSetupNative_t *origin = NULL;
+    for (size_t i = 0; i < tb_setup_capture_native_count(restored); ++i) {
+        const TbSetupNative_t *entry = tb_setup_capture_native_entry(restored, i);
+        if (entry->group == member->group && entry->kind == TB_SETUP_NATIVE_SOURCE)
+            origin = entry;
+    }
+    CHECK(origin && tb_setup_capture_native_associate(restored, origin, fixture.artifacts, fixture.source));
+    for (unsigned scenario = 1; scenario <= 4; ++scenario) {
+        fixture.source_case = scenario;
+        CHECK(!tb_setup_capture_native_match_set(restored, member, fixture.artifacts, fixture.breakpoints));
+        CHECK(!tb_setup_capture_native_fact(restored, member->id));
+        CHECK(!traffic(&fixture, "-break-insert"));
+    }
+    fixture.source_case = 0;
+    CHECK(tb_setup_capture_native_match_set(restored, member, fixture.artifacts, fixture.breakpoints));
+    CHECK(tb_setup_capture_native_ready(restored, member->id, fixture.artifacts));
+    TbSymbolPreparedFact_t *before = tb_setup_capture_native_fact(restored, member->id);
+    fixture.source_case = 3;
+    CHECK(!tb_setup_capture_native_match_set(restored, member, fixture.artifacts, fixture.breakpoints));
+    TbSymbolPreparedFact_t *after = tb_setup_capture_native_fact(restored, member->id);
+    CHECK(before && after == before);
+    tb_symbol_prepared_release(before);
+    tb_symbol_prepared_release(after);
+    fixture.source_case = 1;
+    CHECK(!tb_setup_capture_native_install(restored, member, fixture.artifacts, fixture.breakpoints));
+    CHECK(!traffic(&fixture, "-break-insert"));
+    fixture.source_case = 0;
+    CHECK(tb_setup_capture_native_install(restored, member, fixture.artifacts, fixture.breakpoints));
+    CHECK(!tb_setup_capture_native_install(restored, member, fixture.artifacts, fixture.breakpoints));
+    drain(&fixture);
+    CHECK(traffic(&fixture, "-break-insert") == 2);
+    uint64_t installed = 0;
+    size_t matched = 0;
+    for (size_t i = 0; i < tb_break_native_count(fixture.breakpoints); ++i) {
+        TbNativeBreakView_t view;
+        CHECK(tb_break_native_view(fixture.breakpoints, i, &view));
+        if (view.set != original && view.set != temporary) {
+            installed = view.set;
+            CHECK(view.state == TB_NATIVE_BREAK_INSTALLED && view.ignore == ignores[matched]);
+            ++matched;
+        }
+    }
+    CHECK(matched == 2 && installed && tb_break_native_retire(fixture.breakpoints, installed));
+    drain(&fixture);
+    CHECK(tb_break_native_forget(fixture.breakpoints, installed));
+    CHECK(tb_break_native_forget(fixture.breakpoints, original));
+    CHECK(tb_break_native_forget(fixture.breakpoints, temporary));
+    CHECK(tb_setup_capture_native_remove(restored, group));
+    CHECK(tb_setup_capture_native_count(restored) == 3);
+    CHECK(tb_setup_capture_native_remove(restored, watch_id));
+    CHECK(tb_setup_capture_native_count(restored) == 2);
+    TbSymbolEvidenceFact_t *support = tb_symbol_prepared_support(fixture.source);
+    CHECK(support && tb_symbol_evidence_withdraw(support));
+    tb_symbol_evidence_release(support);
+    for (size_t i = 0; i < tb_setup_capture_native_count(restored); ++i) {
+        const TbSetupNative_t *entry = tb_setup_capture_native_entry(restored, i);
+        CHECK(!tb_setup_capture_native_fact(restored, entry->id));
+        CHECK(!tb_setup_capture_native_ready(restored, entry->id, fixture.artifacts));
+    }
+    tb_setup_capture_native_clear(restored);
+    tb_setup_capture_destroy(restored);
+    tb_setup_capture_destroy(capture);
+    free(decoded);
+    tb_memory_destroy(memory);
+    tb_memory_destroy(restored_memory);
+    tb_variables_destroy(variables);
+    tb_variables_destroy(restored_variables);
+    CHECK(tb_symbol_budget_release(&fixture.frontend, charge));
+    finish(&fixture);
+}
+
+
 int main(int argc, char *argv[])
 {
     CHECK(argc == 2);
+    unread_persistence(argv[1]);
+    persistence(argv[1]);
     lifecycle(argv[1]);
     withdrawn(argv[1]);
     retirement_failure(argv[1]);

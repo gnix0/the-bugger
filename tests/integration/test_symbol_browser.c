@@ -904,6 +904,12 @@ static void prepare_locations(Fixture_t *fixture, const char *path, bool indexed
     } else {
         CHECK(source_outcome == TB_SYMBOL_SUCCESS);
         CHECK(tb_symbol_prepared_view(source, &source_view) && source_view.location.path && source_view.location.line);
+        CHECK(tb_symbol_browser_source_prepared(fixture->browser, source, NULL, 3) == TB_SYMBOL_SUCCESS);
+        TbSourcePreviewView_t opened = wait_source(fixture, 3);
+        CHECK(opened.raw.complete && opened.selected_line == source_view.location.line);
+        CHECK(tb_symbol_record_equal(&opened.record, &source_view.location.record));
+        CHECK(opened.correspondence == TB_SYMBOL_SOURCE_CHECK_RECORDED);
+        source_cleaned(fixture, 3);
     }
 
     request = search_request(context, "symbol_result");

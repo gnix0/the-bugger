@@ -369,6 +369,8 @@ typedef struct {
     TbView_e                watch_target;
     uint64_t               watch_query;
     uint64_t               watch_previous;
+    uint64_t               setup_identity;
+    uint64_t               setup_revision;
     int                    watch_row;
     bool                   watch_pending;
     char                   watch_label[256];
@@ -442,6 +444,9 @@ typedef struct {
         bool run_to;
         char thread[32];
     } native_source;
+    TbSetupNative_t *setup_native_review;
+    uint64_t         setup_native_draft_revision;
+    uint64_t         setup_native_revision;
     uint64_t native_break_selected;
     size_t native_break_page;
     int        console_review_pane;
@@ -739,6 +744,7 @@ static bool prepare_paths(App_t *app);
 static TbScroll_t axis_scroll(int total, int visible, int offset);
 static void draw_setup(App_t *app);
 static bool setup_capture(App_t *app);
+static const TbSetupNative_t *setup_native_entry(App_t *app, uint64_t identity);
 // action code and entry index come from separate control fields.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 static void setup_activate(App_t *app, int action, int entry);
@@ -6787,6 +6793,7 @@ static void symbol_action(App_t *app, Control_t control)
             status(app, symbol_outcome(outcome));
             return;
         }
+        state->setup_identity = 0;
         state->watch_target = control.value == SYMBOL_WATCH ? TB_WATCHES
             : control.value == SYMBOL_MEMORY ? TB_MEMORY
             : control.value == SYMBOL_CODE_BREAK ? TB_BREAKPOINTS : TB_DISASSEMBLY;
@@ -7025,6 +7032,25 @@ static bool symbol_service(App_t *app)
                      selected.action == TB_SYMBOL_PREPARE_DISASSEMBLY) &&
                     selected.identity != state->watch_previous &&
                     tb_symbol_record_equal(&selected.location.record, &state->watch_record)) {
+                    if (state->setup_identity) {
+                        bool ok = app->setup_native_review &&
+                            state->setup_revision == app->setup_native_revision &&
+                            app->setup_native_review->id == state->setup_identity &&
+                            setup_native_entry(app, state->setup_identity) &&
+                            tb_setup_capture_native_associate(app->setup, app->setup_native_review,
+                                                               app->symbols.artifacts, fact);
+                        tb_symbol_prepared_release(fact);
+                        state->setup_identity = 0;
+                        state->watch_pending = false;
+                        app->setup_information = 6;
+                        app->setup_offset = 0;
+                        page(app, SETUP_INFO);
+                        status(app, ok
+                            ? "Exact intent matched; Apply/Install remains a separate explicit action."
+                            : "Selection differs or review is stale; intent remains unreassociated.");
+                        changed = true;
+                        continue;
+                    }
                     if (selected.action == TB_SYMBOL_PREPARE_BREAKPOINT) {
                         uint64_t set = 0;
                         bool okay = app->live && tb_break_native_add(tb_session_breakpoints(app->debugger),
@@ -9630,6 +9656,74 @@ static bool profile_capture(App_t *app)
 }
 
 
+static void setup_native_cancel(App_t *app)
+{
+    if (app->setup_native_revision < UINT64_MAX)
+        ++app->setup_native_revision;
+
+    free(app->setup_native_review);
+    app->setup_native_review = NULL;
+
+    for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+        SymbolPane_t *state = app->symbols.panes[i];
+        if (state && state->setup_identity) {
+            state->watch_pending = false;
+            state->setup_identity = 0;
+        }
+    }
+}
+
+
+static bool setup_source_capture(void *context, int pane, TbSymbolPreparedFact_t **fact,
+                                  char local_path[TB_SETUP_PATH])
+{
+    App_t *app = context;
+    *fact = NULL;
+    if (!app->symbols.browser || !app->symbols.panes[pane] || !app->symbols.panes[pane]->preview)
+        return false;
+
+    TbSourcePreviewView_t view;
+    if (tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &view) && !view.historical &&
+        view.local_path && strlen(view.local_path) < TB_SETUP_PATH) {
+        memcpy(local_path, view.local_path, strlen(view.local_path) + 1);
+        (void)tb_symbol_browser_prepare_preview(app->symbols.browser, (size_t)pane, view.raw.identity, fact);
+    }
+    return true;
+}
+
+
+static const TbSetupNative_t *setup_native_entry(App_t *app, uint64_t identity)
+{
+    for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+        const TbSetupNative_t *entry = tb_setup_capture_native_entry(app->setup, i);
+        if (entry && entry->id == identity)
+            return entry;
+    }
+    return NULL;
+}
+
+
+static const char *setup_native_kind(TbSetupNativeKind_e kind)
+{
+    return kind == TB_SETUP_NATIVE_WATCH ? "Watch" : kind == TB_SETUP_NATIVE_MEMORY ? "Memory draft"
+        : kind == TB_SETUP_NATIVE_SOURCE ? "Source" : "Breakpoint";
+}
+
+
+static int setup_native_pane(const App_t *app, uint64_t identity)
+{
+    const TbSetup_t *setup = tb_setup_capture_current(app->setup);
+    if (!setup || !identity)
+        return -1;
+    for (int i = 0; i < TB_SETUP_PANES; ++i) {
+        if (setup->panes[i].used && setup->panes[i].id == identity &&
+            tb_layout_has_pane(&app->layout, i))
+            return i;
+    }
+    return -1;
+}
+
+
 static bool setup_capture(App_t *app)
 {
     char        memory[TB_MAX_PANES][256];
@@ -9649,8 +9743,20 @@ static bool setup_capture(App_t *app)
                                       tb_session_memory(app->debugger), tb_session_variables(app->debugger),
                                       tb_session_breakpoints(app->debugger), expressions);
 
-    if (!ok)
+    if (!ok) {
         status(app, "Cannot capture bounded setup definitions. Existing saved data is unchanged.");
+        return false;
+    }
+    ok = tb_setup_capture_symbols(app->setup, (TbSetupNativeCapture_t) {
+            .artifacts   = app->symbols.artifacts,
+            .memory      = tb_session_memory(app->debugger),
+            .variables   = tb_session_variables(app->debugger),
+            .breakpoints = tb_session_breakpoints(app->debugger),
+            .source      = setup_source_capture,
+            .context     = app
+        });
+    if (!ok)
+        status(app, tb_setup_capture_native_error(app->setup));
 
     return ok;
 }
@@ -10009,10 +10115,6 @@ static void draw_setup(App_t *app)
         size_t memory_omissions = tb_setup_capture_memory_omissions(app->setup);
         size_t breakpoint_omissions = tb_setup_capture_breakpoint_omissions(app->setup);
         size_t source_omissions = 0;
-        for (size_t i = 0; i < TB_MAX_PANES; ++i) {
-            if (app->symbols.panes[i] && app->symbols.panes[i]->preview)
-                ++source_omissions;
-        }
         size_t native_omissions = watch_omissions + memory_omissions + breakpoint_omissions + source_omissions;
         if (native_omissions) {
             (void)snprintf(line, sizeof(line),
@@ -10021,6 +10123,13 @@ static void draw_setup(App_t *app)
                            "Ordinary expressions and other supported setup fields are retained.",
                            watch_omissions, memory_omissions, breakpoint_omissions, source_omissions);
             setup_text(&text, line);
+        }
+        if (s && s->native_count) {
+            (void)snprintf(line, sizeof(line), "%zu native definitions will reload as UNREASSOCIATED intent.",
+                           s->native_count);
+            setup_text(&text, line);
+            setup_text(&text, "Reload never discovers artifacts, binds runtime images, reads values or "
+                             "restores permissions. Reassociate each exact selection explicitly.");
         }
         if (app->setup_skipped) {
             setup_text(
@@ -10048,6 +10157,94 @@ static void draw_setup(App_t *app)
                        : app->setup_skipped ? "[ Replace setup ]" : "[ Save setup ]", SETUP_ACTION, 5, 0);
         } else {
             button(app, card.y + card.h - 2, left, 18, "[ Save profile ]", PROFILE_OPEN, 2, 0);
+        }
+    } else if (app->setup_information == 6 && app->setup_native_review) {
+        const TbSetupNative_t *entry = setup_native_entry(app, app->setup_native_review->id);
+        if (!entry) {
+            setup_text(&text, "Native intent no longer exists; return to unresolved entries.");
+        } else {
+            (void)snprintf(line, sizeof(line), "Native %s %llu | %.180s", setup_native_kind(entry->kind),
+                           (unsigned long long)entry->id, entry->label);
+            setup_text(&text, line);
+            setup_text(&text, "Artifact origin:");
+            setup_text(&text, entry->origin);
+            setup_text(&text, "Complete retained SHA-256 fingerprint (provenance, not current authority):");
+            setup_text(&text, entry->digest);
+            (void)snprintf(line, sizeof(line), "Record kind %llu, section %llu, unit 0x%llx, offset 0x%llx",
+                           (unsigned long long)entry->record.kind, (unsigned long long)entry->record.section,
+                           (unsigned long long)entry->record.unit, (unsigned long long)entry->record.offset);
+            setup_text(&text, line);
+            if (*entry->location.path)
+                setup_text(&text, entry->location.path);
+            if (*entry->local_path) {
+                setup_text(&text, "Reviewed local Source mapping (read only after explicit Open):");
+                setup_text(&text, entry->local_path);
+            }
+            if (entry->group) {
+                setup_text(&text, "Complete saved set; every member and Source support requires "
+                                 "a current match:");
+                for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+                    const TbSetupNative_t *member = tb_setup_capture_native_entry(app->setup, i);
+                    if (member->group != entry->group)
+                        continue;
+                    (void)snprintf(line, sizeof(line), "%s %llu: record section %llu / 0x%llx; ignore %u; %s",
+                        setup_native_kind(member->kind), (unsigned long long)member->id,
+                        (unsigned long long)member->record.section, (unsigned long long)member->record.offset,
+                        member->ignore, member->hardware ? "hardware" : "software");
+                    setup_text(&text, line);
+                }
+            }
+            if (entry->kind == TB_SETUP_NATIVE_MEMORY) {
+                int destination = setup_native_pane(app, entry->pane);
+                TbMemoryDraft_t draft;
+                setup_text(&text, "Current destination draft (replaced only by explicit Apply):");
+                setup_text(&text, destination >= 0 &&
+                    tb_memory_draft(tb_session_memory(app->debugger), destination, &draft)
+                        ? (*draft.text ? draft.text : "<empty>") : "Saved destination pane is unavailable.");
+            }
+            setup_text(&text, "Select the exact current Symbols row or native Source preview, then match. "
+                             "Nothing is discovered, evaluated, installed or read by matching.");
+            TbSymbolPreparedFact_t *fact = tb_setup_capture_native_fact(app->setup, entry->id);
+            bool matched = fact && tb_setup_native_matches(entry, app->symbols.artifacts, fact);
+            tb_symbol_prepared_release(fact);
+            bool applied = tb_setup_capture_native_applied(app->setup, entry->id);
+            setup_text(&text, applied ? "ACTIVE definition; its saved copy reloads as unreassociated intent."
+                : matched ? "MATCHED to a current explicit selection; no runtime authority."
+                : "UNREASSOCIATED: missing, changed or unselected artifact/metadata.");
+            int row = text.logical++ - app->setup_offset;
+            if (row >= 0 && row < text.visible)
+                button(app, card.y + 3 + row, left, width,
+                       entry->kind == TB_SETUP_NATIVE_BREAKPOINT
+                           ? "[ Match current selection / compiled set ]" : "[ Match current selection ]",
+                       SETUP_ACTION, 22, 0);
+            setup_text(&text, entry->kind == TB_SETUP_NATIVE_MEMORY
+                ? "Apply replaces this saved pane's Memory draft only; Go and authorization remain separate."
+                : entry->kind == TB_SETUP_NATIVE_WATCH
+                    ? "Apply adds an inert Watch definition; Read and edit authorization remain separate."
+                : entry->kind == TB_SETUP_NATIVE_SOURCE && !entry->group
+                    ? "Open explicitly browses the selected recorded Source; no debugger action."
+                    : "Install rechecks every member and the current live profile.");
+            bool ready = tb_setup_capture_native_ready(app->setup, entry->id, app->symbols.artifacts) &&
+                (!entry->group || tb_break_native_supported(tb_session_breakpoints(app->debugger))) &&
+                (!entry->pane || setup_native_pane(app, entry->pane) >= 0);
+            row = text.logical++ - app->setup_offset;
+            if (row >= 0 && row < text.visible && ready)
+                button(app, card.y + 3 + row, left, width,
+                    entry->group ? "[ Install reviewed native set ]"
+                    : entry->kind == TB_SETUP_NATIVE_WATCH ? "[ Apply inert Watch ]"
+                    : entry->kind == TB_SETUP_NATIVE_MEMORY ? "[ Replace Memory draft ]"
+                    : "[ Open recorded Source ]", SETUP_ACTION, 23, 0);
+            else if (row >= 0 && row < text.visible)
+                tb_text(card.y + 3 + row, left, width, TB_MUTED, A_DIM,
+                    applied ? "[unavailable] Already applied; inspect status in its owning pane."
+                    : entry->group ? "[unavailable] Match every member; "
+                                     "a qualified stopped profile is required."
+                    : "[unavailable] Match this intent and review its destination first.");
+            if (tb_setup_capture_native_applied(app->setup, entry->id))
+                setup_text(&text, "Active definitions are captured automatically. Remove this definition "
+                                 "in its owning pane to stop saving it.");
+            else
+                setup_entry_actions(&text, 0, 25, 0);
         }
     } else if (app->setup_information == 5) {
         setup_text(
@@ -10238,6 +10435,20 @@ static void draw_setup(App_t *app)
                 ++entries;
             }
 
+            for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+                const TbSetupNative_t *entry = tb_setup_capture_native_entry(app->setup, i);
+                if (tb_setup_capture_native_applied(app->setup, entry->id))
+                    continue;
+                (void)snprintf(line, sizeof(line), "Native %s %llu | reassociation required | %.120s",
+                               setup_native_kind(entry->kind), (unsigned long long)entry->id, entry->label);
+                setup_text(&text, line);
+                int row = text.logical++ - app->setup_offset;
+                if (row >= 0 && row < text.visible) {
+                    button(app, card.y + 3 + row, left, width, "[ Review native intent ]", SETUP_ACTION, 21,
+                           (int)i);
+                }
+                ++entries;
+            }
             if (!entries)
                 setup_text(&text, "No retained unresolved Source, Watch or breakpoint entries.");
         } else {
@@ -10294,10 +10505,236 @@ static void draw_setup(App_t *app)
 }
 
 
+static void setup_native_action(App_t *app, Control_t control)
+{
+    int action  = control.value;
+    int ordinal = control.pane;
+
+    if (action == 21 || action == 24) {
+        const TbSetupNative_t *entry = ordinal >= 0
+            ? tb_setup_capture_native_entry(app->setup, (size_t)ordinal) : NULL;
+        if (!entry)
+            return;
+        if (action == 24) {
+            (void)tb_setup_capture_native_remove(app->setup, entry->id);
+            status(app, "Saved native intent removed; live definitions are unchanged.");
+            return;
+        }
+        setup_native_cancel(app);
+        if (app->setup_native_revision == UINT64_MAX) {
+            status(app, "Native setup review identity exhausted; restart the frontend.");
+            return;
+        }
+        app->setup_native_review = malloc(sizeof(*app->setup_native_review));
+        if (!app->setup_native_review) {
+            status(app, "Cannot allocate native intent review.");
+            return;
+        }
+        *app->setup_native_review = *entry;
+        int pane = setup_native_pane(app, entry->pane);
+        TbMemoryDraft_t draft;
+        app->setup_native_draft_revision = pane >= 0 &&
+            tb_memory_draft(tb_session_memory(app->debugger), pane, &draft) ? draft.revision : 0;
+        app->setup_information = 6;
+        app->setup_offset = 0;
+        return;
+    }
+    if (!app->setup_native_review)
+        return;
+    const TbSetupNative_t *entry = setup_native_entry(app, app->setup_native_review->id);
+    if (!entry) {
+        status(app, "Native intent changed or was removed; return and review again.");
+        return;
+    }
+    if (action == 25) {
+        if (tb_setup_capture_native_applied(app->setup, entry->id)) {
+            status(app, "Remove the active native definition in its owning pane "
+                        "before forgetting saved intent.");
+            return;
+        }
+        (void)tb_setup_capture_native_remove(app->setup, entry->id);
+        app->setup_information = 2;
+        app->setup_offset = 0;
+        status(app, "Saved native intent/set removed; live definitions are unchanged.");
+        return;
+    }
+    if (action == 22) {
+        if (entry->kind == TB_SETUP_NATIVE_BREAKPOINT) {
+            for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+                const TbSetupNative_t *origin = tb_setup_capture_native_entry(app->setup, i);
+                if (origin->kind != TB_SETUP_NATIVE_SOURCE || origin->group != entry->group)
+                    continue;
+                bool ok = tb_setup_capture_native_match_set(app->setup, app->setup_native_review,
+                    app->symbols.artifacts, tb_session_breakpoints(app->debugger));
+                status(app, ok ? "Complete exact compiled set matched; Install remains explicit."
+                    : "Match the group's Source first. Its complete exact compiled set requires "
+                      "a supported metadata producer; no partial or nearby match is accepted.");
+                return;
+            }
+        }
+        int pane = app->demo.pane;
+        SymbolPane_t *state = symbol_pane(app, pane);
+        if (!state || !app->symbols.browser) {
+            status(app, "Open an artifact and explicitly select its exact Symbols row "
+                        "or Source preview first.");
+            return;
+        }
+        if (entry->kind == TB_SETUP_NATIVE_SOURCE) {
+            TbSymbolPreparedFact_t *fact = NULL;
+            TbView_e active = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+            if (active == TB_SOURCE && state->preview) {
+                TbSourcePreviewView_t preview;
+                if (tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &preview))
+                    (void)tb_symbol_browser_prepare_preview(app->symbols.browser, (size_t)pane,
+                                                            preview.raw.identity, &fact);
+            } else if (active == TB_SYMBOLS && app->demo.panes[pane].row[TB_SYMBOLS] >= 0) {
+                TbSymbolDetailView_t detail;
+                TbSymbolWindowView_t scope;
+                TbSymbolWindowRow_t row;
+                size_t member;
+                bool historical;
+                if (tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical) &&
+                    !historical && detail.sources == 1 &&
+                    tb_symbol_browser_row(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+                        .pane = (size_t)pane,
+                        .item = (size_t)app->demo.panes[pane].row[TB_SYMBOLS]
+                    }, &member, &scope, &row) && tb_symbol_record_equal(&detail.record, &row.identity) &&
+                    detail.capture.context == scope.cursor.capture.context)
+                    (void)tb_symbol_browser_prepare_source(app->symbols.browser,
+                        (TbSymbolBrowserPosition_t) {
+                            .pane = (size_t)pane,
+                            .item = 0
+                        }, &fact);
+            }
+            bool ok = fact && tb_setup_capture_native_associate(app->setup, app->setup_native_review,
+                                                                 app->symbols.artifacts, fact);
+            tb_symbol_prepared_release(fact);
+            if (ok && entry->group) {
+                bool complete = tb_setup_capture_native_match_set(app->setup, app->setup_native_review,
+                    app->symbols.artifacts, tb_session_breakpoints(app->debugger));
+                status(app, complete ? "Source and complete compiled set matched; Install remains explicit."
+                    : "Source matched; complete compiled-set matching is unavailable or differs. "
+                      "No member set or installation was published.");
+                return;
+            }
+            status(app, ok ? "Exact Source intent matched; Open/Install remains a separate explicit action."
+                : "No exact current Source match; missing, changed or ambiguous metadata "
+                  "remains unreassociated.");
+            return;
+        }
+        int row_index = app->demo.panes[pane].row[TB_SYMBOLS];
+        TbSymbolMergedView_t query;
+        TbSymbolWindowView_t scope;
+        TbSymbolWindowRow_t row;
+        size_t member;
+        bool historical;
+        if (state->watch_pending || row_index < 0 ||
+            app->demo.panes[pane].tabs[app->demo.panes[pane].active] != TB_SYMBOLS ||
+            !tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &query, &historical) || historical ||
+            !tb_symbol_browser_row(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+                .pane = (size_t)pane,
+                .item = (size_t)row_index
+            }, &member, &scope, &row)) {
+            status(app, "Select a current Symbols result first; no search or discovery was started.");
+            return;
+        }
+        TbSymbolPreparedFact_t *previous = tb_symbol_browser_prepared(app->symbols.browser, (size_t)pane);
+        TbSymbolPreparedView_t old;
+        state->watch_previous = tb_symbol_prepared_view(previous, &old) ? old.identity : 0;
+        tb_symbol_prepared_release(previous);
+        TbSymbolOutcome_e outcome = tb_symbol_browser_prepare(app->symbols.browser,
+            (TbSymbolBrowserPosition_t) {
+                .pane = (size_t)pane,
+                .item = (size_t)row_index
+            }, entry->kind == TB_SETUP_NATIVE_WATCH ? TB_SYMBOL_PREPARE_WATCH
+                : entry->kind == TB_SETUP_NATIVE_MEMORY ? TB_SYMBOL_PREPARE_MEMORY
+                : TB_SYMBOL_PREPARE_BREAKPOINT);
+        if (outcome != TB_SYMBOL_SUCCESS) {
+            status(app, symbol_outcome(outcome));
+            return;
+        }
+        state->setup_identity = entry->id;
+        state->setup_revision = app->setup_native_revision;
+        state->watch_record = row.identity;
+        state->watch_query = query.query.request;
+        state->watch_row = row_index;
+        state->watch_pending = true;
+        page(app, WORKSPACE);
+        status(app, "Preparing only the explicitly selected record for native intent matching.");
+        return;
+    }
+    if (action != 23)
+        return;
+
+    TbSymbolPreparedFact_t *fact = tb_setup_capture_native_fact(app->setup, entry->id);
+    bool current = fact && tb_setup_capture_native_ready(app->setup, entry->id, app->symbols.artifacts) &&
+        tb_setup_capture_native_associate(app->setup, app->setup_native_review,
+                                                              app->symbols.artifacts, fact);
+    bool applied = tb_setup_capture_native_applied(app->setup, entry->id);
+    bool ok = false;
+    int pane = setup_native_pane(app, entry->pane);
+    if (current && entry->group) {
+        ok = tb_setup_capture_native_install(app->setup, app->setup_native_review,
+                                              app->symbols.artifacts, tb_session_breakpoints(app->debugger));
+    } else if (current && !applied && entry->kind == TB_SETUP_NATIVE_WATCH) {
+        uint64_t identity = 0;
+        ok = tb_variables_native_restore(tb_session_variables(app->debugger), fact, entry->label,
+                                          (TbVariableFormat_e)entry->format, &identity);
+        if (ok)
+            (void)tb_setup_capture_native_adopt(app->setup, (TbSetupNativeAdoption_t) {
+                .saved = entry->id,
+                .model = identity
+            });
+    } else if (current && entry->kind == TB_SETUP_NATIVE_MEMORY && pane >= 0) {
+        TbMemoryDraft_t draft;
+        ok = tb_memory_draft(tb_session_memory(app->debugger), pane, &draft) &&
+             draft.revision == app->setup_native_draft_revision &&
+             tb_memory_draft_native(tb_session_memory(app->debugger), pane, fact, entry->label);
+        if (ok) {
+            (void)tb_setup_capture_native_adopt(app->setup, (TbSetupNativeAdoption_t) {
+                .saved = entry->id,
+                .model = entry->pane
+            });
+            app->memory_input[pane][0] = 0;
+            app->memory_cursor[pane] = 0;
+            select_pane(app, pane);
+            tb_demo_view(&app->demo, TB_MEMORY);
+            page(app, WORKSPACE);
+        }
+    } else if (current && entry->kind == TB_SETUP_NATIVE_SOURCE && pane >= 0) {
+        ok = tb_symbol_browser_source_prepared(app->symbols.browser, fact, entry->local_path,
+                                                (size_t)pane) == TB_SYMBOL_SUCCESS;
+        if (ok) {
+            SymbolPane_t *state = symbol_pane(app, pane);
+            if (state)
+                state->preview = true;
+            (void)tb_setup_capture_native_adopt(app->setup, (TbSetupNativeAdoption_t) {
+                .saved = entry->id,
+                .model = entry->pane
+            });
+            select_pane(app, pane);
+            tb_demo_view(&app->demo, TB_SOURCE);
+            page(app, WORKSPACE);
+        }
+    }
+    tb_symbol_prepared_release(fact);
+    status(app, ok ? "Native intent applied explicitly; no permissions or previous live binding restored."
+        : "Unavailable or changed selection/destination/profile; intent retained. Review and match again.");
+}
+
+
 // action code and entry index come from separate control fields.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 static void setup_activate(App_t *app, int action, int entry)
 {
+    if (action >= 21 && action <= 25) {
+        setup_native_action(app, (Control_t) {
+            .kind  = SETUP_ACTION,
+            .value = action,
+            .pane  = entry
+        });
+        return;
+    }
     if (action == 6 && app->page == SETUP_RESTORE_REVIEW) {
         app->restore_selected = !app->restore_selected;
         return;
@@ -11428,6 +11865,7 @@ static bool start_session(App_t *app)
                    tb_profiles_find(app->profiles, app->profile->name) ? app->profile->name : "");
 
     TbSetup_t *saved = tb_profiles_setup(app->profiles, app->setup_profile);
+    setup_native_cancel(app);
     tb_setup_capture_destroy(app->setup);
     app->setup         = tb_setup_capture_create(saved);
     app->setup_skipped = saved != NULL;
@@ -13664,6 +14102,7 @@ static void activate(App_t *app, Control_t control)
         break;
     }
     case CLOSE_ACCEPT:
+        setup_native_cancel(app);
         tb_session_disconnect(app->debugger, app->close_resume);
         app->leave_session = true;
         page(app, WORKSPACE);
@@ -15499,7 +15938,9 @@ static size_t symbol_ui_bytes(const App_t *app)
            sizeof(app->transfer.destinations) + sizeof(app->transfer.native_definition) +
            sizeof(app->native_source) + sizeof(app->native_break_selected) + sizeof(app->native_break_page) +
            tb_variables_storage_bytes() + tb_memory_storage_bytes() +
-           tb_code_storage_bytes() + tb_break_storage_bytes();
+           tb_code_storage_bytes() + tb_break_storage_bytes() +
+           tb_setup_capture_native_storage_bytes() + sizeof(TbSetupNative_t *) +
+           sizeof(app->setup_native_draft_revision) + sizeof(app->setup_native_revision);
 }
 
 
@@ -15539,6 +15980,7 @@ static bool shutdown_symbols(App_t *app)
     app->transfer.native = NULL;
     tb_symbol_prepared_release(app->native_source.source);
     app->native_source.source = NULL;
+    tb_setup_capture_native_clear(app->setup);
     if (!app->symbols.browser)
         return true;
 
@@ -15870,6 +16312,15 @@ int tb_tui_run(bool demo)
             size_t count = tb_symbol_helper_pollfds(app.symbols.helper, fds);
             (void)poll(fds, (nfds_t)count, tb_symbol_helper_timeout(app.symbols.helper, 20));
         }
+        tb_setup_capture_destroy(app.setup);
+        app.setup = NULL;
+        free(app.setup_native_review);
+        app.setup_native_review = NULL;
+        free(app.setup_review);
+        app.setup_review = NULL;
+        free(app.restore_definition);
+        app.restore_definition = NULL;
+
         if (symbol_cleaned) {
             (void)tb_symbol_artifacts_destroy(app.symbols.artifacts);
             for (size_t i = 0; i < TB_MAX_PANES; ++i) {
@@ -15908,10 +16359,7 @@ int tb_tui_run(bool demo)
         free(app.profile);
         free(app.session_profile);
         free(app.review_paths);
-        tb_setup_capture_destroy(app.setup);
-        free(app.setup_review);
         free(app.setup_review_connection);
-        free(app.restore_definition);
         free(app.restore_connection);
         tb_setup_restore_destroy(app.restoration);
     }

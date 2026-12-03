@@ -291,6 +291,16 @@ bool tb_memory_draft_expression(TbMemory_t *memory, int id, const char *text)
 }
 
 
+TbSymbolPreparedFact_t *tb_memory_draft_fact(TbMemory_t *memory, int id)
+{
+    if (!memory || id < 0 || id >= TB_MEMORY_VIEWS)
+        return NULL;
+
+    TbSymbolPreparedFact_t *fact = memory->views[id].draft_fact;
+    return tb_symbol_prepared_retain(fact) ? fact : NULL;
+}
+
+
 bool tb_memory_draft_native(TbMemory_t *memory, int id, TbSymbolPreparedFact_t *fact, const char *label)
 {
     if (!memory || id < 0 || id >= TB_MEMORY_VIEWS || !label || !*label || strlen(label) >= 256 ||

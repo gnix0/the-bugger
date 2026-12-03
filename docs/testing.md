@@ -4902,8 +4902,8 @@ For interactive review:
    reconstruction, cleanup retry diagnostics and unrelated live GDB operation.
 
 Recorded automated results do not replace human visual review, full fortified
-host validation or the release hardware matrix. Native live bindings/actions and
-saved native intent remain SE12–SE16/F07 work.
+host validation or the release hardware matrix. Native runtime consumers and
+saved intent have independent SE12–SE16 gates below; F07 acceptance remains separate.
 
 
 ## Native runtime preparation (SE12)
@@ -4960,7 +4960,7 @@ The wire/evidence harnesses check complete receipts, retained scalar ownership,
 malformed padding and publication/accounting failures.
 
 `test-native-watch` uses authored qualified evidence and the existing fake MI
-peer. It checks inert transfer/session retention, expression-schema omission,
+peer. It checks inert transfer/session retention, separation from expression records,
 exact reads, zero formatting traffic, malformed/partial replies, resume races,
 representation/authorization revocation, Review cancellation, bounds rejection,
 write acknowledgement without automatic verification, explicit mismatching-byte
@@ -4979,8 +4979,9 @@ intent (no read)** and confirm a Watches destination. Expect an unread native ro
 and complete identity in Details. Read stays unavailable without a qualified
 adapter. Cancel transfer, change selection during preparation and repeat in a
 narrow terminal; no stale selection may publish or trigger a target read. Save
-review must warn about omitted native definitions while retaining ordinary
-expression Watches. These steps do not establish live profile acceptance.
+review must retain versioned native intent separately from ordinary expression
+Watches. Reload must leave it unreassociated and unread. These steps do not
+establish live profile acceptance.
 
 
 ## Native Memory drafts (SE14)
@@ -5057,5 +5058,67 @@ Exercise failed retirement and stale reviews while preserving unrelated breakpoi
 
 Authored receipts do not qualify a production Source-row provider, loader profile,
 GDB version, remote adapter or physical target. No live native profile is enabled
-by default. Native setup serialization remains SE16; release/F07 acceptance still
-requires the complete consumer, backend and physical-target matrix.
+by default. Native setup serialization follows the separate SE16 contract;
+release/F07 acceptance still requires the complete consumer, backend and
+physical-target matrix.
+
+
+## Native setup compatibility (SE16)
+
+The [native setup contract](native-symbol-engine.md#inert-native-setup-compatibility-se16)
+extends existing profiles without restoring runtime authority. Focused checks:
+
+```sh
+make test-setup-native test-setup-capture test-native-break
+```
+
+The schema harness covers legacy setups, each native intent kind, full-width
+artifact coordinates, maximum entry capacity, unknown versions/fields, malformed
+fingerprints, embedded NULs, invalid group references and duplicate identities.
+The managed-action harness also captures native Watch/Memory/Source/set intent,
+round-trips it, reloads without native consumer activation, rejects changed/stale
+review provenance, matches each current selection without target operations and
+installs a complete set only on a separate explicit action. Source-derived sets
+require a fresh complete producer result; missing, extra, duplicate or nearby
+locations reject matching atomically, and a changed set blocks installation.
+Per-member ignore counts survive, temporary run-to sets are excluded and all retained references
+and charged capacities are released.
+
+The browser preparation scenario checks explicit Source reopening from fresh
+prepared evidence and recorded, unverified byte correspondence. The Symbols PTY
+workflow saves a real native Memory draft, restarts the frontend, checks that no
+artifact was opened automatically, explicitly reopens/searches the artifact,
+matches the physical record and applies the draft without target access. Mouse,
+custom/Vim keyboard and tmux variants use the same assertions. Existing setup
+PTY tests cover saved native entries surviving ordinary setup saves, visible
+unreassociated status, compact review, refusal without a selected Symbols result
+and terminal cleanup; their tmux variant follows the same assertions. Ordinary
+profile, setup and Symbols terminal tests remain applicable.
+
+For manual inspection:
+
+1. Save a setup containing native Watch, Memory and recorded Source intent.
+   Review the native count, full origin/fingerprint and destination information.
+2. Restart and restore it without opening artifacts. Expect unreassociated
+   entries, no native Watch backend creation, no Memory read/Go and no native
+   installation or artifact/companion discovery.
+3. Explicitly open/search the exact artifact, select the physical record and use
+   **Setup → Unresolved setup entries → Review native intent → Match current
+   selection**. Wrong records, changed origins/content and stale evidence must
+   remain unreassociated.
+4. Apply an unread Watch or replace the reviewed Memory draft. Expect no read;
+   Read/Go and edits retain their normal policy. Change the destination draft
+   after opening review and confirm that stale replacement is refused.
+5. Explicitly Open recorded Source, including a reviewed local mapping. Prior
+   verified correspondence must not be restored from the saved setup.
+6. With a separately qualified live profile, match every breakpoint member and
+   Source-support entry before Install. Source matching must reproduce the exact
+   complete saved compiled set. Verify changed/missing/additional members block
+   installation, exact owned installation preserves per-member ignore counts,
+   failed/stale profiles remain unavailable and no run-to state was saved.
+7. Repeat keyboard/mouse review, cancellation and pagination at 80×20 and in
+   tmux. Remove an unresolved saved set and confirm unrelated breakpoints remain.
+
+No new default live adapter is qualified by persistence tests. Complete fortified
+host validation, F07/backend qualification and the STM32/ARM, ESP32/Xtensa and
+ESP32/RISC-V release matrix remain separate evidence.

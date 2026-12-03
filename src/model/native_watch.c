@@ -246,9 +246,11 @@ bool tb_native_watch_read(TbNativeWatch_t *watch)
 bool tb_native_watch_format(TbNativeWatch_t *watch, unsigned base)
 {
     TbSymbolPreparedView_t selection;
-    if (!watch || !watch->view.raw_bytes || !tb_symbol_prepared_view(watch->fact, &selection) ||
-        !selection.scalar || !tb_symbol_scalar_format(selection.scalar, watch->view.raw,
-            watch->view.raw_bytes, base, watch->view.value, sizeof(watch->view.value)))
+    if (!watch || (base != 0 && base != 2 && base != 8 && base != 10 && base != 16) ||
+        !tb_symbol_prepared_view(watch->fact, &selection) ||
+        (watch->view.raw_bytes && (!selection.scalar ||
+            !tb_symbol_scalar_format(selection.scalar, watch->view.raw, watch->view.raw_bytes,
+                                      base, watch->view.value, sizeof(watch->view.value)))))
         return false;
     watch->base = base;
 

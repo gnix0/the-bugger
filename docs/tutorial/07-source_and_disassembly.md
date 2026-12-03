@@ -116,8 +116,9 @@ provides explicit cleanup retry actions. If cleanup cannot be confirmed during
 exit, the terminal reports the retained private directory and the exit fails;
 do not interpret helper death as proof that files were removed. Existing live
 GDB workflows remain independent of helper or artifact-admission failure.
-These native selections and offline previews are not restored by saved setups;
-versioned inert native-intent persistence belongs to SE16.
+Saved native selections and recorded Source intent reload as unreassociated
+metadata. [Match and apply explicitly](16-profiles_and_saved_setups.md#reassociate-native-intent);
+previous runtime bindings and verified source correspondence are not restored.
 
 ## Repair source lookup
 

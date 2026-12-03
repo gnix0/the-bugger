@@ -98,6 +98,11 @@ bool tb_symbol_artifact_publish(TbSymbolArtifacts_t *artifacts, uint64_t context
 bool tb_symbol_artifact_info(const TbSymbolArtifacts_t *artifacts, uint64_t context,
                              TbSymbolArtifactInfo_t *info);
 
+/* Complete retained fingerprint and origin are provenance for explicit saved
+ * intent review, never equality proof or implicit reassociation. No I/O. */
+bool tb_symbol_artifact_fingerprint(const TbSymbolArtifacts_t *artifacts,
+    TbSymbolArtifactCapture_t capture, unsigned char digest[TB_SHA256_DIGEST_BYTES]);
+
 /* Withdraw storage-dependent capabilities after detected backing integrity or
  * correspondence loss. Ownership, leases and charges remain until cleanup.
  * Metadata validation has its own finer dependency scopes in later gates. */

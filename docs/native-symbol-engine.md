@@ -2643,9 +2643,9 @@ unchanged by formatting. Enum edits accept exact names or storage-representable
 integers; unnamed values are labelled without claiming source-language validity.
 
 Session shutdown retains native selection intent while revoking live state.
-The current expression-only saved-setup schema omits native definitions, warns in
-Save review and requires **Save without native intent**. Ordinary definitions
-and their identities remain compatible. Versioned native persistence remains SE16.
+Saved native definitions use the separate inert [SE16 schema](#inert-native-setup-compatibility-se16).
+Ordinary definitions and their identities remain compatible; a native label is
+never restored as an ordinary expression.
 
 ### Native Watch reads and edits
 
@@ -2721,10 +2721,9 @@ runtime guards use their existing accounts. No resource ceiling is increased.
 
 Session shutdown retains native drafts while clearing adapters, runtime addresses,
 samples and permissions. Ordinary definitions retain their prior reset behavior.
-The current saved-setup schema omits native Memory drafts and native Watches with
-an explicit count and **Save without native intent** review. It never serializes a
-native label or resolved address as an ordinary expression. Versioned persistence
-and explicit reassociation remain SE16.
+Saved Memory and Watch intent uses the separate [SE16 schema](#inert-native-setup-compatibility-se16)
+and explicit reassociation. A native label or resolved live address is never
+serialized as an ordinary expression.
 
 ### Memory drafts and saved setups
 
@@ -2966,10 +2965,86 @@ There is no default qualified live Source-row, breakpoint or Disassembly adapter
 Authored proof producers exercise the consumer contracts without establishing
 production backend or physical-target qualification. The UI exposes exact code
 preparation, native intent/status/retirement and the Console review; unavailable
-profiles remain explicit. Native Source/breakpoint setup serialization remains
-SE16; setup review reports omitted native intent instead of saving live addresses.
+profiles remain explicit. Native Source/breakpoint setup serialization uses the separate inert
+[SE16 schema](#inert-native-setup-compatibility-se16), never saved live addresses.
 The [verification procedures](testing.md#native-source-actions-and-console-se15)
 and recorded results remain separate from F07 acceptance.
+
+### Inert native setup compatibility (SE16)
+
+Saved setups can retain native Watches, pane-local Memory drafts, recorded Source
+intent and managed breakpoint sets in a separate `native` object, version 1.
+Ordinary setup fields keep their existing schema; legacy setups without the
+object remain readable. Unknown versions, extra fields, invalid identities,
+malformed fingerprints and invalid group references reject the candidate instead
+of falling back to an expression or address record.
+
+Each native definition retains its own setup identity, original artifact origin,
+complete SHA-256 fingerprint and extent, physical record coordinates, exact
+artifact-relative location requirements and applicable Source provenance.
+Source intent also retains a reviewed local path mapping. Display labels are
+presentation only. Watch formats, destination pane identities and per-member
+breakpoint ignore/hardware intent are definitions; process-local content IDs,
+backend IDs, runtime instances/mappings, resolved live addresses, sampled bytes,
+scalar representation authority and access permissions are never serialized.
+Temporary run-to sets are excluded.
+
+The fixed native entry capacity is 640: existing limits of 64 Watches, 32 Memory
+drafts, 32 Source previews, 256 breakpoint members and up to 256 corresponding
+Source-support entries. The existing 1 MiB profile-file limit remains unchanged.
+Capture checks the complete candidate before replacing native intent; invalid or
+unavailable metadata and exhausted capacity prevent saving rather than publishing
+an unchecked subset. A profile serialization/size failure retains the previous
+file. The shared frontend account reserves native array capacity for the three
+capture snapshots, two UI reviews and two temporary profile copies, together with
+native reference bookkeeping and the selected-entry review. These capacities are
+part of the existing aggregate ceiling, not an increased ceiling or RSS promise.
+
+Reload restores native definitions as visibly **UNREASSOCIATED** intent. It does
+not open artifacts, discover companions, run a search, resolve a location, create
+a Watch backend object, read bytes or install a breakpoint. Existing ordinary
+setup restoration remains independent. Restored unresolved native definitions
+survive subsequent saves until explicitly removed. Skipping restoration and
+confirming replacement discards hidden native definitions too; they are not merged
+with the current setup. An unavailable saved destination pane
+does not become a different pane merely because its ordinal was reused.
+
+Reassociation requires an explicit current Symbols row or exact recorded Source
+selection and fresh prepared evidence. Full origin, fingerprint, extent, physical
+coordinates and action-specific metadata must match the reviewed definition.
+A changed origin or differing metadata remains unreassociated; create a new
+explicit intent if the old provenance no longer applies. The fingerprint is
+review provenance, not byte-equality proof, canonical record identity or an
+implicit relationship between open contexts. The user-selected current context
+supplies new inert facts; the saved record supplies no continuing authority.
+
+Matching and applying are separate actions. Review revisions and setup-owner
+changes fence obsolete completions, independently of persistent setup IDs. Watch Apply adds only an unread
+native definition and its format preference. Memory Apply explicitly replaces
+only the reviewed destination draft, guarded by its revision; Go remains separate.
+Source Open explicitly browses recorded bytes through the existing preview
+consumer, without restoring previous source correspondence. Every member and
+originating Source selection of a breakpoint set must be matched before its
+separate Install action can use SE15's guarded installation contract. For a
+Source-derived set, matching obtains the complete current compiled-location set
+from the existing metadata-only producer and checks a one-to-one correspondence
+with the saved members. Missing, extra or duplicate locations fail atomically;
+a nearby-line proposal never substitutes for the saved compiled line. Installation
+repeats this completeness check before any backend mutation. Saved point lists
+alone cannot establish compiled-set coverage. Partial
+matches, stale reviews, withdrawn evidence and unavailable profiles preserve the
+intent without a fallback. Each member retains its own ignore count.
+
+Active definitions continue to be captured from their owning panes. Removing an
+unassociated saved definition does not alter unrelated live definitions or
+backend installations. Associations retain bounded prepared-fact references and
+are released when the intent disappears, a setup reloads or the frontend shuts
+down. No runtime binding or permission survives through these references.
+
+The [setup workflow](tutorial/16-profiles_and_saved_setups.md#reassociate-native-intent)
+and [verification procedures](testing.md#native-setup-compatibility-se16) describe
+these consumers. Full host validation, live-profile qualification, F07 acceptance
+and the physical release matrix remain distinct gates.
 
 ## Implementation gates and dependencies
 

@@ -713,7 +713,10 @@ require independently qualified producers; none is enabled by default. Console
 Send reviews permanent process disqualification before its first arbitrary
 transmission, even with no native installation. Confirmed owned retirement must
 precede transmission; no implicit running-target interrupt/resume is permitted.
-Native setup serialization and F07 acceptance remain separate gates.
+SE16 implements [versioned inert native setup intent](native-symbol-engine.md#inert-native-setup-compatibility-se16)
+with explicit reassociation and separate apply/install actions. Reload grants no
+runtime binding or access permission and performs no native discovery or target
+operation. F07 and live-profile acceptance remain separate gates.
 
 F07 shall discover supported functions and nonlocal data from explicitly admitted
 ELF/DWARF artifacts, preserving exact physical identities, provenance,

@@ -82,6 +82,8 @@ void tb_symbol_prepared_release(TbSymbolPreparedFact_t *fact);
 bool tb_symbol_prepared_view(const TbSymbolPreparedFact_t *fact, TbSymbolPreparedView_t *view);
 /* Borrow exact immutable supporting scopes, including selected address-table
  * dependencies. Requires current facts and retention through use. */
+/* Independently retained current metadata support; no authority upgrade. */
+TbSymbolEvidenceFact_t *tb_symbol_prepared_support(const TbSymbolPreparedFact_t *fact);
 bool tb_symbol_prepared_claims(const TbSymbolPreparedFact_t *fact,
     const TbSymbolEvidenceClaim_t **claims, size_t *count);
 

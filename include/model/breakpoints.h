@@ -202,6 +202,7 @@ typedef struct {
     size_t                         count;
     const char                    *thread;
     unsigned                       ignore;
+    const unsigned                *ignore_counts;
     bool                           hardware;
     bool                           run_to;
 } TbNativeBreakRequest_t;
@@ -223,14 +224,28 @@ typedef struct {
  * guards are charged to the selected facts' shared prepared account. */
 void tb_break_native_adapter(TbBreakpoints_t *breakpoints, TbNativeBreakAdapter_t adapter);
 bool tb_break_native_add(TbBreakpoints_t *breakpoints, TbNativeBreakRequest_t request, uint64_t *set);
+typedef struct {
+    TbSymbolPreparedFact_t *facts[TB_BREAK_ROWS];
+    size_t                 count;
+    uint64_t               line;
+} TbNativeSourceFacts_t;
+
+/* Metadata only; borrowed facts retain the producer's callback lifetime.
+ * Failure publishes no set. A nearby line remains an explicit proposal. */
+bool tb_break_native_source_facts(TbBreakpoints_t *breakpoints, TbNativeSourceRequest_t request,
+    TbNativeSourceFacts_t *result);
 bool tb_break_native_source(TbBreakpoints_t *breakpoints, TbNativeSourceRequest_t request,
     uint64_t *set, uint64_t *proposed_line);
+bool tb_break_native_supported(const TbBreakpoints_t *breakpoints);
 bool tb_break_native_source_supported(const TbBreakpoints_t *breakpoints);
 uint64_t tb_break_native_source_find(const TbBreakpoints_t *breakpoints, TbSymbolPreparedFact_t *source,
                                      uint64_t line);
 bool tb_break_native_ignore(TbBreakpoints_t *breakpoints, TbNativeBreakIgnore_t request);
 size_t tb_break_native_count(const TbBreakpoints_t *breakpoints);
 bool tb_break_native_view(const TbBreakpoints_t *breakpoints, size_t ordinal, TbNativeBreakView_t *view);
+/* Retained logical selection, never an installation address or ownership grant. */
+TbSymbolPreparedFact_t *tb_break_native_fact(TbBreakpoints_t *breakpoints, size_t ordinal,
+    TbSymbolPreparedFact_t **source);
 bool tb_break_native_retire(TbBreakpoints_t *breakpoints, uint64_t set);
 bool tb_break_native_forget(TbBreakpoints_t *breakpoints, uint64_t set);
 bool tb_break_native_reconcile(TbBreakpoints_t *breakpoints);

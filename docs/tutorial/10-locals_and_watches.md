@@ -61,8 +61,9 @@ unsupported type or unavailable binding remains unread with an explanation.
 Ordinary expression Watches continue to work independently.
 
 Session shutdown preserves this selection intent without live authority.
-Native definitions are not yet saved by the expression-only setup schema: Save
-review warns about omissions and offers **Save without native intent**.
+Saved native definitions reload as unreassociated intent. Use the separate
+[matching and Apply workflow](16-profiles_and_saved_setups.md#reassociate-native-intent)
+to add an unread Watch; previous values, runtime bindings and permissions stay absent.
 
 ## Expand a structure, array or pointer
 

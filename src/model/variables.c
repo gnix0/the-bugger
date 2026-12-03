@@ -973,6 +973,32 @@ bool tb_variables_native_watch(TbVariables_t *v, TbSymbolPreparedFact_t *fact, c
 }
 
 
+bool tb_variables_native_restore(TbVariables_t *variables, TbSymbolPreparedFact_t *fact,
+    const char *label, TbVariableFormat_e format, uint64_t *identity)
+{
+    if (!identity || format < 0 || format >= TB_VARIABLE_FORMATS ||
+        !tb_variables_native_watch(variables, fact, label))
+        return false;
+
+    static const unsigned bases[] = {0, 16, 10, 8, 2};
+    Tree_t *tree = &variables->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < TB_VARIABLE_NODES; ++i) {
+        Node_t *node = &tree->nodes[i];
+        if (node->used && node->native && node->identity == variables->serial) {
+            if (!tb_native_watch_format(node->native, bases[format])) {
+                (void)tb_variables_remove_definition(variables, node->identity);
+                return false;
+            }
+            node->row.format = format;
+            *identity = node->identity;
+            ++variables->revision;
+            return true;
+        }
+    }
+    return false;
+}
+
+
 void tb_variables_native_adapter(TbVariables_t *v, TbNativeWatchAdapter_t adapter)
 {
     if (!v)
@@ -2190,4 +2216,18 @@ TbSymbolPreparedFact_t *tb_variables_native_fact(TbVariables_t *variables, size_
     (void)snprintf(definition->label, sizeof(definition->label), "%s", node->row.name);
 
     return fact;
+}
+
+
+TbSymbolPreparedFact_t *tb_variables_native_definition(TbVariables_t *variables, uint64_t identity)
+{
+    if (!variables || !identity)
+        return NULL;
+    Tree_t *tree = &variables->trees[TB_VARIABLE_WATCHES];
+    for (size_t i = 0; i < TB_VARIABLE_NODES; ++i) {
+        Node_t *node = &tree->nodes[i];
+        if (node->used && node->parent < 0 && node->identity == identity && node->native)
+            return tb_native_watch_fact(node->native);
+    }
+    return NULL;
 }

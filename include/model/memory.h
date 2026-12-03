@@ -143,6 +143,8 @@ bool tb_memory_draft_expression(TbMemory_t *memory, int view, const char *text);
 bool tb_memory_draft_native(TbMemory_t *memory, int view, TbSymbolPreparedFact_t *fact,
     const char *label);
 bool tb_memory_draft(const TbMemory_t *memory, int view, TbMemoryDraft_t *draft);
+/* Retained draft metadata only; never the current sampled address. */
+TbSymbolPreparedFact_t *tb_memory_draft_fact(TbMemory_t *memory, int view);
 void tb_memory_native_adapter(TbMemory_t *memory, TbMemoryNativeAdapter_t adapter);
 bool tb_memory_go(TbMemory_t *memory, int view);
 

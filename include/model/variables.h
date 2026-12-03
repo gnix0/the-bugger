@@ -144,10 +144,14 @@ bool tb_variables_watch(TbVariables_t *variables, const char *expression);
  * Qualified adapter installation performs no access and grants no permission. */
 bool tb_variables_native_watch(TbVariables_t *variables, TbSymbolPreparedFact_t *fact,
                                  const char *display_label);
+/* Explicit inert restoration after reassociation; preserves display preference. */
+bool tb_variables_native_restore(TbVariables_t *variables, TbSymbolPreparedFact_t *fact,
+    const char *label, TbVariableFormat_e format, uint64_t *identity);
 void tb_variables_native_adapter(TbVariables_t *variables, TbNativeWatchAdapter_t adapter);
 /* Retained exact source selection for another inert consumer, never a value. */
 TbSymbolPreparedFact_t *tb_variables_native_fact(TbVariables_t *variables, size_t row,
     TbWatchDefinition_t *definition);
+TbSymbolPreparedFact_t *tb_variables_native_definition(TbVariables_t *variables, uint64_t identity);
 const char *tb_variables_native_status(const TbVariables_t *variables, size_t row);
 const char *tb_variables_native_unavailable(const TbVariables_t *variables, size_t row);
 bool tb_variables_native_sample(const TbVariables_t *variables, size_t row,

@@ -1970,6 +1970,14 @@ operations or explicit arbitrary-Console authorization. No default live producer
 is qualified. See the [authoritative contract](native-symbol-engine.md#runtime-preparation-foundation-se12)
 and [verification coverage](testing.md#native-runtime-preparation-se12).
 
+Native setup intent has a separate versioned schema and retained unresolved state.
+Reload neither invokes the Symbol Engine nor restores runtime/access authority.
+Explicit matching uses current prepared facts and the full saved physical/content
+provenance, while Watch/Memory application, Source opening and guarded breakpoint
+installation remain separate actions. See the authoritative
+[SE16 ownership and compatibility contract](native-symbol-engine.md#inert-native-setup-compatibility-se16).
+
+
 ### Event loop and text rendering
 
 The UI uses nonblocking ncurses input and polls terminal/backend/PTY/pidfd

@@ -264,3 +264,12 @@ TbSymbolPreparedFact_t *tb_symbol_prepared_memory(TbSymbolPreparedFact_t *fact)
 
     return memory;
 }
+
+
+TbSymbolEvidenceFact_t *tb_symbol_prepared_support(const TbSymbolPreparedFact_t *fact)
+{
+    TbSymbolPreparedView_t view;
+    if (!tb_symbol_prepared_view(fact, &view) || !tb_symbol_evidence_retain(fact->support))
+        return NULL;
+    return fact->support;
+}

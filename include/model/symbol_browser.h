@@ -137,6 +137,10 @@ TbSymbolOutcome_e tb_symbol_browser_prepare_preview(TbSymbolBrowser_t *browser, 
  * path is a reviewed local mapping. No debugger Source selection or live action. */
 TbSymbolOutcome_e tb_symbol_browser_source(TbSymbolBrowser_t *browser, TbSymbolBrowserPosition_t position,
                                            const char *local_path, size_t destination);
+/* Explicit recorded-file browsing after saved intent was reassociated to fresh
+ * Source facts. Retains unverified source correspondence; no GDB operation. */
+TbSymbolOutcome_e tb_symbol_browser_source_prepared(TbSymbolBrowser_t *browser,
+    TbSymbolPreparedFact_t *fact, const char *local_path, size_t destination);
 bool tb_symbol_browser_source_view(const TbSymbolBrowser_t *browser, size_t pane,
                                    TbSourcePreviewView_t *view);
 bool tb_symbol_browser_source_line(const TbSymbolBrowser_t *browser, TbSymbolBrowserPosition_t position,

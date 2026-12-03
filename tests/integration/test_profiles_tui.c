@@ -69,6 +69,26 @@ static void save(const char *name, bool replace)
     if (replace) { test_terminal_expect(&term, "Replace profile:"); click("[ Confirm ]"); }
     test_terminal_expect(&term, "Profile file saved atomically.");
 }
+
+
+static void keyboard_button(const char *label)
+{
+    for (unsigned i = 0; i < 128; ++i) {
+        settle();
+        int x;
+        int y;
+        if (test_terminal_find(&term, label, &x, &y) &&
+            (term.underline[y][x] || term.inverse[y][x])) {
+            test_terminal_send(&term, "\r");
+            settle();
+            return;
+        }
+        test_terminal_send(&term, "\t");
+    }
+    CHECK(false);
+}
+
+
 static void setup_review(void)
 {
     click("Setup");
@@ -92,6 +112,29 @@ static void restored_setup(const char *binary, TbProfiles_t *store)
     saved->watches[1] = (TbSetupWatch_t){.id = saved->next_id++, .expression = "unsafe_call()", .format = 2};
     saved->break_count = 1;
     saved->breaks[0] = (TbSetupBreak_t){.id = saved->next_id++, .location = "main", .condition = "1", .enabled = true, .ignore_set = true, .ignore = 2, .hardware = true};
+    saved->native_count = 1;
+    saved->native[0] = (TbSetupNative_t) {
+        .id             = saved->next_id++,
+        .kind           = TB_SETUP_NATIVE_WATCH,
+        .label          = "unreassociated native Watch",
+        .format         = 1,
+        .artifact_bytes = 128,
+        .origin         = "/never-discover/native.elf",
+        .record = {
+            .kind    = 1,
+            .section = 2,
+            .unit    = 0,
+            .offset  = 1
+        },
+        .location = {
+            .kind    = 2,
+            .section = 5,
+            .address = 4096,
+            .bytes   = 4
+        }
+    };
+    memset(saved->native[0].digest, 'a', 64);
+    saved->native[0].digest[64] = 0;
     char directory[TB_SETUP_PATH]; CHECK(getcwd(directory, sizeof directory));
     CHECK(tb_profiles_save_setup(store, "saved copy", saved, tb_profiles_find(store, "saved copy"), directory));
     json_object *root = json_object_from_file(tb_profiles_path(store)); CHECK(root);
@@ -119,6 +162,21 @@ static void restored_setup(const char *binary, TbProfiles_t *store)
     test_terminal_expect(&term, "enabled intent"); test_terminal_expect(&term, "unresolved");
     test_terminal_expect(&term, "Acknowledge failures"); click("Acknowledge failures");
     CHECK(!test_terminal_find(&term, "Acknowledge failures", NULL, NULL));
+    for (unsigned page = 0; page < 12 && !test_terminal_find(&term, "Review native intent", NULL, NULL);
+         ++page)
+        click("Next");
+    keyboard_button("Review native intent");
+    test_terminal_resize(&term, 20, 80);
+    for (unsigned page = 0; page < 12 && !test_terminal_find(&term, "UNREASSOCIATED", NULL, NULL); ++page)
+        click("Next");
+    test_terminal_expect(&term, "UNREASSOCIATED");
+    test_terminal_resize(&term, 44, 160);
+    for (unsigned page = 0; page < 12 && !test_terminal_find(&term, "Match current selection", NULL, NULL);
+         ++page)
+        click("Previous");
+    CHECK(!test_terminal_find(&term, "Apply inert Watch", NULL, NULL));
+    keyboard_button("Match current selection");
+    test_terminal_expect(&term, "Select a current Symbols result first");
     click("[ Back ]"); click("[ Back ]"); click("Continue"); test_terminal_expect(&term, "LIVE | Running");
     click("Pause"); test_terminal_expect(&term, "LIVE | Stopped"); click("Setup"); click("Unresolved setup entries");
     CHECK(!test_terminal_find(&term, "Acknowledge failures", NULL, NULL));
