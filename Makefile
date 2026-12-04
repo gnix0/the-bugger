@@ -23,9 +23,14 @@ SOURCES += src/symbol/reader.c src/symbol/identity.c src/symbol/sha256.c src/sym
 SOURCES += src/symbol/inline_details.c src/symbol/line.c src/symbol/line_files.c src/symbol/line_reference.c src/symbol/indexed_tables.c src/symbol/ranges.c
 SOURCES += src/symbol/code_attributes.c src/symbol/tables.c src/symbol/range_index.c src/symbol/code_locations.c src/symbol/location.c src/symbol/prepared.c src/symbol/prepare_results.c src/symbol/runtime.c src/symbol/runtime_images.c src/symbol/record_prepare.c src/symbol/preparation_wire.c
 SOURCES += src/model/native_watch.c
+SOURCES += src/model/symbol_adapters.c
+SOURCES += src/symbol/native_maps.c
+SOURCES += src/symbol/native_process.c
+SOURCES += src/symbol/native_image.c
+SOURCES += src/symbol/native_profiles.c src/symbol/native_results.c
 SOURCES += src/symbol/scalar.c src/symbol/scalar_decimal.c src/symbol/scalar_type.c
 SOURCES += src/symbol/source_file.c src/symbol/source_path.c src/symbol/md5.c
-SOURCES += src/symbol/source_context.c src/symbol/source_prepare.c src/symbol/source_check.c
+SOURCES += src/symbol/source_context.c src/symbol/source_prepare.c src/symbol/source_check.c src/symbol/source_locations.c src/symbol/source_locations_wire.c src/symbol/source_results.c
 SOURCES += src/symbol/crc32.c src/symbol/companion_metadata.c
 SOURCES += src/symbol/companion_paths.c src/symbol/companion_scan.c src/symbol/companion_receipt.c
 SOURCES += src/symbol/companion.c src/symbol/companion_load.c
@@ -964,7 +969,7 @@ test-symbol-process: $(BUILD_DIR)/test-symbol-process
 test: test-symbol-process
 -include $(BUILD_DIR)/tests/unit/test_symbol_process.d
 
-$(BUILD_DIR)/test-symbol-helper: $(BUILD_DIR)/tests/unit/test_symbol_helper.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
+$(BUILD_DIR)/test-symbol-helper: $(BUILD_DIR)/tests/unit/test_symbol_helper.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/native_image.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
 	$(CC) $(LDFLAGS) -Wl,--wrap=clock_gettime -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=recvmsg -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-helper
@@ -974,7 +979,7 @@ test-symbol-helper: all $(BUILD_DIR)/test-symbol-helper
 test: test-symbol-helper
 -include $(BUILD_DIR)/tests/unit/test_symbol_helper.d
 
-$(BUILD_DIR)/test-symbol-helper-native: $(BUILD_DIR)/tests/integration/test_symbol_helper_native.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
+$(BUILD_DIR)/test-symbol-helper-native: $(BUILD_DIR)/tests/integration/test_symbol_helper_native.o $(BUILD_DIR)/src/gdb/controller.o $(BUILD_DIR)/src/gdb/mi.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/native_image.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-helper-native
@@ -1045,7 +1050,7 @@ test: test-symbol-storage
 -include $(BUILD_DIR)/tests/unit/test_symbol_storage.d
 
 
-$(BUILD_DIR)/test-symbol-operation: $(BUILD_DIR)/tests/unit/test_symbol_operation.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
+$(BUILD_DIR)/test-symbol-operation: $(BUILD_DIR)/tests/unit/test_symbol_operation.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/native_image.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
 	$(CC) $(LDFLAGS) -o $@ $^ -Wl,--wrap=calloc,--wrap=fstatfs $(LDLIBS)
 
 .PHONY: test-symbol-operation
@@ -1057,7 +1062,7 @@ test: test-symbol-operation
 -include $(BUILD_DIR)/tests/unit/test_symbol_operation.d
 
 
-$(BUILD_DIR)/test-symbol-resource: $(BUILD_DIR)/tests/unit/test_symbol_resource.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
+$(BUILD_DIR)/test-symbol-resource: $(BUILD_DIR)/tests/unit/test_symbol_resource.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/native_image.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
 	$(CC) $(LDFLAGS) -o $@ $^ -Wl,--wrap=malloc $(LDLIBS)
 
 .PHONY: test-symbol-resource
@@ -1144,7 +1149,7 @@ test: test-symbol-symbols
 -include $(BUILD_DIR)/tests/unit/test_symbol_symbols.d
 
 
-$(BUILD_DIR)/test-symbol-inspect: $(BUILD_DIR)/tests/unit/test_symbol_inspect.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
+$(BUILD_DIR)/test-symbol-inspect: $(BUILD_DIR)/tests/unit/test_symbol_inspect.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/native_image.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-inspect
@@ -1817,7 +1822,7 @@ test-symbol-companion-scan: $(BUILD_DIR)/test-symbol-companion-scan
 test: test-symbol-companion-scan
 -include $(BUILD_DIR)/tests/unit/test_symbol_companion_scan.d
 
-$(BUILD_DIR)/test-symbol-companion-discovery: $(BUILD_DIR)/tests/integration/test_symbol_companion_discovery.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o $(BUILD_DIR)/src/symbol/companion_paths.o
+$(BUILD_DIR)/test-symbol-companion-discovery: $(BUILD_DIR)/tests/integration/test_symbol_companion_discovery.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/native_image.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o $(BUILD_DIR)/src/symbol/companion_paths.o
 	$(CC) $(LDFLAGS) -Wl,--wrap=malloc -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-companion-discovery
@@ -1837,7 +1842,7 @@ test-symbol-companion-owner: $(BUILD_DIR)/test-symbol-companion-owner
 test: test-symbol-companion-owner
 -include $(BUILD_DIR)/tests/unit/test_symbol_companion_owner.d
 
-$(BUILD_DIR)/test-symbol-companion-attach: $(BUILD_DIR)/tests/integration/test_symbol_companion_attach.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o $(BUILD_DIR)/src/symbol/companion_paths.o $(BUILD_DIR)/src/symbol/companion.o $(BUILD_DIR)/src/symbol/companion_load.o
+$(BUILD_DIR)/test-symbol-companion-attach: $(BUILD_DIR)/tests/integration/test_symbol_companion_attach.o $(BUILD_DIR)/src/symbol/helper.o $(BUILD_DIR)/src/symbol/worker.o $(BUILD_DIR)/src/symbol/process.o $(BUILD_DIR)/src/symbol/schedule.o $(BUILD_DIR)/src/symbol/wire.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/operation.o $(BUILD_DIR)/src/symbol/native_image.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/catalog_plan.o $(BUILD_DIR)/src/symbol/acquire.o $(BUILD_DIR)/src/symbol/storage.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/sha256.o $(BUILD_DIR)/src/symbol/admission.o $(BUILD_DIR)/src/symbol/artifact.o $(BUILD_DIR)/src/symbol/symbols.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/companion_scan.o $(BUILD_DIR)/src/symbol/companion_receipt.o $(BUILD_DIR)/src/symbol/companion_metadata.o $(BUILD_DIR)/src/symbol/crc32.o $(BUILD_DIR)/src/symbol/companion_paths.o $(BUILD_DIR)/src/symbol/companion.o $(BUILD_DIR)/src/symbol/companion_load.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 .PHONY: test-symbol-companion-attach
@@ -2025,7 +2030,7 @@ test: test-symbol-dwarf-callable
 
 SYMBOL_DWARF_PROVENANCE_OBJECTS := $(SYMBOL_DWARF_NAME_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,dwarf_provenance.o dwarf_line.o source_file.o source_path.o source_context.o source_prepare.o line_reference.o line_files.o line.o code_locations.o code_attributes.o range_index.o ranges.o indexed_tables.o)
 
-$(BUILD_DIR)/test-symbol-dwarf-provenance-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_provenance_native.o $(SYMBOL_DWARF_PROVENANCE_OBJECTS)
+$(BUILD_DIR)/test-symbol-dwarf-provenance-native: $(BUILD_DIR)/tests/integration/test_symbol_dwarf_provenance_native.o $(SYMBOL_DWARF_PROVENANCE_OBJECTS) $(BUILD_DIR)/src/symbol/source_locations.o $(BUILD_DIR)/src/symbol/source_locations_wire.o $(BUILD_DIR)/src/symbol/identity.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 .PHONY: test-symbol-dwarf-provenance-native
@@ -2089,12 +2094,12 @@ test-symbol-query-scope: $(BUILD_DIR)/test-symbol-query-scope
 test: test-symbol-query-scope
 -include $(BUILD_DIR)/tests/unit/test_symbol_query_scope.d
 
-SYMBOL_DISCOVERY_OBJECTS := $(sort $(SYMBOL_DWARF_CATALOG_OBJECTS) $(SYMBOL_DWARF_CALLABLE_OBJECTS) $(BUILD_DIR)/src/symbol/record_details.o $(BUILD_DIR)/src/symbol/record_prepare.o $(BUILD_DIR)/src/symbol/scalar_type.o $(BUILD_DIR)/src/symbol/scalar.o $(BUILD_DIR)/src/symbol/scalar_decimal.o $(BUILD_DIR)/src/symbol/preparation_wire.o $(BUILD_DIR)/src/symbol/tables.o $(BUILD_DIR)/src/symbol/location.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/inline_details.o $(BUILD_DIR)/src/symbol/policy.o $(addprefix $(BUILD_DIR)/src/symbol/,discovery.o discovery_wire.o merged.o sha256.o elf_catalog.o storage.o symbols.o))
+SYMBOL_DISCOVERY_OBJECTS := $(sort $(SYMBOL_DWARF_CATALOG_OBJECTS) $(SYMBOL_DWARF_CALLABLE_OBJECTS) $(BUILD_DIR)/src/symbol/record_details.o $(BUILD_DIR)/src/symbol/record_prepare.o $(BUILD_DIR)/src/symbol/scalar_type.o $(BUILD_DIR)/src/symbol/scalar.o $(BUILD_DIR)/src/symbol/scalar_decimal.o $(BUILD_DIR)/src/symbol/preparation_wire.o $(BUILD_DIR)/src/symbol/tables.o $(BUILD_DIR)/src/symbol/location.o $(BUILD_DIR)/src/symbol/identity.o $(BUILD_DIR)/src/symbol/inline_details.o $(BUILD_DIR)/src/symbol/policy.o $(addprefix $(BUILD_DIR)/src/symbol/,discovery.o discovery_wire.o merged.o sha256.o elf_catalog.o storage.o symbols.o)) $(addprefix $(BUILD_DIR)/src/symbol/,source_locations.o source_locations_wire.o)
 SYMBOL_OPERATION_TESTS := test-symbol-helper test-symbol-helper-native test-symbol-operation \
   test-symbol-resource test-symbol-inspect test-symbol-companion-discovery test-symbol-companion-attach
 $(addprefix $(BUILD_DIR)/,$(SYMBOL_OPERATION_TESTS)): $(SYMBOL_DISCOVERY_OBJECTS)
 
-$(BUILD_DIR)/test-symbol-discovery-native: $(BUILD_DIR)/tests/integration/test_symbol_discovery_native.o $(SYMBOL_DISCOVERY_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,helper.o worker.o process.o schedule.o wire.o operation.o catalog_plan.o acquire.o equal.o sha256.o companion_scan.o companion_receipt.o companion_metadata.o crc32.o)
+$(BUILD_DIR)/test-symbol-discovery-native: $(BUILD_DIR)/tests/integration/test_symbol_discovery_native.o $(SYMBOL_DISCOVERY_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,helper.o worker.o process.o schedule.o wire.o operation.o native_image.o native_process.o native_maps.o catalog_plan.o acquire.o equal.o sha256.o companion_scan.o companion_receipt.o companion_metadata.o crc32.o)
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
 .PHONY: test-symbol-discovery-native
@@ -2127,7 +2132,7 @@ test-symbol-merged: $(BUILD_DIR)/test-symbol-merged
 test: test-symbol-merged
 -include $(BUILD_DIR)/tests/unit/test_symbol_merged.d
 
-SYMBOL_RESULTS_OBJECTS := $(SYMBOL_DISCOVERY_OBJECTS) $(SYMBOL_QUERY_SCOPE_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,results.o detail_results.o prepared.o prepare_results.o runtime.o runtime_images.o helper.o worker.o process.o schedule.o wire.o operation.o catalog_plan.o acquire.o equal.o sha256.o companion_scan.o crc32.o)
+SYMBOL_RESULTS_OBJECTS := $(SYMBOL_DISCOVERY_OBJECTS) $(SYMBOL_QUERY_SCOPE_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,results.o detail_results.o prepared.o prepare_results.o source_results.o runtime.o runtime_images.o native_profiles.o native_results.o helper.o worker.o process.o schedule.o wire.o operation.o native_image.o native_process.o native_maps.o catalog_plan.o acquire.o equal.o sha256.o companion_scan.o crc32.o)
 $(BUILD_DIR)/test-symbol-results-native: $(BUILD_DIR)/tests/integration/test_symbol_results_native.o $(sort $(SYMBOL_RESULTS_OBJECTS))
 	$(CC) $(LDFLAGS) -o $@ $^ $(ELF_LIBS) $(LDLIBS)
 
@@ -2284,3 +2289,59 @@ test-setup-native: $(BUILD_DIR)/test-setup-native
 
 test: test-setup-native
 -include $(BUILD_DIR)/tests/unit/test_setup_native.d
+
+$(BUILD_DIR)/test-symbol-native-maps: $(BUILD_DIR)/tests/unit/test_symbol_native_maps.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/reader.o
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-native-maps
+test-symbol-native-maps: $(BUILD_DIR)/test-symbol-native-maps
+	$(BUILD_DIR)/test-symbol-native-maps
+
+test: test-symbol-native-maps
+-include $(BUILD_DIR)/tests/unit/test_symbol_native_maps.d
+
+$(BUILD_DIR)/test-symbol-native-process: $(BUILD_DIR)/tests/integration/test_symbol_native_process.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/budget.o $(BUILD_DIR)/src/symbol/storage.o
+	$(CC) $(LDFLAGS) -Wl,--wrap=uname -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-native-process
+test-symbol-native-process: $(BUILD_DIR)/test-symbol-native-process
+	$(BUILD_DIR)/test-symbol-native-process
+
+test: test-symbol-native-process
+-include $(BUILD_DIR)/tests/integration/test_symbol_native_process.d
+
+SYMBOL_NATIVE_IMAGE_OBJECTS := $(SYMBOL_DISCOVERY_OBJECTS) $(addprefix $(BUILD_DIR)/src/symbol/,operation.o catalog_plan.o acquire.o storage.o sha256.o symbols.o companion_scan.o companion_receipt.o companion_metadata.o crc32.o) $(BUILD_DIR)/tests/integration/test_symbol_native_image.o $(BUILD_DIR)/src/symbol/native_image.o $(BUILD_DIR)/src/symbol/native_process.o $(BUILD_DIR)/src/symbol/native_maps.o $(BUILD_DIR)/src/symbol/sections.o $(BUILD_DIR)/src/symbol/file.o $(BUILD_DIR)/src/symbol/elf.o $(BUILD_DIR)/src/symbol/equal.o $(BUILD_DIR)/src/symbol/reader.o $(BUILD_DIR)/src/symbol/budget.o
+
+$(BUILD_DIR)/test-symbol-native-image: $(SYMBOL_NATIVE_IMAGE_OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD_DIR)/test-symbol-native-image-exec: $(SYMBOL_NATIVE_IMAGE_OBJECTS)
+	$(CC) $(LDFLAGS) -no-pie -o $@ $^ $(LDLIBS)
+
+.PHONY: test-symbol-native-image
+test-symbol-native-image: $(BUILD_DIR)/test-symbol-native-image $(BUILD_DIR)/test-symbol-native-image-exec
+	$(BUILD_DIR)/test-symbol-native-image
+	$(BUILD_DIR)/test-symbol-native-image-exec
+
+test: test-symbol-native-image
+-include $(BUILD_DIR)/tests/integration/test_symbol_native_image.d
+
+SYMBOL_NATIVE_BINDING_OBJECTS := $(filter-out $(BUILD_DIR)/src/main.o $(BUILD_DIR)/src/tui/app.o,$(OBJECTS))
+$(BUILD_DIR)/test-symbol-native-binding: $(BUILD_DIR)/tests/integration/test_symbol_native_binding.o $(SYMBOL_NATIVE_BINDING_OBJECTS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=tb_gdb_request,--wrap=tb_gdb_request_guarded,--wrap=tb_gdb_request_rejectable,--wrap=tb_gdb_request_rejectable_guarded,--wrap=tb_gdb_cli_request -o $@ $^ $(NCURSES_LIBS) $(ELF_LIBS) $(JSON_LIBS) $(LDLIBS)
+
+.PHONY: test-symbol-native-binding
+$(BUILD_DIR)/symbol-fixture-source-rows: tests/fixtures/native/symbols/source_rows.S
+	mkdir -p $(dir $@)
+	$(CC) -nostdlib -no-pie -Wl,-e,native_source_256 $< -o $@
+
+test-symbol-native-binding: $(BUILD_DIR)/test-symbol-native-binding $(BUILD_DIR)/symbol-fixture-dwarf5 $(BUILD_DIR)/symbol-fixture-source-rows $(BUILD_DIR)/debug-fixture
+	$(BUILD_DIR)/test-symbol-native-binding $(abspath $(BUILD_DIR)/symbol-fixture-dwarf5) $(abspath $(BUILD_DIR)/symbol-fixture-source-rows) $(abspath $(BUILD_DIR)/debug-fixture)
+
+test-native: test-symbol-native-binding
+
+.PHONY: test-symbol-native-source-tui
+test-symbol-native-source-tui: all $(BUILD_DIR)/test-symbol-browser-tui $(BUILD_DIR)/symbol-fixture-dwarf5
+	$(BUILD_DIR)/test-symbol-browser-tui $(abspath $(BINARY)) $(abspath $(BUILD_DIR)/symbol-fixture-dwarf5) --native-source
+
+test-native: test-symbol-native-source-tui

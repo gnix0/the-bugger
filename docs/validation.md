@@ -11598,3 +11598,95 @@ Its earlier inventory and digest remain historical evidence; the archive is no
 longer available at that path. Maintained fixtures and the documented research
 summaries remain, including their reproducibility limitations. New qualification
 must use fresh evidence rather than assume the removed archive can be reproduced.
+
+
+## F07 local main-image integration — 2026-12-04
+
+The production integration connects explicit Symbols Bind to helper-side process
+metadata acquisition, complete retained/executable byte comparison and full
+section-map publication. The supported runtime profile is the local Linux x86-64
+main executable under frontend-configured all-stop GDB. Source preparation now
+reconstructs complete exact compiled-location sets through the supervised decoder.
+This record covers focused host verification; final fresh fortified validation,
+hosted CI, manual visual review, F07 acceptance and the three-board matrix remain
+pending. No external board was connected for these checks.
+
+The recorded host uses Linux 7.3.6-arch1-2, GCC 16.2.1, GDB 18.1 and local
+clang-tidy 23.1.5. Focused analysis also used Ubuntu LLVM 18.1.3, matching the CI
+checker generation. Earlier development logs used Linux 7.3.4; the process/image
+checks were repeated on the current kernel. Actual native ELF fixtures include
+PIE and fixed-address executables. The linked assembly Source fixture supplies
+exactly 256 and 257 physical rows independently of compiler optimization; it is
+never executed.
+
+Reproduce the focused coverage with:
+
+```sh
+make test-symbol-native-maps test-symbol-native-process test-symbol-native-image
+make test-symbol-dwarf-provenance-native test-symbol-discovery-native
+make test-symbol-native-binding test-symbol-native-source-tui
+make test-symbol-browser-tui test-symbol-helper-native test-setup-restore
+```
+
+The recorded results under `build/f07-live-work-20261203/` include:
+
+| Coverage | Result and retained log |
+|---|---|
+| Process identity, bounded maps/auxv, complete executable comparison, real code/BSS mappings, PIE/ET_EXEC and cleanup | PASS; `kernel-profile-tests.log`, including rejection of unsupported kernel releases |
+| Source metadata and strict versioned request/result decoding | PASS; `source-locations-tests-steps.log` and `source-wire-tests.log`, including every truncation and unchanged outputs after malformed trailing rows |
+| Supervised Source discovery and existing shared search/reconstruction behavior | PASS; `source-discovery-tests.log` |
+| Actual native consumer and safety composition | PASS; `native-running-tests.log` and the kernel-gated repeat `native-final-profile-tests.log` |
+| Actual GDB Source UI: Bind, Details/Source, nearby review decline/retry, verified installation, original-row toggle, resize and exit | PASS; `source-current-ui.log` |
+| Existing Symbols mouse/custom-Vim keyboard workflows, helper fault isolation and setup restoration | PASS; `source-final-offline-ui.log`, `source-final-helper.log` and `source-restore-regression.log` |
+
+The native consumer harness instruments every public MI/CLI request family.
+Binding and inert transfers issue no target requests. Explicit Watch operations
+read exact object bytes and preserve separate Review/Apply/Verify; Memory retains
+independent range consent. Code reads are bounded and do not change PC. Source
+preparation publishes all 256 supported rows, rejects 257 without a prefix and
+preserves independent prior facts on cancellation or exhaustion. Source run-to
+reaches a new stop and retires its complete temporary set. Saved Source intent
+reloads inert and explicit complete-set reassociation issues zero MI. Independent
+opens of identical content retain distinct contexts; closing one retires only
+its owned installations. Console decline preserves ownership; approval retires
+only owned installations and irreversibly disqualifies the process. While running,
+unsafe retirement refuses transmission without interrupting; an explicit Pause
+and refreshed review permit retirement. Cleanup returns owned allocation charges
+to zero.
+
+Composition exposed three production defects: native Watch correlation cookies
+collided with Stack metadata; an open-ended restoration-job range classified native
+breakpoint work as setup restoration; and toggling an approved nearby Source line
+lost the original requested-row association. Separate cookie ranges, an exact
+restoration-job interval and retained original-row association corrected the causes
+without bypassing dispatch guards. Initial failing logs remain available. A new
+Source test initially passed a byte budget to a bounded semantic-step API; the
+producer now respects both limits. Source evidence uses shared program support
+and per-row dependencies rather than increasing the existing claim ceiling.
+
+Final review also identified kernels that temporarily removed executable write
+denial. The helper now rejects pre-6.13, release-candidate and unrecognized kernel
+releases, in addition to unsupported filesystems. A version string does not qualify
+a downstream kernel that changes the required protection contract. Actual owned
+PIE/ET_EXEC tests confirm ETXTBSY on an attempted write-only open, without truncation
+or writes; production never probes an application's executable for writing.
+
+All 18 affected production translation units passed the repository's analyzer and
+bugprone checks with LLVM 18 and 23. Subsequent App-only and kernel-gate changes
+passed both versions in their affected scopes. Each recorded run retained unchanged
+input hashes during analysis. Later differences are limited to those separately
+checked changes, comment-only header clarification, whitespace-only wrapping and test-target dependencies.
+Logs are `preflight-f07-integrated-18/23.log`,
+`preflight-f07-ui-final-18/23.log` and `preflight-kernel-profile-18/23.log`, with
+corresponding input manifests. No new suppressions were introduced. Normal `make`
+passed. Complete fortified tests, whole-project analysis and fortified test-source
+compilation are still required for the delivered snapshot.
+
+These are automated model, process, GDB and terminal assertions, not manual visual
+acceptance. The Source setup UI's asynchronous matching is covered by its model
+roundtrip and current UI/build checks; a complete interactive saved-Source workflow
+still merits manual review. DSOs/repeated loads, companion runtime association,
+remote/embedded binding profiles, other ABIs/backends and physical transactions
+remain unsupported or separately unverified. Offline metadata support is independent
+of those runtime limits. The STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional
+matrix remains required before merge and the planned v0.3.0 release.

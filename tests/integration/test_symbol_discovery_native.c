@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "symbol/discovery.h"
 #include "symbol/record_details.h"
+#include "symbol/source_locations_wire.h"
 #include "symbol/helper.h"
 #include "symbol/protocol.h"
 #include "symbol/worker.h"
@@ -37,6 +38,7 @@ typedef struct {
     TbSymbolOutcome_e              outcomes[256];
     uint32_t                       details[256];
     size_t                         length;
+    size_t                         compiled_sets;
 } Fixture_t;
 
 static bool emit(void *context, const TbSymbolWorkIdentity_t *identity, TbSymbolHelperResult_t result)
@@ -268,7 +270,8 @@ static TbSymbolWorkIdentity_t submit(Fixture_t *fixture, uint32_t operation, siz
         .identity  = request,
         .operation = operation,
         .priority  = (operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD ||
-                      operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS) ?
+                      operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
+                      operation == TB_SYMBOL_OPERATION_SOURCE_LOCATIONS) ?
                      TB_SYMBOL_CONSTRUCTION : TB_SYMBOL_INTERACTIVE,
         .heavy     = operation != TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
                      operation != TB_SYMBOL_OPERATION_DISCOVERY_USAGE,
@@ -456,6 +459,8 @@ static void detail(Fixture_t *fixture)
         if (view.kind == TB_SYMBOL_ENTITY_FUNCTION)
             CHECK(view.flags & TB_SYMBOL_DETAIL_SIGNATURE_PRESENT);
     }
+    TbSymbolPreparedLocation_t compiled_source = {0};
+    char compiled_path[4096];
     for (size_t i = 0; i < view.sources; ++i) {
         TbSymbolDetailSource_t source;
         size_t begin = offset;
@@ -465,6 +470,18 @@ static void detail(Fixture_t *fixture)
         tb_symbol_protocol_put(payload + begin + 80, path_bytes, 8);
         CHECK(tb_symbol_detail_source(packet, &offset, &source));
         CHECK(source.owner.content_id == selected.content_id && source.path.bytes && source.has_line);
+        if (!compiled_source.path && !source.partial && source.path.bytes < sizeof(compiled_path)) {
+            memcpy(compiled_path, source.path.data, source.path.bytes);
+            compiled_path[source.path.bytes] = 0;
+            compiled_source = (TbSymbolPreparedLocation_t) {
+                .record            = selected,
+                .source_record     = source.owner,
+                .kind              = TB_SYMBOL_PREPARE_RECORDED_SOURCE,
+                .line              = source.line,
+                .source_derivation = source.derivation,
+                .path              = compiled_path
+            };
+        }
     }
     for (size_t i = 0; i < view.relationships; ++i) {
         TbSymbolDetailRelation_t relation;
@@ -487,6 +504,45 @@ static void detail(Fixture_t *fixture)
         CHECK(instance.record.content_id == selected.content_id);
     }
     CHECK(offset == packet.bytes);
+    if (compiled_source.path) {
+        unsigned char *encoded_recipe = malloc(bytes);
+        CHECK(encoded_recipe && tb_symbol_discovery_build_encode(fixture->build, encoded_recipe, bytes));
+        TbSymbolSourceLocationsEnvelope_t envelope = {
+            .source   = compiled_source,
+            .line     = compiled_source.line,
+            .capacity = TB_SYMBOL_SOURCE_COMPILED_LIMIT,
+            .recipe = {
+                .data  = encoded_recipe,
+                .bytes = bytes
+            }
+        };
+        size_t request_bytes = tb_symbol_source_request_size(envelope);
+        CHECK(request_bytes && request_bytes <= sizeof(arguments));
+        CHECK(tb_symbol_source_request_encode(envelope, arguments, request_bytes));
+        request = submit(fixture, TB_SYMBOL_OPERATION_SOURCE_LOCATIONS, request_bytes);
+        wait_for(fixture, request.request, true);
+        CHECK(fixture->outcomes[request.request] == TB_SYMBOL_SUCCESS ||
+            fixture->outcomes[request.request] == TB_SYMBOL_UNSUPPORTED);
+        if (fixture->outcomes[request.request] == TB_SYMBOL_SUCCESS) {
+            TbSymbolCompiledLocation_t rows[TB_SYMBOL_SOURCE_COMPILED_LIMIT];
+            TbSymbolSourceLocationsView_t compiled;
+            CHECK(tb_symbol_source_result_decode((TbSymbolMatchText_t) {
+                .data  = payload,
+                .bytes = fixture->length
+            }, rows, TB_SYMBOL_SOURCE_COMPILED_LIMIT, &compiled));
+            CHECK(compiled.count && compiled.line >= envelope.line &&
+                tb_symbol_record_equal(&compiled.source.record, &selected) &&
+                tb_symbol_record_equal(&compiled.source.source_record, &compiled_source.source_record) &&
+                strcmp(compiled.source.path, compiled_path) == 0);
+            ++fixture->compiled_sets;
+        }
+        compiled_path[0] = compiled_path[0] == '/' ? 'x' : '/';
+        CHECK(tb_symbol_source_request_encode(envelope, arguments, request_bytes));
+        request = submit(fixture, TB_SYMBOL_OPERATION_SOURCE_LOCATIONS, request_bytes);
+        wait_for(fixture, request.request, true);
+        CHECK(fixture->outcomes[request.request] == TB_SYMBOL_UNSUPPORTED);
+        free(encoded_recipe);
+    }
 }
 
 
@@ -599,6 +655,7 @@ static void run(const char *executable, const char *path, bool extended)
     if (extended) {
         CHECK(window(&fixture, 1, "method", NULL, &total) == TB_SYMBOL_SUCCESS && total == 2);
         detail(&fixture);
+        CHECK(fixture.compiled_sets);
         fixture.committed_query = 1234;
         CHECK(window(&fixture, 1, "duplicate_counter", NULL, &total) == TB_SYMBOL_SUCCESS && total == 2);
         CHECK(window(&fixture, 1, "duplicate_counter", NULL, &total) == TB_SYMBOL_SUCCESS && total == 2);

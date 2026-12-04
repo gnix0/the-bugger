@@ -484,6 +484,8 @@ TbSymbolAdmission_e tb_symbol_helper_submit(TbSymbolHelper_t *helper, const TbSy
         return TB_SYMBOL_INVALID;
 
     if ((operation == TB_SYMBOL_OPERATION_CATALOG_PLAN ||
+         operation == TB_SYMBOL_OPERATION_NATIVE_IMAGE ||
+         operation == TB_SYMBOL_OPERATION_SOURCE_LOCATIONS ||
          operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
          (operation == TB_SYMBOL_OPERATION_RECORD_PREPARE ||
           operation == TB_SYMBOL_OPERATION_SCALAR_PREPARE)) &&
@@ -814,6 +816,8 @@ static bool receive(TbSymbolHelper_t *helper, const TbSymbolMessage_t *message)
     size_t bytes = message->length - TB_SYMBOL_RESULT_BYTES;
     if (outcome <= TB_SYMBOL_PENDING || outcome > TB_SYMBOL_OPERATIONAL_FAILURE ||
         (outcome != TB_SYMBOL_SUCCESS && (bytes || message->descriptor >= 0)) ||
+        (message->descriptor >= 0 && tb_symbol_protocol_owned(job->operation) &&
+         job->operation != TB_SYMBOL_OPERATION_ACQUIRE) ||
         (!job->serviced && outcome == TB_SYMBOL_SUCCESS) ||
         (job->diagnosed && outcome == TB_SYMBOL_SUCCESS)) {
         return false;

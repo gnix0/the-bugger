@@ -86,9 +86,9 @@ previews are labelled; a byte-limited snapshot cannot claim a complete-file
 checksum match. Tabs and
 nonprinting bytes use the same safe display rules as the existing Source view.
 **Close offline Source preview** restores the previous Source viewport. Native
-breakpoint, run-to, Watch, Memory and Disassembly actions remain later consumer
-work; this metadata-only preview does not offer them. Global execution controls retain their existing
-session behavior.
+live actions require their separate supported profile; recorded-file browsing
+does not establish compiled-line or runtime correspondence. Global execution
+controls retain their existing session behavior.
 
 ### Companions, cancellation and recovery
 
@@ -235,7 +235,8 @@ confirmed retirement or an unavailable, uninstalled selection. Generic condition
 and enable edits do not bypass native ownership checks. Native ignore-count
 changes reverify ownership and the disabled/configured installation before enabling.
 
-No default live native profile is qualified. Missing compiled-row or runtime
+The local Linux x86-64 main executable supports
+[explicit binding](#bind-a-native-main-executable). Missing compiled-row or runtime
 proof remains visibly unavailable; an inert breakpoint selection performs no
 lookup, target read or installation. Existing GDB-backed Source/Disassembly
 workflows remain available. A qualified native Disassembly action reads one
@@ -244,3 +245,40 @@ further native reads require an explicit current selection. A native Disassembly
 listing does not authorize new row-level breakpoint/run-to locations; select exact
 code in Symbols or Source instead. See the
 [consumer contracts](../native-symbol-engine.md#native-sourceactions-and-console-implementation-se15).
+
+### Bind a native main executable
+
+For a local Linux x86-64 launch on a supported non-RC kernel 6.13 or later, use the ordinary
+Breakpoints action to add `main`,
+then **Continue** to stop there. An arbitrary Console command such as `start`
+disqualifies the guarded native profile for that GDB process; use a fresh session
+if Console authorization has already occurred.
+
+1. Explicitly open the same linked main ELF in Symbols and Search for a supported
+   data definition or standalone function.
+2. Select the exact physical record and choose **Options → Bind selected image to
+   stopped native process (no target access)**. Wait for the validation outcome.
+3. Transfer data to an unread native Watch or Memory draft. Use **Read** or **Go**
+   separately; Memory still requires its independent ordinary-range authorization.
+   Supported code selections can use the exact breakpoint or Disassembly actions.
+4. After stepping or continuing to another stop, Bind again before a new native
+   data/code operation. An unchanged image retains owned breakpoint installations.
+
+Binding validates retained bytes against the actual process executable and complete
+supported mappings through the helper. It never reads target bytes, grants general
+memory permission or discovers files. A mismatched artifact, unsupported location,
+expired process context or failed validation cannot fall back to its display name.
+This profile covers the main executable only; DSO, remote/embedded and companion
+runtime profiles remain separate qualification work. Recorded Source browsing is
+still independent of live compiled-line actions.
+
+To use an exact Source action, open the selected definition's recorded Source
+from Details, select a line and request a breakpoint or Run to Selected. The
+helper prepares the complete compiled-location set before any installation.
+If the selected line has no compiled location, review the proposed nearby line
+explicitly; declining installs nothing. Multiple locations form one managed set
+with individual outcomes. Toggling the original reviewed line retires that set.
+**Cancel pending Source work** cancels preparation and its pending action;
+closing the preview does the same. Source navigation and preparation never read
+target memory or execute the inferior. Run-to remains a separate deliberate
+execution action, and its temporary state is not saved.

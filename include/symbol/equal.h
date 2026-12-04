@@ -3,7 +3,12 @@
 
 #include "symbol/schedule.h"
 
-/* Helper-only comparison of two already frozen, pinned read-only backings.
+/* Helper-only comparison of two pinned read-only files whose bytes are frozen
+ * under their caller's established protection contract. Artifact deduplication
+ * uses protected retained backings. The qualified Linux main-image profile uses
+ * a retained backing and the kernel-selected executable under execution write
+ * denial and a continuously captured all-stop process identity. Read-only flags,
+ * stat stability and this comparator do not establish those protection claims.
  * Descriptors are borrowed until destruction; the caller preserves both exact
  * content dependencies. No digest/name/inode shortcut establishes equality.
  * Creation performs no I/O. Failure identifies affected input dependencies. */

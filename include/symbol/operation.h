@@ -39,6 +39,13 @@ typedef struct {
  * ELF_VALIDATE: u64 extent, u64 slot, root key, file key, u64 selected section,
  *               path count, path. UINT64_MAX selects the directory only.
  * CATALOG_PLAN: u64 extent, u64 slot, root key, file key, path count, path.
+ * NATIVE_IMAGE: u64 extent, u64 slot, root key, file key, u64 local PID,
+ *               u64 selected storage section, path count, namespace path.
+ * Explicit heavy construction only; decoder account required before I/O.
+ * Performs complete retained-file/executing-file comparison and Linux main-image
+ * mapping reconciliation. Returns native_image's complete versioned inventory,
+ * no descriptor or access permission. Caller retains the exact backing lease
+ * and captured stopped session through result/release and publication.
  * Native section-role selection over frozen backing; catalog_plan defines the
  * complete receipt. No indexing, origin reopening or companion discovery.
  * BACKING_READ: u64 extent, u64 slot, root key, file key, u64 offset,

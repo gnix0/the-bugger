@@ -692,11 +692,14 @@ is recorded; human visual review and release qualification remain separate.
 The SE12 [runtime-preparation foundation](native-symbol-engine.md#runtime-preparation-foundation-se12)
 adds inert exact-location facts, revocable binding ownership and final dispatch
 guards. Its [host validation is complete](validation.md#se12-host-delivery-closeout--2026-12-02). Qualified backend proof producers, native
-live consumer qualification, setup persistence and F07 acceptance remain separate gates.
+live consumer qualification and F07 acceptance remain separate gates; SE16 supplies
+inert setup compatibility.
 SE13 implements [native Watch intent and scalar consumers](native-symbol-engine.md#native-watch-implementation-se13):
 transfer is inert, native definitions never enter expression evaluation, and
-Read/Edit requires an independently qualified adapter. No such live adapter is
-enabled by default. [Host verification is complete](validation.md#se13-host-delivery-closeout--2026-12-02). “Native” means
+Read/Edit requires an independently qualified adapter. The production integration
+supplies [explicit local main-image binding](native-symbol-engine.md#local-native-main-image-binding)
+for its supported Linux x86-64 profile. Other backend profiles and complete F07
+acceptance remain separate. [SE13 host verification is complete](validation.md#se13-host-delivery-closeout--2026-12-02). “Native” means
 project-owned C17 artifact decoding across supported target formats. GDB/MI
 continues supported live debugger operations; no replacement debugger, new
 runtime dependency or public SDK is introduced.

@@ -150,13 +150,17 @@ Current builds can read older profile files, but saving profiles or setups can u
    **Replace Memory draft** replaces the displayed reviewed draft without Go;
    **Open recorded Source** explicitly opens the recorded file. Read, Go and edits
    retain their normal authorization requirements.
-5. For a Source-derived breakpoint set, match its Source support first. The
+5. For a Source-derived breakpoint set, match its Source support first. Matching
+   explicitly prepares the saved compiled line through the helper; wait for the
+   complete-set outcome. This performs no target operation. The
    metadata producer must reproduce the complete exact saved compiled set;
    **Match current selection / compiled set** retries this check from a member
    review. Missing or additional locations and nearby-line proposals do not match.
    Other native sets require matching each selected record. Choose
    **Install reviewed native set** separately. It rechecks completeness and
-   requires a qualified stopped profile; none is enabled by default. Existing
+   requires a qualified stopped profile. For the supported local main executable,
+   use [explicit Bind](07-source_and_disassembly.md#bind-a-native-main-executable).
+   Other runtime profiles remain unavailable. Existing
    SE15 ownership and retirement checks still apply. Run-to state is never saved.
 
 A saved destination that no longer exists is not replaced by another pane at the

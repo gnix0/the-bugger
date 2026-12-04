@@ -18,6 +18,8 @@ enum {
     BROWSER_DETAIL_CONSUMER     = BROWSER_PANE_CONSUMER + TB_SYMBOL_BROWSER_PANES,
     BROWSER_SOURCE_CONSUMER     = BROWSER_DETAIL_CONSUMER + TB_SYMBOL_BROWSER_PANES,
     BROWSER_PREPARE_CONSUMER    = BROWSER_SOURCE_CONSUMER + TB_SYMBOL_BROWSER_PANES,
+    BROWSER_NATIVE_CONSUMER     = BROWSER_PREPARE_CONSUMER + TB_SYMBOL_BROWSER_PANES,
+    BROWSER_COMPILED_CONSUMER   = BROWSER_NATIVE_CONSUMER + TB_SYMBOL_BROWSER_PANES,
     BROWSER_REPLY_BYTES         = TB_SYMBOL_COMPANION_RECEIPT_BYTES + 2 * TB_SYMBOL_COMPANION_PATH_BYTES,
     BROWSER_ARGUMENT_BYTES      = 2 * TB_SYMBOL_COMPANION_PATH_BYTES + 80
 };
@@ -59,6 +61,10 @@ typedef struct {
     TbSymbolDetailResults_t *details;
     TbSourcePreview_t       *source;
     TbSymbolPrepareResults_t *preparation;
+    TbSymbolNativeResults_t  *native;
+    TbSymbolSourceResults_t  *compiled;
+    TbSymbolOutcome_e         compiled_outcome;
+    TbSymbolOutcome_e         native_outcome;
     TbSymbolOutcome_e         prepare_outcome;
     TbSymbolOutcome_e        source_outcome;
     TbSymbolOutcome_e        detail_outcome;
@@ -91,6 +97,9 @@ struct tb_symbol_browser {
     TbSymbolBudget_t                  prepared_account;
     TbSymbolPrepared_t               *prepared;
     TbSymbolRuntimeImages_t          *runtime_images;
+    TbSymbolNativeProfiles_t         *native_profiles;
+    tb_symbol_native_context_fn       native_current;
+    void                             *native_user;
     uint64_t                          prepared_ids;
     TbSymbolResultIds_t               ids;
     TbSymbolEvidenceIds_t             evidence_ids;
@@ -343,6 +352,8 @@ static void close_consumers(TbSymbolBrowser_t *browser, uint64_t context)
         tb_symbol_results_close_context(pane->results, context);
         tb_symbol_detail_results_close(pane->details, context);
         tb_symbol_prepare_results_close(pane->preparation, context);
+        tb_symbol_native_results_close(pane->native, context);
+        tb_symbol_source_results_close(pane->compiled, context);
         tb_source_preview_close(pane->source, context);
     }
 }
@@ -350,8 +361,10 @@ static void close_consumers(TbSymbolBrowser_t *browser, uint64_t context)
 
 bool tb_symbol_browser_close(TbSymbolBrowser_t *browser, uint64_t context)
 {
-    if (browser)
+    if (browser) {
+        tb_symbol_native_profiles_close(browser->native_profiles, context);
         tb_symbol_runtime_images_close(browser->runtime_images, context);
+    }
     if (!browser || !context)
         return false;
 
@@ -580,6 +593,16 @@ bool tb_symbol_browser_receive(void *context, const TbSymbolWorkIdentity_t *iden
         BrowserPane_t *pane = browser->panes[identity->consumer - BROWSER_PREPARE_CONSUMER];
         return pane && tb_symbol_prepare_results_receive(pane->preparation, identity, result);
     }
+    if (identity->consumer >= BROWSER_NATIVE_CONSUMER &&
+        identity->consumer < BROWSER_NATIVE_CONSUMER + TB_SYMBOL_BROWSER_PANES) {
+        BrowserPane_t *pane = browser->panes[identity->consumer - BROWSER_NATIVE_CONSUMER];
+        return pane && tb_symbol_native_results_receive(pane->native, identity, result);
+    }
+    if (identity->consumer >= BROWSER_COMPILED_CONSUMER &&
+        identity->consumer < BROWSER_COMPILED_CONSUMER + TB_SYMBOL_BROWSER_PANES) {
+        BrowserPane_t *pane = browser->panes[identity->consumer - BROWSER_COMPILED_CONSUMER];
+        return pane && tb_symbol_source_results_receive(pane->compiled, identity, result);
+    }
     BrowserJob_t *job = &browser->job;
     if (!job->outstanding || job->complete || !same_work(*identity, job->identity))
         return false;
@@ -633,6 +656,16 @@ bool tb_symbol_browser_released(void *context, const TbSymbolWorkIdentity_t *ide
         identity->consumer < BROWSER_PREPARE_CONSUMER + TB_SYMBOL_BROWSER_PANES) {
         BrowserPane_t *pane = browser->panes[identity->consumer - BROWSER_PREPARE_CONSUMER];
         return pane && tb_symbol_prepare_results_released(pane->preparation, identity, process_generation);
+    }
+    if (identity->consumer >= BROWSER_NATIVE_CONSUMER &&
+        identity->consumer < BROWSER_NATIVE_CONSUMER + TB_SYMBOL_BROWSER_PANES) {
+        BrowserPane_t *pane = browser->panes[identity->consumer - BROWSER_NATIVE_CONSUMER];
+        return pane && tb_symbol_native_results_released(pane->native, identity, process_generation);
+    }
+    if (identity->consumer >= BROWSER_COMPILED_CONSUMER &&
+        identity->consumer < BROWSER_COMPILED_CONSUMER + TB_SYMBOL_BROWSER_PANES) {
+        BrowserPane_t *pane = browser->panes[identity->consumer - BROWSER_COMPILED_CONSUMER];
+        return pane && tb_symbol_source_results_released(pane->compiled, identity, process_generation);
     }
     BrowserJob_t *job = &browser->job;
     if (!job->outstanding || !job->complete || !same_work(*identity, job->identity) ||
@@ -1510,6 +1543,10 @@ static void pane_step(TbSymbolBrowser_t *browser, BrowserPane_t *pane)
         pane->detail_outcome = tb_symbol_detail_results_step(pane->details);
     if (pane->preparation)
         pane->prepare_outcome = tb_symbol_prepare_results_step(pane->preparation);
+    if (pane->native)
+        pane->native_outcome = tb_symbol_native_results_step(pane->native);
+    if (pane->compiled)
+        pane->compiled_outcome = tb_symbol_source_results_step(pane->compiled);
     if (!pane->results)
         return;
     TbSymbolOutcome_e outcome = tb_symbol_results_step(pane->results);
@@ -1595,6 +1632,8 @@ void tb_symbol_browser_cancel(TbSymbolBrowser_t *browser, size_t ordinal)
     tb_symbol_results_cancel(pane->results);
     tb_symbol_detail_results_cancel(pane->details);
     tb_symbol_prepare_results_cancel(pane->preparation);
+    tb_symbol_native_results_cancel(pane->native);
+    tb_symbol_source_results_cancel(pane->compiled);
     pane->outcome        = TB_SYMBOL_CANCELLED;
     pane->result_pending = false;
 }
@@ -1612,6 +1651,8 @@ void tb_symbol_browser_retire_pane(TbSymbolBrowser_t *browser, size_t ordinal)
     (void)tb_symbol_results_close(pane->results);
     tb_symbol_detail_results_cancel(pane->details);
     tb_symbol_prepare_results_cancel(pane->preparation);
+    tb_symbol_native_results_cancel(pane->native);
+    tb_symbol_source_results_cancel(pane->compiled);
     tb_source_preview_shutdown(pane->source);
 }
 
@@ -1671,7 +1712,8 @@ static TbSymbolOutcome_e request_metadata(TbSymbolBrowser_t *browser, TbSymbolBr
     if (!artifact || artifact->view.state != TB_SYMBOL_BROWSER_OPEN)
         return TB_SYMBOL_STALE;
     if ((pane->details && pane->detail_outcome == TB_SYMBOL_PENDING) ||
-        tb_symbol_prepare_results_busy(pane->preparation))
+        tb_symbol_prepare_results_busy(pane->preparation) || tb_symbol_native_results_busy(pane->native) ||
+        tb_symbol_source_results_busy(pane->compiled))
         return TB_SYMBOL_RESOURCE_FAILURE;
 
     TbSymbolResultsConfig_t config = {
@@ -1739,6 +1781,91 @@ TbSymbolRuntimeImages_t *tb_symbol_browser_runtime_images(TbSymbolBrowser_t *bro
 }
 
 
+bool tb_symbol_browser_native_context(TbSymbolBrowser_t *browser, tb_symbol_native_context_fn current,
+    void *user)
+{
+    if (!browser || browser->shutting_down || !current)
+        return false;
+    if (browser->native_profiles)
+        return browser->native_current == current && browser->native_user == user;
+
+    browser->native_profiles = tb_symbol_native_profiles_create((TbSymbolNativeProfilesConfig_t) {
+        .artifacts    = browser->artifacts,
+        .images       = browser->runtime_images,
+        .prepared     = &browser->prepared_account,
+        .construction = &browser->construction,
+        .identities   = &browser->prepared_ids,
+        .current      = current,
+        .user         = user
+    });
+    if (!browser->native_profiles)
+        return false;
+    browser->native_current = current;
+    browser->native_user = user;
+    return true;
+}
+
+
+TbSymbolNativeProfiles_t *tb_symbol_browser_native_profiles(TbSymbolBrowser_t *browser)
+{
+    return browser ? browser->native_profiles : NULL;
+}
+
+
+TbSymbolOutcome_e tb_symbol_browser_bind_native(TbSymbolBrowser_t *browser, size_t ordinal,
+    TbSymbolPreparedFact_t *fact)
+{
+    TbSymbolPreparedView_t selection;
+    if (!browser || ordinal >= TB_SYMBOL_BROWSER_PANES || browser->shutting_down || !browser->root_ready ||
+        !browser->native_profiles || !tb_symbol_prepared_view(fact, &selection) ||
+        selection.location.kind == TB_SYMBOL_PREPARE_RECORDED_SOURCE)
+        return TB_SYMBOL_UNSUPPORTED;
+    BrowserArtifact_t *artifact = find_artifact(browser, selection.capture.context);
+    BrowserPane_t *pane = pane_owner(browser, ordinal);
+    if (!artifact || artifact->view.state != TB_SYMBOL_BROWSER_OPEN || !pane || pane->retiring)
+        return TB_SYMBOL_STALE;
+    if ((pane->details && pane->detail_outcome == TB_SYMBOL_PENDING) ||
+        tb_symbol_prepare_results_busy(pane->preparation) || tb_symbol_native_results_busy(pane->native) ||
+        tb_symbol_source_results_busy(pane->compiled))
+        return TB_SYMBOL_RESOURCE_FAILURE;
+
+    if (!pane->native) {
+        pane->native = tb_symbol_native_results_create((TbSymbolNativeResultsConfig_t) {
+            .operation = {
+                .helper       = browser->helper,
+                .artifacts    = browser->artifacts,
+                .evidence     = browser->evidence,
+                .frontend     = browser->frontend,
+                .construction = &browser->construction,
+                .identities   = &browser->ids,
+                .consumer     = BROWSER_NATIVE_CONSUMER + ordinal
+            },
+            .profiles = browser->native_profiles,
+            .root     = browser->root,
+            .root_key = browser->root_key
+        });
+        if (!pane->native)
+            return TB_SYMBOL_RESOURCE_FAILURE;
+    }
+    TbSymbolOutcome_e outcome = tb_symbol_native_results_request(pane->native, (TbSymbolNativeBindRequest_t) {
+        .capture = selection.capture,
+        .section = selection.location.section
+    });
+    if (outcome == TB_SYMBOL_SUCCESS)
+        pane->native_outcome = TB_SYMBOL_PENDING;
+    return outcome;
+}
+
+
+TbSymbolOutcome_e tb_symbol_browser_bind_outcome(const TbSymbolBrowser_t *browser, size_t ordinal)
+{
+    if (!browser || ordinal >= TB_SYMBOL_BROWSER_PANES || !browser->panes[ordinal] ||
+        !browser->panes[ordinal]->native)
+        return TB_SYMBOL_UNSUPPORTED;
+    return browser->panes[ordinal]->native_outcome;
+}
+
+
 TbSymbolOutcome_e tb_symbol_browser_prepare(TbSymbolBrowser_t *browser, TbSymbolBrowserPosition_t position,
     TbSymbolPrepareAction_e action)
 {
@@ -1795,6 +1922,97 @@ TbSymbolOutcome_e tb_symbol_browser_prepare_preview(TbSymbolBrowser_t *browser, 
     }, fact);
     tb_symbol_evidence_release(support);
     return outcome;
+}
+
+
+TbSymbolOutcome_e tb_symbol_browser_compile_source(TbSymbolBrowser_t *browser, size_t ordinal,
+    TbSymbolPreparedFact_t *source, uint64_t line)
+{
+    TbSymbolPreparedView_t selection;
+    if (!browser || ordinal >= TB_SYMBOL_BROWSER_PANES || browser->shutting_down || !browser->root_ready ||
+        !tb_symbol_prepared_view(source, &selection) || selection.action != TB_SYMBOL_PREPARE_SOURCE)
+        return TB_SYMBOL_STALE;
+
+    BrowserArtifact_t *artifact = find_artifact(browser, selection.capture.context);
+    BrowserPane_t *pane = pane_owner(browser, ordinal);
+    if (!artifact || artifact->view.state != TB_SYMBOL_BROWSER_OPEN || !artifact->planned ||
+        !pane || pane->retiring)
+        return TB_SYMBOL_STALE;
+    if ((pane->details && pane->detail_outcome == TB_SYMBOL_PENDING) ||
+        tb_symbol_prepare_results_busy(pane->preparation) || tb_symbol_native_results_busy(pane->native) ||
+        tb_symbol_source_results_busy(pane->compiled))
+        return TB_SYMBOL_RESOURCE_FAILURE;
+
+    if (!pane->compiled) {
+        pane->compiled = tb_symbol_source_results_create((TbSymbolResultsConfig_t) {
+            .helper       = browser->helper,
+            .artifacts    = browser->artifacts,
+            .evidence     = browser->evidence,
+            .frontend     = browser->frontend,
+            .construction = &browser->construction,
+            .identities   = &browser->ids,
+            .consumer     = BROWSER_COMPILED_CONSUMER + ordinal
+        }, browser->prepared);
+        if (!pane->compiled)
+            return TB_SYMBOL_RESOURCE_FAILURE;
+    }
+    TbSymbolDiscoveryBuild_t build = build_request(browser, artifact,
+        artifact->view.primary ? TB_SYMBOL_COMPANION_ORIGIN_COMPANION : TB_SYMBOL_COMPANION_ORIGIN_PRIMARY,
+        selection.capture, TB_SYMBOL_SEARCH_DWARF);
+    size_t bytes = tb_symbol_discovery_build_size(build);
+    if (!bytes)
+        return TB_SYMBOL_UNSUPPORTED;
+    unsigned char *encoded = allocate(&browser->construction, bytes);
+    if (!encoded)
+        return TB_SYMBOL_RESOURCE_FAILURE;
+
+    TbSymbolOutcome_e outcome = TB_SYMBOL_MALFORMED;
+    if (tb_symbol_discovery_build_encode(build, encoded, bytes))
+        outcome = tb_symbol_source_results_request(pane->compiled, (TbSymbolSourceResultsRequest_t) {
+            .source   = source,
+            .recipe   = {
+                .data  = encoded,
+                .bytes = bytes
+            },
+            .line     = line,
+            .capacity = TB_SYMBOL_SOURCE_COMPILED_LIMIT
+        });
+    free(encoded);
+    (void)tb_symbol_budget_release(&browser->construction, bytes);
+    if (outcome == TB_SYMBOL_SUCCESS)
+        pane->compiled_outcome = TB_SYMBOL_PENDING;
+    return outcome;
+}
+
+
+void tb_symbol_browser_compile_cancel(TbSymbolBrowser_t *browser, size_t ordinal)
+{
+    if (browser && ordinal < TB_SYMBOL_BROWSER_PANES && browser->panes[ordinal])
+        tb_symbol_source_results_cancel(browser->panes[ordinal]->compiled);
+}
+
+
+TbSymbolOutcome_e tb_symbol_browser_compile_outcome(const TbSymbolBrowser_t *browser, size_t ordinal)
+{
+    if (!browser || ordinal >= TB_SYMBOL_BROWSER_PANES || !browser->panes[ordinal] ||
+        !browser->panes[ordinal]->compiled)
+        return TB_SYMBOL_UNSUPPORTED;
+    return browser->panes[ordinal]->compiled_outcome;
+}
+
+
+bool tb_symbol_browser_compiled_source(const TbSymbolBrowser_t *browser, const TbSymbolPreparedView_t *source,
+    uint64_t line, TbSymbolPreparedFact_t **facts, size_t capacity, size_t *count, uint64_t *proposed_line)
+{
+    if (!browser || browser->shutting_down)
+        return false;
+    for (size_t i = 0; i < TB_SYMBOL_BROWSER_PANES; ++i) {
+        BrowserPane_t *pane = browser->panes[i];
+        if (pane && !pane->retiring && tb_symbol_source_results_facts(pane->compiled, source, line,
+                facts, capacity, count, proposed_line))
+            return true;
+    }
+    return false;
 }
 
 
@@ -2086,6 +2304,8 @@ void tb_symbol_browser_shutdown(TbSymbolBrowser_t *browser)
             (void)tb_symbol_results_close(pane->results);
             tb_symbol_detail_results_cancel(pane->details);
             tb_symbol_prepare_results_cancel(pane->preparation);
+            tb_symbol_native_results_cancel(pane->native);
+            tb_symbol_source_results_cancel(pane->compiled);
             tb_source_preview_shutdown(pane->source);
         }
     }
@@ -2107,6 +2327,8 @@ bool tb_symbol_browser_pending(const TbSymbolBrowser_t *browser)
         if (pane && (pane->retiring || pane->pending || pane->retired || pane->result_pending ||
                      (pane->details && pane->detail_outcome == TB_SYMBOL_PENDING) ||
                      tb_symbol_prepare_results_busy(pane->preparation) ||
+                     tb_symbol_native_results_busy(pane->native) ||
+                     tb_symbol_source_results_busy(pane->compiled) ||
                      tb_source_preview_busy(pane->source)))
             return true;
     }
@@ -2133,9 +2355,14 @@ TbSymbolOutcome_e tb_symbol_browser_step(TbSymbolBrowser_t *browser)
                 pane->details = NULL;
             if (pane->preparation && tb_symbol_prepare_results_destroy(pane->preparation))
                 pane->preparation = NULL;
+            if (pane->native && tb_symbol_native_results_destroy(pane->native))
+                pane->native = NULL;
+            if (pane->compiled && tb_symbol_source_results_destroy(pane->compiled))
+                pane->compiled = NULL;
             if (pane->source && tb_source_preview_destroy(pane->source))
                 pane->source = NULL;
-            if (!pane->results && !pane->details && !pane->preparation && !pane->source) {
+            if (!pane->results && !pane->details && !pane->preparation && !pane->native &&
+                !pane->compiled && !pane->source) {
                 free(pane);
                 browser->panes[ordinal] = NULL;
                 (void)tb_symbol_budget_release(browser->frontend, sizeof(*pane));
@@ -2156,8 +2383,11 @@ TbSymbolOutcome_e tb_symbol_browser_step(TbSymbolBrowser_t *browser)
                     continue;
                 tb_symbol_detail_results_withdraw(dependent->details, retired.context);
                 tb_symbol_prepare_results_withdraw(dependent->preparation, retired.context);
+                tb_symbol_native_results_close(dependent->native, retired.context);
+                tb_symbol_source_results_close(dependent->compiled, retired.context);
                 tb_source_preview_withdraw(dependent->source, retired.context);
             }
+            tb_symbol_native_profiles_close(browser->native_profiles, retired.context);
             child->cleaning   = true;
             child->view.state = TB_SYMBOL_BROWSER_CLOSING;
         }
@@ -2258,6 +2488,8 @@ bool tb_symbol_browser_destroy(TbSymbolBrowser_t *browser)
         if (browser->panes[i])
             return false;
     }
+    tb_symbol_native_profiles_destroy(browser->native_profiles);
+    browser->native_profiles = NULL;
     if (!tb_symbol_runtime_images_destroy(browser->runtime_images))
         return false;
     browser->runtime_images = NULL;

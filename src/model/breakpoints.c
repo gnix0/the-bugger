@@ -95,6 +95,7 @@ typedef struct {
 typedef struct {
     uint64_t                identity;
     TbSymbolPreparedFact_t *source;
+    uint64_t                requested_line;
     char                    thread[32];
     bool                    running;
 } NativeGroup_t;
@@ -1614,7 +1615,7 @@ const TbBreakRestoration_t *tb_break_restoration(const TbBreakpoints_t *b, uint6
 bool tb_break_restoration_active(const TbBreakpoints_t *b)
 {
     return b->restore_uncertain || b->definition_uncertain ||
-           (b->waiting && b->job >= BREAK_RESTORE_INSERT) ||
+           (b->waiting && b->job >= BREAK_RESTORE_INSERT && b->job <= BREAK_INTENT_RECONCILE) ||
            (b->restore_step != RESTORE_IDLE && tb_gdb_state(b->gdb) != TB_GDB_RUNNING);
 }
 
@@ -2775,6 +2776,7 @@ bool tb_break_native_source_facts(TbBreakpoints_t *b, TbNativeSourceRequest_t re
             compiled.action != TB_SYMBOL_PREPARE_BREAKPOINT || compiled.location.line != candidate.line ||
             compiled.capture.context != selection.capture.context ||
             compiled.capture.content_revision != selection.capture.content_revision ||
+            !tb_symbol_record_equal(&compiled.location.record, &selection.location.record) ||
             !tb_symbol_record_equal(&compiled.location.source_record, &selection.location.source_record) ||
             compiled.location.source_derivation != selection.location.source_derivation ||
             !compiled.location.path || strcmp(compiled.location.path, selection.location.path) != 0)
@@ -2800,7 +2802,13 @@ bool tb_break_native_source(TbBreakpoints_t *b, TbNativeSourceRequest_t request,
     request.options.source = request.source;
     request.options.facts  = compiled.facts;
     request.options.count  = compiled.count;
-    return tb_break_native_add(b, request.options, set);
+    if (!tb_break_native_add(b, request.options, set))
+        return false;
+
+    NativeGroup_t *group = native_group(b->native.state, *set);
+    if (group)
+        group->requested_line = request.line;
+    return true;
 }
 
 
@@ -2833,15 +2841,20 @@ uint64_t tb_break_native_source_find(const TbBreakpoints_t *b, TbSymbolPreparedF
         TbSymbolPreparedView_t prior;
         if (!group->source || *group->thread || !tb_symbol_prepared_view(group->source, &prior) ||
             prior.capture.context != selection.capture.context ||
+            prior.capture.content_revision != selection.capture.content_revision ||
             !tb_symbol_record_equal(&prior.location.record, &selection.location.record) ||
-            prior.location.source_derivation != selection.location.source_derivation)
+            !tb_symbol_record_equal(&prior.location.source_record, &selection.location.source_record) ||
+            prior.location.source_derivation != selection.location.source_derivation ||
+            !prior.location.path || !selection.location.path ||
+            strcmp(prior.location.path, selection.location.path) != 0)
             continue;
 
         for (size_t j = 0; j < TB_BREAK_ROWS; ++j) {
             const NativeMember_t  *member = &state->members[j];
             TbSymbolPreparedView_t compiled;
             if (member->view.set == group->identity && *member->view.backend &&
-                tb_symbol_prepared_view(member->fact, &compiled) && compiled.location.line == line)
+                tb_symbol_prepared_view(member->fact, &compiled) &&
+                (compiled.location.line == line || group->requested_line == line))
                 return group->identity;
         }
     }

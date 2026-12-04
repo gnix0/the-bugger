@@ -117,6 +117,11 @@ bool tb_symbol_dwarf_provenance_view(const TbSymbolDwarfProvenance_t *provenance
     TbSymbolDwarfProvenanceView_t *view);
 bool tb_symbol_dwarf_provenance_candidate(const TbSymbolDwarfProvenance_t *provenance, size_t index,
     TbSymbolDwarfProvenanceCandidate_t *candidate);
+/* Complete exact candidate's borrowed line table. Retain this producer and all
+ * inputs unchanged through use; no new decoding, allocation or action proof.
+ * Missing/partial tables never become complete compiled-location inventories. */
+bool tb_symbol_dwarf_provenance_program(const TbSymbolDwarfProvenance_t *provenance, size_t index,
+    TbSymbolDwarfLineView_t *program);
 TbSymbolDwarfProvenanceFailure_t tb_symbol_dwarf_provenance_failure(
     const TbSymbolDwarfProvenance_t *provenance);
 bool tb_symbol_dwarf_provenance_cancel(TbSymbolDwarfProvenance_t *provenance);

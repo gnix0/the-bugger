@@ -2612,11 +2612,11 @@ adapter. The adapter must provide a current selected-instance receipt, complete
 ordinary-memory footprint, separately established representation and operation
 permission. DWARF floating encoding and width identify a candidate; they do not
 prove IEEE storage. Signed storage requires two's-complement evidence, and
-pointer-object values require the supported pointer representation. The initial
-frontend installs no qualifying adapter: native intent is available, but live
-Read/Edit remains unavailable until the selected backend profile supplies these
-proofs. Legacy image/procfs navigation trust does not provide them. This is a
-consumer implementation boundary, not live F07 acceptance.
+pointer-object values require the supported pointer representation. The frontend supplies the explicitly bound
+[local main-image profile](#local-native-main-image-binding) below. Unsupported
+profiles retain intent without live Read/Edit. Legacy image/procfs navigation
+trust does not provide runtime or representation evidence. Consumer implementation
+and profile verification remain separate from F07 acceptance.
 
 Explicit Read dispatches only `-data-read-memory-bytes` for the exact object.
 Admission and final transmission check evidence, representation, mapping, context
@@ -2699,8 +2699,9 @@ section mapping. The existing Memory ordinary-region/access-range policy must
 independently authorize the entire requested range. Native reads cannot clip a
 request to a shorter authorized prefix or use generic bytes across declared MMIO.
 Admission and final transmission recheck exact evidence, instance, target/context,
-view revision, address width and complete authorization. No default live adapter
-is qualified; missing evidence leaves Go unavailable without expression fallback.
+view revision, address width and complete authorization. The
+[local main-image profile](#local-native-main-image-binding) supplies mapping evidence;
+missing evidence leaves Go unavailable without expression fallback.
 
 Native Go uses the existing Memory scheduler, controller, bounded byte read and
 presentation. Reply fields must be unique and provide ordered, complete coverage;
@@ -2906,6 +2907,34 @@ GDB name lookup and inline-range beginnings cannot supply a code point. A nearby
 compiled line requires a separate confirmation against the retained Source
 snapshot and current debugger context.
 
+The supervised compiled-location producer reconstructs the selected physical
+Source owner and complete CU line program. Full recorded path and explicit path
+derivation select that file inventory; equal basenames or paths in other CUs do
+not expand it. Source navigation may select a line outside the original function,
+but every resulting action retains the original selection and exact line-program
+row. End-sequence rows are excluded. Unsupported operation indexes, ISA variants,
+applicable relocations or ambiguous executable sections produce no usable set.
+The next compiled line is a proposal requiring the existing explicit review.
+
+The versioned request/result schemas retain complete physical identities, section
+extents, path and row inventory. Frontend publication waits for the matching
+result and confirmed helper release, checks the current artifact and original
+Source evidence, then prepares every member before replacing the old set. The
+complete program and Source evidence are shared dependencies; each member owns
+its location/row proof. This supports all 256 managed rows without increasing the
+existing per-build evidence limit. A 257-row set fails without publishing a
+prefix. Cancellation and resource failures preserve an independently valid prior
+set; closure revokes its action eligibility. Bounded retirement remains charged.
+
+The Source action explicitly starts this preparation. Completion rechecks the
+pane identity, Source snapshot, selected line and complete captured live context
+before proceeding. Breakpoint hardware choice is captured with the request.
+Preparation alone performs no target access or breakpoint mutation. A changed
+selection or stop cannot turn an obsolete completion into a new action, and an
+open unrelated dialog is not replaced by an asynchronous nearby-line review.
+Recorded source bytes and their checksum correspondence remain independent of
+compiled-location and runtime evidence.
+
 Logical intent and backend installations have separate lifetimes. The consumer
 uses the existing 256-row breakpoint bound for both members and sets, with
 bookkeeping, candidate replacements, retained facts and proof owners charged to
@@ -2961,14 +2990,93 @@ new per-instruction breakpoint/run-to facts; those actions remain unavailable
 until prepared independently through Symbols/Source. Ordinary Code
 navigation keeps its existing behavior.
 
-There is no default qualified live Source-row, breakpoint or Disassembly adapter.
-Authored proof producers exercise the consumer contracts without establishing
-production backend or physical-target qualification. The UI exposes exact code
+The [local main-image profile](#local-native-main-image-binding) supplies exact code
+breakpoint, compiled Source and Disassembly bindings. Other backend profiles
+remain separate integration work. Authored proof producers alone
+do not establish backend or physical-target qualification. The UI exposes exact code
 preparation, native intent/status/retirement and the Console review; unavailable
 profiles remain explicit. Native Source/breakpoint setup serialization uses the separate inert
 [SE16 schema](#inert-native-setup-compatibility-se16), never saved live addresses.
 The [verification procedures](testing.md#native-source-actions-and-console-se15)
 and recorded results remain separate from F07 acceptance.
+
+### Local native main-image binding
+
+**Bind selected image to stopped native process** explicitly compares the retained
+artifact with the selected process's actual executable and validates its complete
+supported section mappings. It performs no target-byte read, expression evaluation,
+symbol reload or artifact discovery. Transferring intent does not initiate binding.
+The initial production profile is Linux x86-64, ELF64 little-endian System V/Linux
+ABI version zero, ET_EXEC or PIE, with the frontend-configured all-stop GDB process.
+The helper requires a non-release-candidate upstream-compatible Linux kernel 6.13
+or later. Older and unrecognized releases fail unsupported: Linux 6.11/6.12 briefly
+removed executing-file write denial before its
+[upstream restoration](https://github.com/torvalds/linux/commit/3b832035387ff508fdcf0fba66701afc78f79e3d).
+Downstream kernels must retain that protection contract; a version string is not
+independent qualification of a modified kernel.
+It covers the main executable, not DSOs, repeated-load selection, remote targets or
+independent debug companions. Unsupported cases fail without name/address fallback.
+
+The supervised helper pins process identity with a close-on-exec pidfd, opens the
+actual executable through the captured proc directory, and reads complete bounded
+maps and auxiliary-vector metadata. Paths in maps remain opaque. Kernel main-entry,
+program-table coordinates and count must agree with the retained executable.
+Every PT_LOAD is reconciled separately by file identity, offsets and complete
+runtime coverage, including file-page tails and anonymous BSS. Additional mappings
+of the same file outside that main-image footprint are rejected. Section mappings
+require unique segment containment and exact file/virtual coordinates; mapping
+permissions are intersected across the complete section, independently of ELF flags.
+
+Executable comparison uses complete bytes, never inode/build-ID/digest shortcuts.
+Its protection contract requires Linux execution write denial on the actual main
+file throughout the captured all-stop interval and the already supported local
+backing filesystem types. Remote, FUSE and unknown filesystems are unsupported.
+Read-only descriptors, stable stat fields and successful comparison do not establish
+that protection contract on other files or kernels. Process liveness and executable
+identity are rechecked after comparison. The frontend independently rechecks the
+artifact lease, work identity, helper generation/release and exact captured session,
+stop and inspection context before atomic publication.
+
+| Profile boundary | Limit and enforcement | Failure |
+|---|---|---|
+| Complete proc maps record | 8,192 bytes including newline; helper parser | Unsupported; no truncated record |
+| Complete maps inventory | 4,096 ordered, nonoverlapping entries; helper acquisition | Unsupported; no prefix |
+| Program-header inventory | 1,024 records; helper ELF profile | Unsupported; no partial mapping claim |
+| Auxiliary vector | 128 complete 16-byte ELF64 entries, exact terminator/EOF; helper | Unsupported or malformed |
+| Published section inventory | Existing runtime-image section ceiling; helper and frontend | No replacement on overflow |
+| Request/result ownership | Existing helper, construction, prepared and aggregate accounts | Explicit exhaustion; retain independent valid proof |
+
+These are fixed supported-profile bounds, not new startup-adjustable representation
+limits. Existing operation deadlines and supervision apply. Arrays grow under
+checked reservations; no complete-file buffer or new persistent cache is introduced.
+The complete versioned result contains one main-image inventory; publishing a newly
+selected section never discards other sections from that same accepted snapshot.
+Positive frozen-backing integrity loss withdraws dependent content; changed live
+process evidence does not invalidate unrelated offline metadata.
+
+Native stopped dispatch eligibility expires after execution resumes. A new explicit
+Bind revalidates the image for a new stop; changing inspection frames within that
+stop can obtain a fresh exact-generation dispatch. An unchanged complete inventory
+retains its immutable instance receipt and representation identity, preserving
+owned installed breakpoints. Failed/cancelled candidates and resource exhaustion
+cannot replace an independently valid receipt. Helper restart alone does not revoke
+accepted frontend evidence. Process/configuration and loader epochs revoke binding
+independently of disposable navigation-cache rebuilds. Arbitrary Console approval
+irreversibly disqualifies this profile for that GDB process too.
+
+The scalar adapter uses the selected System V LP64 representation profile with
+validated DWARF sizes: supported 1/2/4/8-byte integers and enums, one-byte booleans,
+eight-byte pointer objects and IEEE binary32/binary64. See the primary
+[x86-64 ABI data-representation specification](https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/master/x86-64-ABI/low-level-sys-info.tex).
+ELF width or host `sizeof` alone is not representation proof. Explicit Watch Read
+covers exactly the object; formatting never dereferences pointers. Writes still
+require Review/Apply and separate explicit verification. Memory retains its own
+ordinary-range evidence/consent and MMIO policy; Bind adds no range grants. Exact
+code actions retain the existing bounded Disassembly and managed-breakpoint guards.
+
+The [native binding test](testing.md#local-native-main-image-binding) exercises an
+actual supervised helper and GDB process. Its observations qualify only the tested
+host profile; complete F07, other backends and physical acceptance remain separate.
 
 ### Inert native setup compatibility (SE16)
 

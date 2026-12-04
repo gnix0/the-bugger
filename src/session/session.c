@@ -2351,12 +2351,17 @@ TbStack_t *tb_session_stack(TbSession_t *session)
 }
 
 
-bool tb_session_symbol_runtime_context(const TbSession_t *session, TbSymbolRuntimeContext_t *context)
+static bool symbol_runtime_context(const TbSession_t *session, bool stopped_only,
+    TbSymbolRuntimeContext_t *context)
 {
     if (!session || !context || session->want_close || !session->configured || !session->alive ||
-        session->state != TB_SESSION_STOPPED || tb_gdb_state(session->gdb) != TB_GDB_STOPPED ||
         !session->connection || !session->symbol_mappings || session->symbol_mappings == UINT64_MAX ||
         session->target_uncertain)
+        return false;
+
+    bool stopped = session->state == TB_SESSION_STOPPED && tb_gdb_state(session->gdb) == TB_GDB_STOPPED;
+    if (!stopped && (stopped_only || session->state != TB_SESSION_RUNNING ||
+                     tb_gdb_state(session->gdb) != TB_GDB_RUNNING))
         return false;
 
     uint64_t image_revision = tb_code_image_revision(session->code);
@@ -2368,8 +2373,38 @@ bool tb_session_symbol_runtime_context(const TbSession_t *session, TbSymbolRunti
         .process           = session->connection,
         .mappings_revision = session->symbol_mappings + image_revision,
         .target_revision   = session->mmio_configuration,
-        .stopped           = true
+        .stopped           = stopped
     };
 
+    return true;
+}
+
+
+bool tb_session_symbol_runtime_context(const TbSession_t *session, TbSymbolRuntimeContext_t *context)
+{
+    return symbol_runtime_context(session, true, context);
+}
+
+
+bool tb_session_symbol_native_context(const TbSession_t *session, TbSymbolNativeContext_t *context)
+{
+    if (!session || !context || !session->capabilities.local_process ||
+        !session->capabilities.octet_addressing || session->capabilities.address_bits != 64 ||
+        session->capabilities.byte_order != TB_MEMORY_LITTLE ||
+        !strstr(session->capabilities.architecture, "x86-64"))
+        return false;
+
+    TbSymbolNativeContext_t candidate = {0};
+    if (!symbol_runtime_context(session, false, &candidate.current))
+        return false;
+    /* This producer owns its complete kernel mapping proof. Navigation-cache
+     * rebuilds neither change that proof nor supply its correspondence evidence.
+     * Process/configuration and loader events still revoke the mapping epoch. */
+    candidate.current.mappings_revision = session->symbol_mappings;
+    candidate.pid = tb_session_target_pid(session);
+    if (candidate.pid <= 1)
+        return false;
+    candidate.qualification = tb_gdb_guard_state(session->gdb);
+    *context = candidate;
     return true;
 }

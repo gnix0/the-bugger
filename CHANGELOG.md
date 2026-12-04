@@ -4,13 +4,18 @@
 
 ### Added
 
+- Explicit local Linux x86-64 main-executable binding through the supervised
+  helper, enabling exact native Watch, Memory and code actions under the supported
+  profile. Binding grants no target access. Native Source actions prepare complete
+  compiled-location sets, with explicit nearby-line review and separate installation.
+
 - Versioned saved native Watch, Memory, Source and breakpoint intent, with explicit
   reassociation and separate apply/install actions. Reload performs no native
   discovery or target access and restores no live binding or permission.
 
 - Exact native Source/code action consumers and managed breakpoint intent with
   guarded installation, retirement and run-to. Live operations require qualified
-  profiles; none is enabled by default. Console reviews permanent guarded-profile
+  profiles established separately from discovery. Console reviews permanent guarded-profile
   disqualification before its first arbitrary command in a GDB process.
 
 - Pane-local native Memory drafts transferred from exact Symbols or Watch
@@ -21,7 +26,7 @@
 - Exact native Watch intent transferred from Symbols without evaluation or target
   reads, with bounded scalar metadata and local integer/enum/IEEE presentation.
   Explicit byte reads and reviewed edits require a separately qualified runtime
-  adapter; none is enabled by default.
+  adapter; discovery alone never enables live access.
 
 - Offline artifact browsing and explicit native DWARF/ELF symbol searches, with
   independent pane filters, bounded result windows, exact-record details and

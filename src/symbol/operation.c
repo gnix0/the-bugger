@@ -3,8 +3,10 @@
 #include "symbol/symbols.h"
 #include "symbol/companion_receipt.h"
 #include "symbol/catalog_plan.h"
+#include "symbol/native_image.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -32,6 +34,8 @@ typedef enum {
     OPERATION_CATALOG_PLAN,
     OPERATION_BACKING_READ,
     OPERATION_BACKING_COPY,
+    OPERATION_NATIVE_IMAGE,
+    OPERATION_NATIVE_SERIALIZE,
     OPERATION_DONE
 } OperationPhase_e;
 
@@ -69,6 +73,7 @@ struct tb_symbol_operation {
     TbSymbolCompanionScan_t *companion;
     TbSymbolCatalogPlan_t   *catalog_plan;
     TbSymbolFile_t          *reader;
+    TbSymbolNativeImage_t   *native_image;
     size_t                  metadata_copied;
     TbSymbolDiscoveryWork_t *discovery;
     TbSymbolDiscovery_t     *discovery_owner;
@@ -121,6 +126,7 @@ TbSymbolOperation_t *tb_symbol_operation_create(uint32_t operation, const unsign
     if ((operation >= TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
          operation <= TB_SYMBOL_OPERATION_DISCOVERY_MERGED) ||
         operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
+        operation == TB_SYMBOL_OPERATION_SOURCE_LOCATIONS ||
         (operation == TB_SYMBOL_OPERATION_RECORD_PREPARE ||
           operation == TB_SYMBOL_OPERATION_SCALAR_PREPARE)) {
         if (!budgets.discovery) {
@@ -149,6 +155,7 @@ TbSymbolOperation_t *tb_symbol_operation_create(uint32_t operation, const unsign
         break;
     case TB_SYMBOL_OPERATION_BACKING_READ:
     case TB_SYMBOL_OPERATION_COMPANION_INSPECT:
+    case TB_SYMBOL_OPERATION_NATIVE_IMAGE:
         state->word_count = 8;
         break;
     case TB_SYMBOL_OPERATION_CATALOG_PLAN:
@@ -296,6 +303,7 @@ static void layout(TbSymbolOperation_t *state)
     case TB_SYMBOL_OPERATION_CATALOG_PLAN:
     case TB_SYMBOL_OPERATION_COMPANION_INSPECT:
     case TB_SYMBOL_OPERATION_ELF_VALIDATE:
+    case TB_SYMBOL_OPERATION_NATIVE_IMAGE:
         state->bytes = state->words[0];
         state->slots[0] = state->words[1];
         state->namespace_key = (TbSymbolStorageKey_t) {
@@ -312,6 +320,8 @@ static void layout(TbSymbolOperation_t *state)
         };
 
         if (!state->slots[0] || state->bytes > INT64_MAX ||
+            (state->code == TB_SYMBOL_OPERATION_NATIVE_IMAGE &&
+             (state->words[6] <= 1 || state->words[6] > INT_MAX || !state->words[7])) ||
             (state->code == TB_SYMBOL_OPERATION_COMPANION_INSPECT &&
              (!state->words[6] || state->words[6] > TB_SYMBOL_COMPANION_PATH_BYTES ||
               !state->words[7] || state->words[7] > TB_SYMBOL_COMPANION_ID_BYTES))) {
@@ -412,6 +422,7 @@ static void namespace_step(TbSymbolOperation_t *state)
     case TB_SYMBOL_OPERATION_CATALOG_PLAN:
     case TB_SYMBOL_OPERATION_COMPANION_INSPECT:
     case TB_SYMBOL_OPERATION_ELF_VALIDATE:
+    case TB_SYMBOL_OPERATION_NATIVE_IMAGE:
         state->phase = OPERATION_ELF_OPEN;
         break;
     case TB_SYMBOL_OPERATION_COMPARE:
@@ -469,6 +480,8 @@ static void elf_sections(TbSymbolOperation_t *state, size_t max_bytes)
         TbSymbolSectionsFailure_t failure = tb_symbol_sections_failure(state->sections);
 
         state->detail = TB_SYMBOL_DETAIL_ELF_SECTIONS | (uint32_t)failure.reason;
+        if (state->code == TB_SYMBOL_OPERATION_NATIVE_IMAGE && failure.read.reason == TB_SYMBOL_FILE_CHANGED)
+            state->detail = TB_SYMBOL_DETAIL_NATIVE_BACKING_CHANGED;
         state->record_index = failure.section_index;
         state->system_error = failure.system_error ? failure.system_error : failure.read.system_error;
         fail(state, outcome);
@@ -487,6 +500,25 @@ static void elf_sections(TbSymbolOperation_t *state, size_t max_bytes)
             fail(state, TB_SYMBOL_RESOURCE_FAILURE);
         else
             state->phase = OPERATION_CATALOG_PLAN;
+        return;
+    }
+
+    if (state->code == TB_SYMBOL_OPERATION_NATIVE_IMAGE) {
+        TbSymbolSectionsView_t directory;
+        if (!tb_symbol_sections_view(state->sections, &directory) || state->words[7] >= directory.count) {
+            fail(state, TB_SYMBOL_MALFORMED);
+            return;
+        }
+        state->native_image = tb_symbol_native_image_create((TbSymbolNativeImageRequest_t) {
+            .directory  = directory,
+            .section    = state->words[7],
+            .descriptor = state->descriptors[0],
+            .pid        = (pid_t)state->words[6]
+        }, state->decoder);
+        if (!state->native_image)
+            fail(state, TB_SYMBOL_RESOURCE_FAILURE);
+        else
+            state->phase = OPERATION_NATIVE_IMAGE;
         return;
     }
 
@@ -730,6 +762,7 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
         if ((state->code == TB_SYMBOL_OPERATION_ELF_VALIDATE ||
              state->code == TB_SYMBOL_OPERATION_BACKING_READ ||
              state->code == TB_SYMBOL_OPERATION_CATALOG_PLAN ||
+             state->code == TB_SYMBOL_OPERATION_NATIVE_IMAGE ||
              state->code == TB_SYMBOL_OPERATION_COMPANION_INSPECT) && !state->decoder) {
             state->detail = TB_SYMBOL_DETAIL_ELF_DISABLED;
             fail(state, TB_SYMBOL_UNSUPPORTED);
@@ -923,11 +956,64 @@ TbSymbolWorkResult_t tb_symbol_operation_step(TbSymbolOperation_t *state, size_t
     case OPERATION_COMPANION:
         companion_step(state, max_bytes);
         break;
+    case OPERATION_NATIVE_IMAGE: {
+        TbSymbolOutcome_e outcome = tb_symbol_native_image_step(state->native_image, max_bytes);
+        if (outcome == TB_SYMBOL_SUCCESS) {
+            size_t count = tb_symbol_native_image_count(state->native_image);
+            if (!count || count > TB_SYMBOL_RUNTIME_SECTIONS ||
+                count > (SIZE_MAX - TB_SYMBOL_NATIVE_INVENTORY_HEADER) / TB_SYMBOL_NATIVE_IMAGE_RECEIPT) {
+                fail(state, TB_SYMBOL_MALFORMED);
+                break;
+            }
+            size_t bytes = TB_SYMBOL_NATIVE_INVENTORY_HEADER + count * TB_SYMBOL_NATIVE_IMAGE_RECEIPT;
+            if (!tb_symbol_budget_reserve(state->decoder, bytes)) {
+                fail(state, TB_SYMBOL_RESOURCE_FAILURE);
+                break;
+            }
+            state->metadata_result = calloc(1, bytes);
+            if (!state->metadata_result) {
+                (void)tb_symbol_budget_release(state->decoder, bytes);
+                fail(state, TB_SYMBOL_RESOURCE_FAILURE);
+                break;
+            }
+            state->metadata_bytes = bytes;
+            const unsigned char magic[] = {0x54, 0x42, 0x4e, 0x52, 0, 0, 0, 1};
+            memcpy(state->metadata_result, magic, sizeof(magic));
+            tb_symbol_protocol_put(state->metadata_result + 8, count, 8);
+            state->metadata_copied = 0;
+            state->phase = OPERATION_NATIVE_SERIALIZE;
+        } else if (outcome != TB_SYMBOL_PENDING) {
+            state->system_error = tb_symbol_native_image_error(state->native_image);
+            if (tb_symbol_native_image_backing_changed(state->native_image))
+                state->detail = TB_SYMBOL_DETAIL_NATIVE_BACKING_CHANGED;
+            fail(state, outcome);
+        }
+        break;
+    }
+    case OPERATION_NATIVE_SERIALIZE: {
+        TbSymbolNativeImageView_t view;
+        size_t count = tb_symbol_native_image_count(state->native_image);
+        if (!count || state->metadata_copied >= count ||
+            !tb_symbol_native_image_at(state->native_image, state->metadata_copied, &view) ||
+            !tb_symbol_native_image_encode(view, state->metadata_result + TB_SYMBOL_NATIVE_INVENTORY_HEADER +
+                state->metadata_copied * TB_SYMBOL_NATIVE_IMAGE_RECEIPT, TB_SYMBOL_NATIVE_IMAGE_RECEIPT)) {
+            fail(state, TB_SYMBOL_MALFORMED);
+            break;
+        }
+        ++state->metadata_copied;
+        if (state->metadata_copied == count) {
+            state->result_length = state->metadata_bytes;
+            fail(state, TB_SYMBOL_SUCCESS);
+        }
+        break;
+    }
     case OPERATION_DONE:
         break;
     }
 
-    uint64_t backend = state->reader ? tb_symbol_file_progress(state->reader) + state->metadata_copied :
+    uint64_t backend = state->native_image ?
+                       tb_symbol_native_image_progress(state->native_image) + state->metadata_copied :
+                       state->reader ? tb_symbol_file_progress(state->reader) + state->metadata_copied :
                        state->catalog_plan ? tb_symbol_catalog_plan_progress(state->catalog_plan) :
                        state->companion ? tb_symbol_companion_scan_progress(state->companion) :
                        state->symbols ? tb_symbol_symbols_progress(state->symbols) :
@@ -1030,6 +1116,7 @@ void tb_symbol_operation_destroy(TbSymbolOperation_t *state)
         return;
 
     while (!tb_symbol_discovery_work_discard(state->discovery)) {}
+    tb_symbol_native_image_destroy(state->native_image);
     tb_symbol_file_destroy(state->reader);
     tb_symbol_catalog_plan_destroy(state->catalog_plan);
     tb_symbol_companion_scan_destroy(state->companion);

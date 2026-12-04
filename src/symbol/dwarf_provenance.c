@@ -955,6 +955,24 @@ bool tb_symbol_dwarf_provenance_candidate(const TbSymbolDwarfProvenance_t *prove
 }
 
 
+bool tb_symbol_dwarf_provenance_program(const TbSymbolDwarfProvenance_t *provenance, size_t index,
+    TbSymbolDwarfLineView_t *program)
+{
+    TbSymbolDwarfProvenanceView_t view;
+    if (!program || !tb_symbol_dwarf_provenance_view(provenance, &view) || index >= provenance->count)
+        return false;
+
+    const ProvenanceCandidate_t *candidate = provenance->candidates[index].owner;
+    TbSymbolDwarfLineView_t complete;
+    if (!candidate || !candidate->view.file_available || !candidate->view.context_available ||
+        candidate->view.partial || !candidate->line ||
+        !tb_symbol_dwarf_line_view(candidate->line, &complete) || complete.partial)
+        return false;
+    *program = complete;
+    return true;
+}
+
+
 TbSymbolDwarfProvenanceFailure_t tb_symbol_dwarf_provenance_failure(
     const TbSymbolDwarfProvenance_t *provenance)
 {

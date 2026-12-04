@@ -144,8 +144,9 @@ until Go succeeds. Typing replaces the native draft with ordinary address text;
 the placeholder itself is never input.
 
 **Go** separately requires current qualified correspondence/mapping and complete
-ordinary-range authorization. No default live adapter is qualified yet, so native
-Go stays unavailable in the default frontend. It cannot fall back to evaluating
+ordinary-range authorization. The supported local Linux x86-64 main executable
+uses [explicit image binding](07-source_and_disassembly.md#bind-a-native-main-executable);
+other profiles remain unavailable. Go cannot fall back to evaluating
 a label or clip the requested range into an authorized prefix. Declared MMIO
 retains its separate explicit-width workflow. Native relative paging and byte
 editing are unsupported in this initial profile; ordinary Memory keeps its

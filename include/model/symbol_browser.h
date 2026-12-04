@@ -6,6 +6,8 @@
 #include "symbol/detail_results.h"
 #include "symbol/prepare_results.h"
 #include "symbol/runtime_images.h"
+#include "symbol/native_results.h"
+#include "symbol/source_results.h"
 #include "symbol/policy.h"
 
 typedef struct tb_symbol_browser TbSymbolBrowser_t;
@@ -121,10 +123,27 @@ TbSymbolOutcome_e tb_symbol_browser_query_outcome(const TbSymbolBrowser_t *brows
 /* Qualified adapters alone populate this proof owner. It starts empty and
  * does not promote the existing debugger image-navigation trust model. */
 TbSymbolRuntimeImages_t *tb_symbol_browser_runtime_images(TbSymbolBrowser_t *browser);
+/* Register one frontend-owned native context provider, without starting work or
+ * granting eligibility. Bind is a separate explicit metadata-only operation. */
+bool tb_symbol_browser_native_context(TbSymbolBrowser_t *browser, tb_symbol_native_context_fn current,
+    void *user);
+TbSymbolNativeProfiles_t *tb_symbol_browser_native_profiles(TbSymbolBrowser_t *browser);
+TbSymbolOutcome_e tb_symbol_browser_bind_native(TbSymbolBrowser_t *browser, size_t pane,
+    TbSymbolPreparedFact_t *fact);
+TbSymbolOutcome_e tb_symbol_browser_bind_outcome(const TbSymbolBrowser_t *browser, size_t pane);
 TbSymbolOutcome_e tb_symbol_browser_prepare(TbSymbolBrowser_t *browser, TbSymbolBrowserPosition_t position,
     TbSymbolPrepareAction_e action);
 TbSymbolPreparedFact_t *tb_symbol_browser_prepared(const TbSymbolBrowser_t *browser, size_t pane);
 TbSymbolOutcome_e tb_symbol_browser_prepare_outcome(const TbSymbolBrowser_t *browser, size_t pane);
+/* Explicit helper preparation; the callback getter only borrows a complete
+ * accepted set and never starts work or resolves a live address. */
+TbSymbolOutcome_e tb_symbol_browser_compile_source(TbSymbolBrowser_t *browser, size_t pane,
+    TbSymbolPreparedFact_t *source, uint64_t line);
+void tb_symbol_browser_compile_cancel(TbSymbolBrowser_t *browser, size_t pane);
+TbSymbolOutcome_e tb_symbol_browser_compile_outcome(const TbSymbolBrowser_t *browser, size_t pane);
+bool tb_symbol_browser_compiled_source(const TbSymbolBrowser_t *browser, const TbSymbolPreparedView_t *source,
+    uint64_t line, TbSymbolPreparedFact_t **facts, size_t capacity, size_t *count, uint64_t *proposed_line);
+
 TbSymbolOutcome_e tb_symbol_browser_prepare_source(TbSymbolBrowser_t *browser,
     TbSymbolBrowserPosition_t position, TbSymbolPreparedFact_t **fact);
 

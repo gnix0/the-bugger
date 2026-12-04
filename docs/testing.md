@@ -5122,3 +5122,57 @@ For manual inspection:
 No new default live adapter is qualified by persistence tests. Complete fortified
 host validation, F07/backend qualification and the STM32/ARM, ESP32/Xtensa and
 ESP32/RISC-V release matrix remain separate evidence.
+
+## Local native main-image binding
+
+```sh
+make test-symbol-native-maps test-symbol-native-process test-symbol-native-image
+make test-symbol-native-binding
+make test-symbol-native-source-tui
+```
+
+The first three targets exercise complete procfs-record parsing, bounded process
+metadata acquisition, exact executable comparison, segment/section reconciliation,
+PIE and fixed-address executables, close-on-exec, cancellation, exhaustion and
+cleanup. The owned executable fixture also checks kernel execution write denial
+without truncating or writing its file. Unknown/remote backing filesystems are
+outside the supported profile; they do not gain coherence from a stat/hash match.
+The helper rejects non-Linux, pre-6.13, release-candidate and unrecognized kernel
+releases. The process harness exercises that gate independently of the host release.
+
+`test-symbol-native-binding` requires local Linux x86-64, GDB, ptrace permission,
+a supported local executable filesystem and a C++ compiler for its target fixture.
+It runs a real frontend-configured GDB and the actual supervised helper, stopping
+through an ordinary `main` breakpoint rather than arbitrary Console execution.
+Linker instrumentation records all public request families: artifact binding and
+intent transfer must issue no MI requests. Explicit native Watch reads must use
+exact object-byte requests without expression lookup. It covers scalar/enum/BSS
+and const storage, decimal float rounding, explicit write verification, independent
+Memory range consent, bounded Disassembly without PC changes, native breakpoint
+ownership through stop/rebind, isolated retirement and Console decline/approval.
+It also checks independent opens of identical content, closure retiring only the
+affected context's installations, and running-state Console refusal without an
+implicit interrupt. A separate explicit Pause and refreshed review permit retirement.
+Exact native Source preparation must issue zero MI, publish every compiled row,
+retain the old set after cancellation/exhaustion and install/retire only its
+managed members. The linked assembly fixture fixes 256 and 257 physical line rows
+independently of compiler optimization: 256 must publish under the existing
+claim budgets, while 257 must fail without a prefix. Explicit closure revokes
+both Source and compiled facts. Versioned request/result checks cover every
+truncation and preserve outputs after malformed trailing rows.
+Source run-to checks the resulting stop and complete temporary-set retirement.
+Saved Source groups reload inert, then require explicit metadata preparation and
+complete exact reassociation without MI requests; Install remains separate.
+Cancellation, aggregate exhaustion and helper restart preserve independent valid
+binding receipts. Complete cleanup must release the frontend allocation account.
+
+`test-symbol-native-source-tui` drives the actual GDB-backed application through
+explicit Bind, Details and recorded Source, nearby-line review decline/retry,
+verified managed installation, toggling its original requested row, resizing and
+terminal exit. Existing Symbols mouse, custom/Vim keyboard and tmux targets remain
+the broader offline navigation regressions. Automated terminal assertions do not
+replace manual visual review or physical target qualification.
+
+These checks do not qualify remote envelopes, DSOs, physical buses, embedded
+representations or complete F07 consumer/UI acceptance. Use the separate
+consumer/safety and physical acceptance matrices before release.

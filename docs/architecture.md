@@ -1977,6 +1977,24 @@ provenance, while Watch/Memory application, Source opening and guarded breakpoin
 installation remain separate actions. See the authoritative
 [SE16 ownership and compatibility contract](native-symbol-engine.md#inert-native-setup-compatibility-se16).
 
+### Local native main-image proof producer
+
+The explicit Symbols Bind action composes helper-owned `native_process`,
+`native_maps` and `native_image` with frontend `native_results` and `native_profiles`.
+The helper validates the actual selected executable against retained bytes and
+reconciles complete segment/section mappings. Frontend publication waits for exact
+worker retirement and current artifact/session captures. Runtime receipts and
+prepared scalar facts remain independent of debugger navigation caches and helper
+lifetimes. `symbol_adapters` connects the existing Watch, Memory, code and managed
+breakpoint consumers; it does not introduce another operation dispatcher.
+
+The [authoritative profile and bounds](native-symbol-engine.md#local-native-main-image-binding)
+define supported Linux/System V main-image behavior, protection assumptions,
+revocation and exclusions. Bind performs no target access, expression evaluation,
+artifact discovery, implicit reload or ordinary-memory grant. Existing explicit
+consumer operations keep their independent authorization and transmission guards.
+Native Watch replies use a separate correlation-cookie range from Stack metadata;
+the session's shared event routing must not consume another model's completion.
 
 ### Event loop and text rendering
 

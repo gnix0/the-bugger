@@ -235,9 +235,81 @@ static void native_memory_transfer(TestTerminal *terminal)
 }
 
 
+static int native_source_ui(char **arguments)
+{
+    TestTerminal terminal;
+    char *const command[] = {arguments[1], NULL};
+    test_terminal_start_argv(&terminal, command, "xterm-256color", false);
+    test_terminal_resize(&terminal, 50, 180);
+    choose(&terminal, "Linux application");
+    test_terminal_expect(&terminal, "Executable / ELF");
+    test_terminal_send(&terminal, "\t\025");
+    test_terminal_send(&terminal, arguments[2]);
+    choose(&terminal, "Review session");
+    choose(&terminal, "Start native");
+    test_terminal_expect(&terminal, "LIVE | Loaded");
+    test_terminal_lower(&terminal, 2, true);
+    choose(&terminal, "Breakpoints");
+    choose(&terminal, "Manage");
+    choose(&terminal, "Add code breakpoint");
+    type(&terminal, "main");
+    test_terminal_expect(&terminal, "main");
+    choose(&terminal, "Continue");
+    test_terminal_expect(&terminal, "symbol_result =");
+    choose(&terminal, "Symbols");
+    artifacts(&terminal);
+    menu(&terminal, "Open artifacts (frozen bytes)", "Open artifact...");
+    type(&terminal, arguments[2]);
+    for (unsigned i = 0; i < 200; ++i)
+        test_terminal_pump(&terminal, 10);
+    choose(&terminal, "Draft:");
+    type(&terminal, "main");
+    test_terminal_expect(&terminal, "/ 1 | ready");
+    options(&terminal);
+    menu(&terminal, "Symbols: draft query controls", "Bind selected image");
+    test_terminal_expect(&terminal, "Native main-image binding validated");
+    options(&terminal);
+    menu(&terminal, "Symbols: draft query controls", "Details for selected");
+    test_terminal_expect(&terminal, "Native symbol details");
+    for (unsigned i = 0; i < 5; ++i)
+        menu(&terminal, "Native symbol details", "Section:");
+    test_terminal_expect(&terminal, "Source derivations");
+    menu(&terminal, "Native symbol details", "Browse this exact recorded source");
+    test_terminal_expect(&terminal, "OFFLINE SOURCE");
+    choose(&terminal, "Source options");
+    menu(&terminal, "Offline Source", "Toggle exact compiled breakpoint set");
+    test_terminal_expect(&terminal, "No breakpoint has been installed");
+    choose(&terminal, "[ Cancel ]");
+    choose(&terminal, "Source options");
+    menu(&terminal, "Offline Source", "Toggle exact compiled breakpoint set");
+    test_terminal_expect(&terminal, "No breakpoint has been installed");
+    choose(&terminal, "[ Use compiled line ]");
+    test_terminal_expect(&terminal, "Exact compiled-location set prepared");
+    for (unsigned i = 0; i < 200; ++i)
+        test_terminal_pump(&terminal, 10);
+    choose(&terminal, "Source options");
+    menu(&terminal, "Offline Source", "Managed native breakpoint status");
+    test_terminal_expect(&terminal, "Exact selected installation verified");
+    choose(&terminal, "Back");
+    choose(&terminal, "Source options");
+    menu(&terminal, "Offline Source", "Toggle exact compiled breakpoint set");
+    test_terminal_expect(&terminal, "Retiring exact compiled-location set");
+    test_terminal_resize(&terminal, 20, 80);
+    test_terminal_resize(&terminal, 50, 180);
+    test_terminal_expect(&terminal, "OFFLINE SOURCE");
+    test_terminal_send(&terminal, "\021");
+    choose(&terminal, "Close session");
+    test_terminal_stop(&terminal, 0);
+    puts("PASS actual GDB native binding and asynchronous Source review/cancel/install/retirement UI");
+    return 0;
+}
+
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 4);
+    if (!strcmp(argv[3], "--native-source"))
+        return native_source_ui(argv);
     multiplexing = getenv("TB_SYMBOL_UI_TMUX") != NULL;
     keyboard    = getenv("TB_SYMBOL_UI_KEYS") != NULL;
     vim         = getenv("TB_SYMBOL_UI_VIM") != NULL;

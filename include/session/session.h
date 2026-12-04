@@ -2,6 +2,7 @@
 #define THE_BUGGER_SESSION_H
 
 #include "symbol/runtime.h"
+#include "symbol/native_image.h"
 #include "gdb/controller.h"
 #include "model/context.h"
 #include "model/code.h"
@@ -154,6 +155,9 @@ const char *tb_session_message(const TbSession_t *native);
  * execution/context transitions invalidate captured dispatches. This performs
  * no filesystem access, debugger request, runtime resolution or authorization. */
 bool tb_session_symbol_runtime_context(const TbSession_t *session, TbSymbolRuntimeContext_t *context);
+/* Native Linux x86-64 metadata profile only. Reports current process qualification;
+ * never selects an artifact/instance, resolves a location or authorizes access. */
+bool tb_session_symbol_native_context(const TbSession_t *session, TbSymbolNativeContext_t *context);
 uint64_t tb_session_revision(const TbSession_t *native);
 size_t tb_session_log_count(const TbSession_t *native);
 const char *tb_session_log_line(const TbSession_t *native, size_t row);

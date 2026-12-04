@@ -56,7 +56,8 @@ artifact/context/record identity even when names are duplicated.
 
 Native definitions use a separate byte/scalar path; they never fall back to an
 ordinary expression. Read/Edit requires a qualified current runtime and
-representation adapter, which the default frontend does not yet supply. An
+representation profile. The supported local Linux x86-64 main executable uses
+[explicit image binding](07-source_and_disassembly.md#bind-a-native-main-executable). An
 unsupported type or unavailable binding remains unread with an explanation.
 Ordinary expression Watches continue to work independently.
 

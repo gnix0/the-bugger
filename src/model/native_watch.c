@@ -5,7 +5,9 @@
 #include <string.h>
 
 enum {
-    NATIVE_WATCH_READ = 9701,
+    /* Stack metadata owns 9701 onward; session dispatch must not consume native
+     * Watch completions through that earlier consumer. */
+    NATIVE_WATCH_READ = 9801,
     NATIVE_WATCH_WRITE
 };
 

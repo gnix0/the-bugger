@@ -1,6 +1,7 @@
 #include "discovery_internal.h"
 #include "symbol/record_details.h"
 #include "symbol/record_prepare.h"
+#include "symbol/source_locations_wire.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -49,6 +50,7 @@ typedef enum {
     DISCOVERY_WINDOW,
     DISCOVERY_DETAILS,
     DISCOVERY_PREPARE,
+    DISCOVERY_SOURCE_LOCATIONS,
     DISCOVERY_DONE
 } DiscoveryPhase_e;
 
@@ -78,6 +80,10 @@ struct tb_symbol_discovery_work {
     TbSymbolDwarfCatalog_t         *dwarf;
     TbSymbolRecordDetails_t        *details;
     TbSymbolRecordPrepare_t        *prepare;
+    TbSymbolSourceLocations_t      *source_locations;
+    TbSymbolSourceLocationsEnvelope_t source_request;
+    unsigned char                 *source_payload;
+    size_t                         source_payload_bytes;
     TbSymbolRecordId_t              selected;
     TbSymbolPattern_t              *name;
     TbSymbolPattern_t              *path;
@@ -97,6 +103,13 @@ struct tb_symbol_discovery_work {
 static bool preparation_operation(uint32_t operation)
 {
     return operation == TB_SYMBOL_OPERATION_RECORD_PREPARE || operation == TB_SYMBOL_OPERATION_SCALAR_PREPARE;
+}
+
+
+static bool detail_operation(uint32_t operation)
+{
+    return operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS || preparation_operation(operation) ||
+        operation == TB_SYMBOL_OPERATION_SOURCE_LOCATIONS;
 }
 
 
@@ -227,8 +240,7 @@ TbSymbolDiscoveryWork_t *tb_symbol_discovery_work_create(TbSymbolDiscovery_t *ow
          operation != TB_SYMBOL_OPERATION_DISCOVERY_QUERY &&
          operation != TB_SYMBOL_OPERATION_DISCOVERY_DROP &&
          operation != TB_SYMBOL_OPERATION_DISCOVERY_MERGED &&
-         operation != TB_SYMBOL_OPERATION_DISCOVERY_DETAILS &&
-         !preparation_operation(operation))) {
+         !detail_operation(operation))) {
         return NULL;
     }
 
@@ -243,7 +255,18 @@ TbSymbolDiscoveryWork_t *tb_symbol_discovery_work_create(TbSymbolDiscovery_t *ow
     work->descriptor     = -1;
     work->failure.record = UINT64_MAX;
     ++owner->works;
-    if (operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
+    if (operation == TB_SYMBOL_OPERATION_SOURCE_LOCATIONS) {
+        if (!tb_symbol_source_request_decode((TbSymbolMatchText_t) {
+                .data = arguments,
+                .bytes = bytes
+            }, &work->source_request)) {
+            work->outcome = TB_SYMBOL_MALFORMED;
+            return work;
+        }
+        work->selected = work->source_request.source.record;
+        work->arguments = work->source_request.recipe.data;
+        work->bytes = work->source_request.recipe.bytes;
+    } else if (operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
         preparation_operation(operation)) {
         if (bytes < 40 + TB_SYMBOL_DISCOVERY_BUILD_BYTES) {
             work->outcome = TB_SYMBOL_MALFORMED;
@@ -407,8 +430,7 @@ static void parse(TbSymbolDiscoveryWork_t *work)
         finish(work, outcome);
         return;
     }
-    bool detail = work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
-                  preparation_operation(work->operation);
+    bool detail = detail_operation(work->operation);
     if (detail && (work->selected.content_id != work->build.capture.content ||
         (work->selected.kind == TB_SYMBOL_RECORD_DIE && work->build.provenance != TB_SYMBOL_SEARCH_DWARF) ||
         (work->selected.kind == TB_SYMBOL_RECORD_SYMTAB &&
@@ -592,6 +614,32 @@ static TbSymbolOutcome_e dwarf_outcome(TbSymbolDwarfCatalogStatus_e status)
 
 static void detail_init(TbSymbolDiscoveryWork_t *work, TbSymbolSectionsView_t directory)
 {
+    if (work->operation == TB_SYMBOL_OPERATION_SOURCE_LOCATIONS) {
+        TbSymbolPreparedLocation_t source = work->source_request.source;
+        if (source.record.section_index >= directory.count ||
+            source.source_record.section_index >= directory.count ||
+            source.record.record_offset >= directory.entries[source.record.section_index].header.bytes ||
+            source.source_record.record_offset >=
+                directory.entries[source.source_record.section_index].header.bytes) {
+            finish(work, TB_SYMBOL_MALFORMED);
+            return;
+        }
+        work->source_locations = tb_symbol_source_locations_create((TbSymbolSourceLocationsRequest_t) {
+            .recipe     = work->build,
+            .directory  = directory,
+            .sources    = work->sources,
+            .source     = work->source_request.source,
+            .line       = work->source_request.line,
+            .capacity   = work->source_request.capacity,
+            .descriptor = work->descriptor
+        }, &work->temporary);
+        if (!work->source_locations)
+            finish(work, TB_SYMBOL_RESOURCE_FAILURE);
+        else
+            work->phase = DISCOVERY_SOURCE_LOCATIONS;
+        return;
+    }
+
     if (preparation_operation(work->operation)) {
         work->prepare = tb_symbol_record_prepare_create(work->build, directory, work->sources,
             work->selected, work->operation == TB_SYMBOL_OPERATION_SCALAR_PREPARE,
@@ -615,8 +663,7 @@ static void detail_init(TbSymbolDiscoveryWork_t *work, TbSymbolSectionsView_t di
 static void catalog_init(TbSymbolDiscoveryWork_t *work, TbSymbolSectionsView_t directory)
 {
     TbSymbolDiscoveryBuild_t request = work->build;
-    if ((work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
-         preparation_operation(work->operation)) &&
+    if (detail_operation(work->operation) &&
         work->selected.kind != TB_SYMBOL_RECORD_DIE) {
         detail_init(work, directory);
         return;
@@ -664,8 +711,7 @@ static void dwarf_init(TbSymbolDiscoveryWork_t *work)
         return;
     }
 
-    if (work->operation == TB_SYMBOL_OPERATION_DISCOVERY_DETAILS ||
-        preparation_operation(work->operation)) {
+    if (detail_operation(work->operation)) {
         detail_init(work, directory);
         return;
     }
@@ -711,6 +757,19 @@ static void dwarf_init(TbSymbolDiscoveryWork_t *work)
 
 static bool retire_build(TbSymbolDiscoveryWork_t *work)
 {
+    if (work->source_payload) {
+        free(work->source_payload);
+        work->source_payload = NULL;
+        (void)tb_symbol_budget_release(&work->temporary, work->source_payload_bytes);
+        work->source_payload_bytes = 0;
+        return false;
+    }
+    if (work->source_locations) {
+        if (tb_symbol_source_locations_discard(work->source_locations))
+            work->source_locations = NULL;
+        return false;
+    }
+
     if (work->prepare) {
         if (tb_symbol_record_prepare_discard(work->prepare))
             work->prepare = NULL;
@@ -898,8 +957,7 @@ TbSymbolWorkResult_t tb_symbol_discovery_work_step(TbSymbolDiscoveryWork_t *work
 
     if (work->phase != DISCOVERY_PARSE && !work->entry &&
         work->operation != TB_SYMBOL_OPERATION_DISCOVERY_MERGED &&
-        work->operation != TB_SYMBOL_OPERATION_DISCOVERY_DETAILS &&
-        !preparation_operation(work->operation)) {
+        !detail_operation(work->operation)) {
         finish(work, TB_SYMBOL_OPERATIONAL_FAILURE);
         return (TbSymbolWorkResult_t) {
             .outcome  = work->outcome,
@@ -1025,6 +1083,37 @@ TbSymbolWorkResult_t tb_symbol_discovery_work_step(TbSymbolDiscoveryWork_t *work
         }
         break;
     }
+    case DISCOVERY_SOURCE_LOCATIONS: {
+        uint64_t before = tb_symbol_source_locations_progress(work->source_locations);
+        TbSymbolOutcome_e outcome = tb_symbol_source_locations_step(work->source_locations, max_bytes);
+        advanced = before != tb_symbol_source_locations_progress(work->source_locations);
+        if (outcome == TB_SYMBOL_PENDING)
+            break;
+        if (outcome != TB_SYMBOL_SUCCESS) {
+            remember_read(work, tb_symbol_source_locations_failure(work->source_locations));
+            finish(work, outcome);
+            break;
+        }
+        TbSymbolSourceLocationsView_t view;
+        if (!tb_symbol_source_locations_view(work->source_locations, &view)) {
+            finish(work, TB_SYMBOL_OPERATIONAL_FAILURE);
+            break;
+        }
+        size_t bytes = tb_symbol_source_result_size(view);
+        if (!bytes) {
+            finish(work, TB_SYMBOL_MALFORMED);
+            break;
+        }
+        work->source_payload = allocate(&work->temporary, bytes);
+        if (!work->source_payload) {
+            finish(work, TB_SYMBOL_RESOURCE_FAILURE);
+            break;
+        }
+        work->source_payload_bytes = bytes;
+        finish(work, tb_symbol_source_result_encode(view, work->source_payload, bytes)
+            ? TB_SYMBOL_SUCCESS : TB_SYMBOL_MALFORMED);
+        break;
+    }
     case DISCOVERY_PREPARE: {
         uint64_t before = tb_symbol_record_prepare_progress(work->prepare);
         TbSymbolOutcome_e outcome = tb_symbol_record_prepare_step(work->prepare, max_bytes);
@@ -1097,7 +1186,10 @@ bool tb_symbol_discovery_work_result(const TbSymbolDiscoveryWork_t *work,
 {
     if (!work || !payload || !bytes || work->outcome != TB_SYMBOL_SUCCESS)
         return false;
-    if (preparation_operation(work->operation)) {
+    if (work->operation == TB_SYMBOL_OPERATION_SOURCE_LOCATIONS) {
+        *payload = work->source_payload;
+        *bytes = work->source_payload_bytes;
+    } else if (preparation_operation(work->operation)) {
         TbSymbolMatchText_t view;
         if (!tb_symbol_record_prepare_payload(work->prepare, &view))
             return false;

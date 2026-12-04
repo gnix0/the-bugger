@@ -15,6 +15,7 @@
 #include "symbol/helper.h"
 #include "symbol/artifact.h"
 #include "model/symbol_browser.h"
+#include "model/symbol_adapters.h"
 #include "symbol/wire.h"
 
 #include <curses.h>
@@ -351,7 +352,8 @@ typedef enum {
     SYMBOL_RUN_TO,
     SYMBOL_NATIVE_BREAKS,
     SYMBOL_CODE_BREAK,
-    SYMBOL_CODE_VIEW
+    SYMBOL_CODE_VIEW,
+    SYMBOL_BIND
 } SymbolAction_e;
 
 typedef struct {
@@ -373,6 +375,7 @@ typedef struct {
     uint64_t               setup_revision;
     int                    watch_row;
     bool                   watch_pending;
+    bool                   setup_source_pending;
     char                   watch_label[256];
     bool                    query_visible;
     bool                    query_historical;
@@ -386,6 +389,7 @@ typedef struct {
     TbSymbolOutcome_e       query_outcome;
     TbSymbolOutcome_e       detail_outcome;
     TbSymbolOutcome_e       source_outcome;
+    TbSymbolOutcome_e       bind_outcome;
 } SymbolPane_t;
 
 typedef struct {
@@ -439,9 +443,13 @@ typedef struct {
         uint64_t snapshot;
         uint64_t line;
         uint64_t proposed;
-        TbGdbGeneration_t generation;
+        TbSymbolRuntimeContext_t runtime;
+        uint64_t pane_identity;
         int pane;
         bool run_to;
+        bool hardware;
+        bool preparing;
+        bool ready;
         char thread[32];
     } native_source;
     TbSetupNative_t *setup_native_review;
@@ -3010,6 +3018,45 @@ static bool selected_location(App_t *app, char *location, size_t capacity, const
 }
 
 
+static void native_source_cancel(App_t *app, int pane)
+{
+    tb_symbol_browser_compile_cancel(app->symbols.browser, (size_t)pane);
+    if (app->native_source.pane == pane && (app->native_source.preparing || app->native_source.ready)) {
+        app->native_source.preparing = false;
+        app->native_source.ready = false;
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source = NULL;
+    }
+}
+
+
+static bool native_source_context(const App_t *app, TbSymbolRuntimeContext_t *runtime)
+{
+    TbSymbolNativeContext_t current;
+    if (!runtime || !tb_symbol_native_profiles_context(
+            tb_symbol_browser_native_profiles(app->symbols.browser), &current))
+        return false;
+    *runtime = current.current;
+    return true;
+}
+
+
+static bool native_source_current(App_t *app, int pane, const TbSourcePreviewView_t *preview, uint64_t line)
+{
+    TbSymbolRuntimeContext_t current;
+    const TbSymbolRuntimeContext_t *captured = &app->native_source.runtime;
+    return app->native_source.snapshot == preview->raw.identity && app->native_source.line == line &&
+        app->native_source.pane_identity == app->layout.identities[pane] &&
+        native_source_context(app, &current) && current.stopped &&
+        current.generation.session == captured->generation.session &&
+        current.generation.stop == captured->generation.stop &&
+        current.generation.context == captured->generation.context && current.process == captured->process &&
+        current.instance == captured->instance && current.instance_revision == captured->instance_revision &&
+        current.mappings_revision == captured->mappings_revision &&
+        current.target_revision == captured->target_revision;
+}
+
+
 static bool native_source_action(App_t *app, int pane, bool run_to, uint64_t confirmed)
 {
     if (!app->live || pane < 0 || pane >= TB_MAX_PANES || !symbol_preview(app, pane))
@@ -3028,19 +3075,17 @@ static bool native_source_action(App_t *app, int pane, bool run_to, uint64_t con
     if (row < 0 || (size_t)row >= preview.lines)
         return false;
 
+    if (app->native_source.preparing) {
+        status(app, "Exact compiled-location preparation is pending; Cancel is available in Source options.");
+        return false;
+    }
     TbSymbolPreparedFact_t *source = NULL;
     uint64_t                line   = (uint64_t)row + 1;
-    if (confirmed) {
-        TbSymbolRuntimeContext_t runtime;
-        if (!tb_session_symbol_runtime_context(app->debugger, &runtime))
-            return false;
-
-        TbGdbGeneration_t generation = runtime.generation;
-        if (app->native_source.snapshot != preview.raw.identity || app->native_source.line != line ||
-            generation.session != app->native_source.generation.session ||
-            generation.stop != app->native_source.generation.stop ||
-            generation.context != app->native_source.generation.context) {
-            status(app, "Source review is stale; cancel and select the exact current source row again.");
+    bool prepared = app->native_source.ready;
+    app->native_source.ready = false;
+    if (confirmed || prepared) {
+        if (!native_source_current(app, pane, &preview, line)) {
+            status(app, "Source selection or review is stale; select the exact current row and request again.");
             return false;
         }
         source = app->native_source.source;
@@ -3053,6 +3098,34 @@ static bool native_source_action(App_t *app, int pane, bool run_to, uint64_t con
     }
 
     uint64_t                   existing = !run_to ? tb_break_native_source_find(breaks, source, line) : 0;
+    if (!existing && !confirmed && !prepared) {
+        TbSymbolRuntimeContext_t runtime;
+        if (!native_source_context(app, &runtime)) {
+            tb_symbol_prepared_release(source);
+            status(app, "A qualified stopped native runtime profile is required; no debugger operation sent.");
+            return false;
+        }
+        TbSymbolOutcome_e outcome = tb_symbol_browser_compile_source(app->symbols.browser, (size_t)pane,
+            source, line);
+        if (outcome != TB_SYMBOL_SUCCESS) {
+            tb_symbol_prepared_release(source);
+            status(app, "Exact compiled-location preparation unavailable; no debugger operation sent.");
+            return false;
+        }
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source = source;
+        app->native_source.snapshot = preview.raw.identity;
+        app->native_source.line = line;
+        app->native_source.pane = pane;
+        app->native_source.pane_identity = app->layout.identities[pane];
+        app->native_source.run_to = run_to;
+        app->native_source.hardware = app->break_hardware;
+        app->native_source.runtime = runtime;
+        app->native_source.preparing = true;
+        status(app,
+            "Preparing exact compiled Source locations; no target access or breakpoint mutation yet.");
+        return true;
+    }
     const TbContextSnapshot_t *context  = tb_context_snapshot(tb_session_context(app->debugger));
     uint64_t                   set      = 0;
     uint64_t                   proposed = 0;
@@ -3062,7 +3135,7 @@ static bool native_source_action(App_t *app, int pane, bool run_to, uint64_t con
         .confirmed_line = confirmed,
         .options = {
             .thread   = confirmed ? app->native_source.thread : context->selected_thread,
-            .hardware = app->break_hardware,
+            .hardware = confirmed || prepared ? app->native_source.hardware : app->break_hardware,
             .run_to   = run_to
         }
     };
@@ -3077,12 +3150,14 @@ static bool native_source_action(App_t *app, int pane, bool run_to, uint64_t con
         app->native_source.pane     = pane;
         app->native_source.run_to   = run_to;
         TbSymbolRuntimeContext_t runtime;
-        if (!tb_session_symbol_runtime_context(app->debugger, &runtime)) {
+        if (!native_source_context(app, &runtime)) {
             tb_symbol_prepared_release(source);
             app->native_source.source = NULL;
             return false;
         }
-        app->native_source.generation = runtime.generation;
+        app->native_source.runtime = runtime;
+        app->native_source.hardware = request.options.hardware;
+        app->native_source.pane_identity = app->layout.identities[pane];
         (void)snprintf(app->native_source.thread, sizeof(app->native_source.thread), "%s",
                        context->selected_thread);
         page(app, NATIVE_SOURCE_REVIEW);
@@ -3090,12 +3165,17 @@ static bool native_source_action(App_t *app, int pane, bool run_to, uint64_t con
     }
 
     tb_symbol_prepared_release(source);
+    if (prepared) {
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source = NULL;
+    }
     status(
         app,
         okay
             ? existing
                   ? "Retiring exact compiled-location set; logical intent retained."
-                  : "Exact compiled-location set prepared; inspect per-member installation status in Breakpoints."
+                  : "Exact compiled-location set prepared; inspect per-member installation status "
+                    "in Breakpoints."
             : "Exact compiled locations unavailable; no name or nearby-line fallback was used.");
     return okay;
 }
@@ -5765,6 +5845,7 @@ static SymbolPane_t *symbol_pane(App_t *app, int pane)
     tb_symbol_search_defaults(&defaults);
     state->pane_identity            = app->layout.identities[pane];
     state->revision                 = 1;
+    state->bind_outcome             = TB_SYMBOL_UNSUPPORTED;
     state->draft.selected           = app->symbols.selected;
     state->draft.origin             = TB_SYMBOL_COMPANION_ORIGIN_ALL;
     state->draft.filters.kinds      = defaults.kinds;
@@ -6409,7 +6490,7 @@ static void symbol_choices(App_t *app)
                 symbol_menu_item(app, "Next path page", SYMBOL_TEXT_NEXT);
         }
         symbol_note(app, tb_symbol_browser_source_error(app->symbols.browser, (size_t)pane));
-        symbol_menu_item(app, "Cancel pending Source preview", SYMBOL_SOURCE_CANCEL);
+        symbol_menu_item(app, "Cancel pending Source work", SYMBOL_SOURCE_CANCEL);
         symbol_menu_item(app, "Retry Source backing cleanup", SYMBOL_SOURCE_CLEANUP);
         symbol_menu_item(app, "Close offline Source preview", SYMBOL_RETURN);
     } else {
@@ -6419,6 +6500,7 @@ static void symbol_choices(App_t *app)
         symbol_menu_item(app, "Selected data to Memory draft (no access)", SYMBOL_MEMORY);
         symbol_menu_item(app, "Add exact selected code breakpoint intent", SYMBOL_CODE_BREAK);
         symbol_menu_item(app, "Disassemble exact selected standalone code location", SYMBOL_CODE_VIEW);
+        symbol_menu_item(app, "Bind selected image to stopped native process (no target access)", SYMBOL_BIND);
         symbol_menu_item(app, "Edit name query (Enter commits Search)...", SYMBOL_NAME);
         symbol_menu_item(app, "Edit source-path filter (does not search)...", SYMBOL_PATH);
         char              label[160];
@@ -6746,6 +6828,7 @@ static void symbol_action(App_t *app, Control_t control)
         break;
     }
     case SYMBOL_CANCEL:
+        native_source_cancel(app, pane);
         tb_symbol_browser_cancel(app->symbols.browser, (size_t)pane);
         break;
     case SYMBOL_ARTIFACT_INFO:
@@ -6761,7 +6844,8 @@ static void symbol_action(App_t *app, Control_t control)
     case SYMBOL_WATCH:
     case SYMBOL_MEMORY:
     case SYMBOL_CODE_BREAK:
-    case SYMBOL_CODE_VIEW: {
+    case SYMBOL_CODE_VIEW:
+    case SYMBOL_BIND: {
         select_pane(app, pane);
         TbSymbolMergedView_t query;
         TbSymbolWindowView_t scope;
@@ -6785,7 +6869,9 @@ static void symbol_action(App_t *app, Control_t control)
             (TbSymbolBrowserPosition_t) {
                 .pane = (size_t)pane,
                 .item = (size_t)selected
-            }, control.value == SYMBOL_WATCH ? TB_SYMBOL_PREPARE_WATCH
+            }, control.value == SYMBOL_BIND
+                ? (row.kind == TB_SYMBOL_ENTITY_DATA ? TB_SYMBOL_PREPARE_MEMORY : TB_SYMBOL_PREPARE_DISASSEMBLY)
+                : control.value == SYMBOL_WATCH ? TB_SYMBOL_PREPARE_WATCH
                 : control.value == SYMBOL_MEMORY ? TB_SYMBOL_PREPARE_MEMORY
                 : control.value == SYMBOL_CODE_BREAK ? TB_SYMBOL_PREPARE_BREAKPOINT
                 : TB_SYMBOL_PREPARE_DISASSEMBLY);
@@ -6794,7 +6880,8 @@ static void symbol_action(App_t *app, Control_t control)
             return;
         }
         state->setup_identity = 0;
-        state->watch_target = control.value == SYMBOL_WATCH ? TB_WATCHES
+        state->watch_target = control.value == SYMBOL_BIND ? TB_SYMBOLS
+            : control.value == SYMBOL_WATCH ? TB_WATCHES
             : control.value == SYMBOL_MEMORY ? TB_MEMORY
             : control.value == SYMBOL_CODE_BREAK ? TB_BREAKPOINTS : TB_DISASSEMBLY;
         state->watch_record = row.identity;
@@ -6875,12 +6962,14 @@ static void symbol_action(App_t *app, Control_t control)
         symbol_source_request(app, NULL);
         return;
     case SYMBOL_RETURN:
+        native_source_cancel(app, pane);
         state->preview                          = false;
         app->demo.panes[pane].scroll[TB_SOURCE] = state->saved_scroll;
         app->demo.panes[pane].row[TB_SOURCE]    = state->saved_row;
         app->horizontal[pane][TB_SOURCE]        = state->saved_horizontal;
         break;
     case SYMBOL_SOURCE_CANCEL:
+        native_source_cancel(app, pane);
         tb_symbol_browser_source_cancel(app->symbols.browser, (size_t)pane);
         break;
     case SYMBOL_ARTIFACT_PREVIOUS:
@@ -6929,6 +7018,25 @@ static bool symbol_service(App_t *app)
         (void)tb_symbol_browser_step(symbols->browser);
         if (tb_gdb_now_ms() - start >= 5)
             break;
+    }
+    if (app->native_source.preparing && app->page == WORKSPACE) {
+        int pane = app->native_source.pane;
+        TbSymbolOutcome_e outcome = tb_symbol_browser_compile_outcome(symbols->browser, (size_t)pane);
+        if (outcome != TB_SYMBOL_PENDING) {
+            app->native_source.preparing = false;
+            if (outcome == TB_SYMBOL_SUCCESS) {
+                app->native_source.ready = true;
+                (void)native_source_action(app, pane, app->native_source.run_to, 0);
+                app->native_source.ready = false;
+            } else {
+                status(app, symbol_outcome(outcome));
+            }
+            if (app->page != NATIVE_SOURCE_REVIEW) {
+                tb_symbol_prepared_release(app->native_source.source);
+                app->native_source.source = NULL;
+            }
+            changed = true;
+        }
     }
     if (strcmp(symbols->status, tb_symbol_browser_status(symbols->browser)) != 0) {
         (void)snprintf(symbols->status, sizeof(symbols->status), "%s",
@@ -7010,6 +7118,24 @@ static bool symbol_service(App_t *app)
                 ++state->revision;
             changed = true;
         }
+        if (state->setup_source_pending) {
+            TbSymbolOutcome_e outcome = tb_symbol_browser_compile_outcome(symbols->browser, (size_t)i);
+            if (outcome != TB_SYMBOL_PENDING) {
+                const TbSetupNative_t *reviewed = app->setup_native_review;
+                bool current = reviewed && state->setup_identity == reviewed->id &&
+                    state->setup_revision == app->setup_native_revision;
+                bool matched = current && outcome == TB_SYMBOL_SUCCESS &&
+                    tb_setup_capture_native_match_set(app->setup, reviewed, symbols->artifacts,
+                        tb_session_breakpoints(app->debugger));
+                if (current)
+                    status(app, matched
+                        ? "Source and complete compiled set matched; Install remains explicit."
+                        : "Compiled set unavailable or differs; no partial set or installation published.");
+                state->setup_source_pending = false;
+                state->setup_identity = 0;
+                changed = true;
+            }
+        }
         if (state->watch_pending) {
             TbSymbolOutcome_e outcome = tb_symbol_browser_prepare_outcome(symbols->browser, (size_t)i);
             if (!available || historical || state->watch_query != view.query.request ||
@@ -7048,6 +7174,17 @@ static bool symbol_service(App_t *app)
                         status(app, ok
                             ? "Exact intent matched; Apply/Install remains a separate explicit action."
                             : "Selection differs or review is stale; intent remains unreassociated.");
+                        changed = true;
+                        continue;
+                    }
+                    if (state->watch_target == TB_SYMBOLS) {
+                        TbSymbolOutcome_e bound = tb_symbol_browser_bind_native(symbols->browser, (size_t)i, fact);
+                        tb_symbol_prepared_release(fact);
+                        state->watch_pending = false;
+                        state->bind_outcome = bound == TB_SYMBOL_SUCCESS ? TB_SYMBOL_PENDING : bound;
+                        status(app, bound == TB_SYMBOL_SUCCESS
+                            ? "Validating exact retained bytes and native main-image mappings; no target access."
+                            : symbol_outcome(bound));
                         changed = true;
                         continue;
                     }
@@ -7098,6 +7235,15 @@ static bool symbol_service(App_t *app)
                 state->watch_pending = false;
                 changed = true;
             }
+        }
+        TbSymbolOutcome_e binding = tb_symbol_browser_bind_outcome(symbols->browser, (size_t)i);
+        if (state->bind_outcome != binding) {
+            if (state->bind_outcome == TB_SYMBOL_PENDING && binding != TB_SYMBOL_PENDING && app->demo.pane == i)
+                status(app, binding == TB_SYMBOL_SUCCESS
+                    ? "Native main-image binding validated for this stop. Read, Go and code actions remain explicit."
+                    : symbol_outcome(binding));
+            state->bind_outcome = binding;
+            changed = true;
         }
         TbSymbolOutcome_e query   = tb_symbol_browser_query_outcome(symbols->browser, (size_t)i);
         TbSymbolOutcome_e detail  = tb_symbol_browser_detail_outcome(symbols->browser, (size_t)i);
@@ -7326,6 +7472,12 @@ static const char *symbol_unavailable(const App_t *app, Control_t control)
         return "A live debugger session is required; offline metadata does not authorize execution or reads.";
     if (!app->symbols.browser)
         return "Symbol Engine is unavailable; existing debugger workflows remain available.";
+    if (control.value == SYMBOL_BIND) {
+        TbSymbolNativeContext_t context;
+        if (!app->live || !tb_symbol_native_profiles_context(
+                tb_symbol_browser_native_profiles(app->symbols.browser), &context))
+            return "Binding requires a qualified stopped local Linux x86-64 process.";
+    }
     if (control.value == SYMBOL_SELECT)
         return NULL;
     int pane = control.pane;
@@ -7338,13 +7490,13 @@ static const char *symbol_unavailable(const App_t *app, Control_t control)
         control.value == SYMBOL_PREVIOUS || control.value == SYMBOL_NEXT ||
         control.value == SYMBOL_RECONSTRUCT || control.value == SYMBOL_SOURCE ||
         control.value == SYMBOL_MAPPING || control.value == SYMBOL_WATCH || control.value == SYMBOL_MEMORY ||
-        control.value == SYMBOL_CODE_BREAK || control.value == SYMBOL_CODE_VIEW;
+        control.value == SYMBOL_CODE_BREAK || control.value == SYMBOL_CODE_VIEW || control.value == SYMBOL_BIND;
     if (helper_operation && tb_symbol_helper_state(app->symbols.helper) != TB_SYMBOL_HELPER_READY)
         return "The helper must be ready. Restart explicitly after worker failure; no operation is retried.";
     if (control.value == SYMBOL_DETAIL || control.value == SYMBOL_PREVIOUS || control.value == SYMBOL_NEXT ||
         control.value == SYMBOL_RECONSTRUCT || control.value == SYMBOL_WATCH ||
         control.value == SYMBOL_MEMORY || control.value == SYMBOL_CODE_BREAK ||
-        control.value == SYMBOL_CODE_VIEW) {
+        control.value == SYMBOL_CODE_VIEW || control.value == SYMBOL_BIND) {
         TbSymbolMergedView_t view;
         bool historical;
         if (!tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &view, &historical) || historical)
@@ -7355,24 +7507,28 @@ static const char *symbol_unavailable(const App_t *app, Control_t control)
             return "Already at the final result window.";
         if (control.value == SYMBOL_DETAIL || control.value == SYMBOL_WATCH ||
             control.value == SYMBOL_MEMORY || control.value == SYMBOL_CODE_BREAK ||
-            control.value == SYMBOL_CODE_VIEW) {
+            control.value == SYMBOL_CODE_VIEW || control.value == SYMBOL_BIND) {
             int selected = app->demo.panes[pane].row[TB_SYMBOLS];
             if (selected < 0 || (uint64_t)selected >= view.end - view.begin)
                 return "Select a physical symbol record first.";
             if (tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING)
                 return "Wait for this pane's pending detail operation or cancel it explicitly.";
+            if (tb_symbol_browser_bind_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING)
+                return "Wait for this pane's pending binding operation or cancel it explicitly.";
         } else if (tb_symbol_browser_query_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING) {
             return "Wait for this pane's pending Search/window request or cancel it explicitly.";
         }
     }
-    if (control.value == SYMBOL_WATCH || control.value == SYMBOL_MEMORY) {
+    if (control.value == SYMBOL_WATCH || control.value == SYMBOL_MEMORY || control.value == SYMBOL_BIND) {
         size_t member;
         TbSymbolWindowView_t scope;
         TbSymbolWindowRow_t row;
         if (!tb_symbol_browser_row(app->symbols.browser, (TbSymbolBrowserPosition_t) {
             .pane = (size_t)pane,
             .item = (size_t)app->demo.panes[pane].row[TB_SYMBOLS]
-        }, &member, &scope, &row) || row.kind != TB_SYMBOL_ENTITY_DATA ||
+        }, &member, &scope, &row) ||
+            (row.kind != TB_SYMBOL_ENTITY_DATA &&
+             (control.value != SYMBOL_BIND || row.kind != TB_SYMBOL_ENTITY_FUNCTION)) ||
             row.role != TB_SYMBOL_ROLE_DEFINITION)
             return "Select an exact nonlocal data definition for native Watch intent.";
         if ((state && state->watch_pending) || app->transfer.native ||
@@ -7415,9 +7571,12 @@ static const char *action_unavailable(const App_t *app, Control_t control)
             return "Stop explicitly, then refresh review before guarded retirement.";
     }
     if (control.kind == SYMBOL_ACTION &&
-        (control.value == SYMBOL_BREAKPOINT || control.value == SYMBOL_RUN_TO) &&
-        (!app->live || !tb_break_native_source_supported(tb_session_breakpoints(app->debugger))))
-        return "Current exact compiled rows and a qualified stopped runtime profile are required.";
+        (control.value == SYMBOL_BREAKPOINT || control.value == SYMBOL_RUN_TO)) {
+        TbSymbolRuntimeContext_t current;
+        if (!app->live || !tb_break_native_source_supported(tb_session_breakpoints(app->debugger)) ||
+            !native_source_context(app, &current))
+            return "A qualified stopped native runtime profile is required for exact Source actions.";
+    }
     if (control.kind == TOOL && app->symbols.offline)
         return "Offline metadata does not authorize live debugger actions.";
     int pane = control.pane;
@@ -8250,7 +8409,7 @@ static void draw_console_review(App_t *app)
         card, 0, 4,
         "Sending an arbitrary Console command permanently disables the guarded native DSO breakpoint "
         "profile for this GDB process. Restoring eligibility requires an explicitly started fresh "
-        "frontend-configured GDB session.",
+        "frontend-configured GDB session. Symbol-bound live reads and code actions also become unavailable.",
         TB_ORANGE);
     char summary[160];
     (void)snprintf(summary, sizeof(summary), "Guarded installations: %zu | pending: %zu | command: %zu bytes",
@@ -9667,7 +9826,10 @@ static void setup_native_cancel(App_t *app)
     for (size_t i = 0; i < TB_MAX_PANES; ++i) {
         SymbolPane_t *state = app->symbols.panes[i];
         if (state && state->setup_identity) {
+            if (state->setup_source_pending)
+                tb_symbol_browser_compile_cancel(app->symbols.browser, i);
             state->watch_pending = false;
+            state->setup_source_pending = false;
             state->setup_identity = 0;
         }
     }
@@ -10610,11 +10772,34 @@ static void setup_native_action(App_t *app, Control_t control)
                                                                  app->symbols.artifacts, fact);
             tb_symbol_prepared_release(fact);
             if (ok && entry->group) {
-                bool complete = tb_setup_capture_native_match_set(app->setup, app->setup_native_review,
-                    app->symbols.artifacts, tb_session_breakpoints(app->debugger));
-                status(app, complete ? "Source and complete compiled set matched; Install remains explicit."
-                    : "Source matched; complete compiled-set matching is unavailable or differs. "
-                      "No member set or installation was published.");
+                uint64_t line = 0;
+                bool valid = true;
+                size_t members = 0;
+                for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+                    const TbSetupNative_t *member = tb_setup_capture_native_entry(app->setup, i);
+                    if (member->group != entry->group || member->kind != TB_SETUP_NATIVE_BREAKPOINT)
+                        continue;
+                    valid = valid && member->location.line &&
+                        (!line || line == member->location.line);
+                    line = member->location.line;
+                    ++members;
+                }
+                TbSymbolPreparedFact_t *matched = tb_setup_capture_native_fact(app->setup, entry->id);
+                TbSymbolOutcome_e outcome = valid && members && members <= TB_BREAK_ROWS &&
+                    !state->watch_pending && !state->setup_source_pending && matched
+                    ? tb_symbol_browser_compile_source(app->symbols.browser, (size_t)pane, matched, line)
+                    : TB_SYMBOL_UNSUPPORTED;
+                tb_symbol_prepared_release(matched);
+                if (outcome == TB_SYMBOL_SUCCESS) {
+                    state->setup_source_pending = true;
+                    state->setup_identity = entry->id;
+                    state->setup_revision = app->setup_native_revision;
+                }
+                status(app, outcome == TB_SYMBOL_SUCCESS
+                    ? "Preparing the saved exact compiled line for complete set matching; "
+                      "Install remains explicit."
+                    : "Source matched; compiled set preparation is unavailable. "
+                      "No installation was requested.");
                 return;
             }
             status(app, ok ? "Exact Source intent matched; Open/Install remains a separate explicit action."
@@ -11855,6 +12040,17 @@ static bool start_session(App_t *app)
     if (!tb_session_start(app->debugger, &config)) {
         status(app, tb_session_message(app->debugger));
         return false;
+    }
+    if (app->symbols.browser && tb_symbol_browser_native_profiles(app->symbols.browser)) {
+        tb_symbol_native_profiles_clear(tb_symbol_browser_native_profiles(app->symbols.browser));
+        tb_variables_native_adapter(tb_session_variables(app->debugger),
+            tb_symbol_native_watch_adapter(app->symbols.browser));
+        tb_memory_native_adapter(tb_session_memory(app->debugger),
+            tb_symbol_native_memory_adapter(app->symbols.browser));
+        (void)tb_code_native_adapter(tb_session_code(app->debugger),
+            tb_symbol_native_code_adapter(app->symbols.browser));
+        tb_break_native_adapter(tb_session_breakpoints(app->debugger),
+            tb_symbol_native_break_adapter(app->symbols.browser));
     }
 
     *app->session_profile = effective;
@@ -15944,6 +16140,13 @@ static size_t symbol_ui_bytes(const App_t *app)
 }
 
 
+static bool symbol_native_context(void *context, TbSymbolNativeContext_t *capture)
+{
+    const App_t *app = context;
+    return app->debugger && tb_session_symbol_native_context(app->debugger, capture);
+}
+
+
 static void initialize_symbols(App_t *app)
 {
     TbSymbolHelperConfig_t   config;
@@ -15968,6 +16171,12 @@ static void initialize_symbols(App_t *app)
     }
     if (!app->symbols.browser)
         status(app, "Symbol Engine unavailable: frontend allocation budget exhausted.");
+    else {
+        if (!tb_symbol_browser_native_context(app->symbols.browser, symbol_native_context, app))
+            status(app, "Native binding unavailable: proof ownership could not be allocated.");
+        tb_break_native_adapter(tb_session_breakpoints(app->debugger),
+            tb_symbol_native_break_adapter(app->symbols.browser));
+    }
 }
 
 
@@ -16279,13 +16488,16 @@ int tb_tui_run(bool demo)
             if (app.symbols.panes[i])
                 app.symbols.panes[i]->watch_pending = false;
         }
+        bool debugger_cleaned = app.debugger != NULL;
         if (app.debugger) {
             tb_session_close(app.debugger);
             while (tb_session_active(app.debugger)) {
                 tb_session_pump(app.debugger, 20);
                 (void)symbol_service(&app);
             }
-            (void)tb_session_destroy(app.debugger);
+            debugger_cleaned = tb_session_destroy(app.debugger);
+            if (debugger_cleaned)
+                app.debugger = NULL;
             app.live = false;
         }
         bool symbol_cleaned = shutdown_symbols(&app);
@@ -16345,7 +16557,7 @@ int tb_tui_run(bool demo)
         (void)endwin();
         delscreen(screen);
         result = input_failed || !symbol_cleaned || !app.profile || !app.profiles ||
-            !app.debugger || !app.session_profile
+            !debugger_cleaned || !app.session_profile
             ? EXIT_FAILURE
             : interrupted == 0 ? EXIT_SUCCESS
             : 128 + interrupted;
