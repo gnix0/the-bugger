@@ -11690,3 +11690,31 @@ remote/embedded binding profiles, other ABIs/backends and physical transactions
 remain unsupported or separately unverified. Offline metadata support is independent
 of those runtime limits. The STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional
 matrix remains required before merge and the planned v0.3.0 release.
+
+
+### F07 hosted Source-toggle regression correction — 2026-12-04
+
+Hosted run 47316258963 at `ea4040f` passed static analysis and fortified test-source
+compilation, but Tests stopped in `test-native-break`. The maintainer-provided
+excerpt shows the old assertion rejecting a set lookup at requested line 7 after
+explicit approval of compiled line 8. The production integration intentionally
+retains both associations so toggling the original Source row retires the same
+owned set; the newer actual-GDB model and terminal tests already exercise that
+behavior. The older controlled-peer test had not been updated with that change.
+
+The corrected test requires both lines to identify the same set after approval,
+requires neither line to identify an installation before approval, and rejects
+unrelated adjacent lines. Production code and authorization checks are unchanged.
+The complete focused managed-breakpoint harness passed in a fresh fortified build:
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/f07-ci-fix-20261204/fortified \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-native-break
+```
+
+The build/test output is retained in
+`build/f07-ci-fix-20261204/native-break-fortified.log`; the supplied failure excerpt
+and read-only hosted job metadata are retained alongside it. Passing production
+analysis remains applicable to this test-only correction. A full fresh host run
+and a new hosted Tests result remain pending; the failed hosted recipe did not
+execute later tests. No physical target was connected.

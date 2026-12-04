@@ -591,11 +591,15 @@ static void source_actions(const char *tool)
     };
     CHECK(!tb_break_native_source(fixture.breakpoints, request, &set, &proposed));
     CHECK(proposed == 8 && !traffic(&fixture, "-break-insert"));
+    CHECK(!tb_break_native_source_find(fixture.breakpoints, fixture.source, 7));
+    CHECK(!tb_break_native_source_find(fixture.breakpoints, fixture.source, 8));
     request.confirmed_line = 8;
     CHECK(tb_break_native_source(fixture.breakpoints, request, &set, &proposed));
     drain(&fixture);
     CHECK(tb_break_native_source_find(fixture.breakpoints, fixture.source, 8) == set);
-    CHECK(!tb_break_native_source_find(fixture.breakpoints, fixture.source, 7));
+    CHECK(tb_break_native_source_find(fixture.breakpoints, fixture.source, 7) == set);
+    CHECK(!tb_break_native_source_find(fixture.breakpoints, fixture.source, 6));
+    CHECK(!tb_break_native_source_find(fixture.breakpoints, fixture.source, 9));
     CHECK(tb_break_native_retire(fixture.breakpoints, set));
     drain(&fixture);
     CHECK(tb_break_native_forget(fixture.breakpoints, set));
