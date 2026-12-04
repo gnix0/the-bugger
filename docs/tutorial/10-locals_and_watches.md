@@ -10,6 +10,7 @@ Names, types and values have different availability. Seeing a name does not mean
 
 - [Read a local](#read-a-local)
 - [Add and remove a watch](#add-and-remove-a-watch)
+- [Native definitions from Symbols](#native-definitions-from-symbols)
 - [Expand a structure, array or pointer](#expand-a-structure-array-or-pointer)
 - [Inspect a C++ object](#inspect-a-c-object)
 - [Change numeric presentation](#change-numeric-presentation)
@@ -44,6 +45,26 @@ pointer->count
 The last expression requires the appropriate frame and a valid pointer. Function calls such as `variables_ready(0)`, assignments and user casts are not accepted in this field. A name can be accepted when you add it but still fail to resolve when you Read it in the current frame.
 
 Select a watch and use **Actions → Remove selected watch** to remove its root and tree. Watch definitions can be saved in a setup, but restored expressions are unread and grant no target-access permission.
+
+## Native definitions from Symbols
+
+In **Symbols**, select a data definition and choose **Options → Selected data to
+native Watch intent (no read)**. Review the exact selection and destination, then
+confirm. Watches selects the new unread row. This transfer does not evaluate an
+expression, read bytes or dereference a pointer. **Details** retains the exact
+artifact/context/record identity even when names are duplicated.
+
+Native definitions use a separate byte/scalar path; they never fall back to an
+ordinary expression. Read/Edit requires a qualified current runtime and
+representation profile. The supported local Linux x86-64 main executable uses
+[explicit image binding](07-source_and_disassembly.md#bind-a-native-main-executable). An
+unsupported type or unavailable binding remains unread with an explanation.
+Ordinary expression Watches continue to work independently.
+
+Session shutdown preserves this selection intent without live authority.
+Saved native definitions reload as unreassociated intent. Use the separate
+[matching and Apply workflow](16-profiles_and_saved_setups.md#reassociate-native-intent)
+to add an unread Watch; previous values, runtime bindings and permissions stay absent.
 
 ## Expand a structure, array or pointer
 
@@ -108,3 +129,18 @@ After an explicit fresh Read, **Actions → Edit selected integer/bool** opens t
 ## If a value is missing
 
 First verify the thread/frame and whether the line initializing the variable has executed. Then Read at a fresh stop. An optimized build may have no recoverable value; a different frame may have no variable with that name. Refreshing names cannot recreate removed storage. Treat a stale Watch as a historical observation until a new Read succeeds.
+
+## Row actions and transfers
+
+Use F2 to enter the pane, select a row, and press Shift+F10 (or right-click it).
+The menu shows Read, expansion, format, editing and relevant transfer actions;
+local `r`, `f`, `e` and `i` shortcuts follow the displayed hints. Existing key
+assignments take precedence. `i` shows complete retained details/safety without
+a read; unread/stale status remains visible in the pane.
+
+**Copy expression to Memory draft** and **Copy expression to Watch draft** use
+exact supported root definitions. Child display names are not C paths and cannot
+be transferred this way. Choose a destination explicitly; occupied Memory drafts
+are labelled for replacement. Transfer reveals the destination but performs no
+evaluation, var-create, target read or authorization. Memory Go and Watch Add/Read
+remain separate operations. Symbol-bound intent is future F07 consumer work.

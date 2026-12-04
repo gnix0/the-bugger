@@ -19,6 +19,10 @@ or switch to fullscreen when you need more room.
 and inspect the stack, local variables, and watch expressions. Expand compound values and view
 detailed call frame information.
 
+- **Browse retained artifacts:** Open linked ELF files without starting GDB, search native DWARF or
+ELF symbols, inspect exact definitions and browse recorded source. Searches and navigation never read
+the target. See [offline Symbols](docs/tutorial/07-source_and_disassembly.md#offline-symbols-and-recorded-source).
+
 - **Control execution:** Set conditional breakpoints, configure ignore counts and hardware requirements,
 and use hardware data watchpoints when supported. Execute GDB commands and inspect logs directly from
 the integrated Console.

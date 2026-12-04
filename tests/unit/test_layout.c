@@ -107,12 +107,11 @@ static void independent_columns(void)
     CHECK(memcmp(&other[1], &layout.panes[4], sizeof other[1]) == 0);
     int child = tb_layout_split(&layout, 3, TB_SPLIT_BELOW);
     CHECK(child >= 6 && tb_layout_root(&layout, child) == 3);
-    int preferred = layout.lower_height[0];
     for (int height = 9; height <= 50; ++height) {
         for (int width = 78; width <= 178; width += 10) {
             for (int focus = 0; focus < 6; ++focus) {
                 (void)tb_layout_arrange(&layout, (TbRect_t){1, 4, width, height}, focus);
-                CHECK(layout.lower_height[0] == preferred);
+                CHECK(layout.lower_height[0] == 0); /* Significant cumulative height reset. */
                 for (int i = 0; i < TB_MAX_PANES; ++i) {
                     TbRect_t r = layout.panes[i];
                     if (!r.w) { continue; }
@@ -158,8 +157,107 @@ static void independent_columns(void)
     CHECK(tb_layout_has_pane(&layout, 3) && layout.panes[child].w == widths[0]);
 }
 
+static void responsive_columns(void)
+{
+    TbLayout_t layout;
+    tb_layout_init(&layout);
+    layout.overlays = true;
+
+    /* Exact automatic transition boundaries include both one-cell gutters. */
+    for (int width = 84; width <= 128; ++width) {
+        (void)tb_layout_arrange(&layout, (TbRect_t) {1, 4, width, 30}, 0);
+        CHECK(layout.visible_count == (width < 85 ? 1 : width < 128 ? 2 : 3));
+        for (int column = 0; column < 3; ++column)
+            CHECK(!layout.widths[column] || layout.widths[column] >= 42);
+    }
+
+    const int widths[] = {80, 100, 140};
+    for (int pass = 0; pass < 3; ++pass) {
+        for (int size = 0; size < 3; ++size) {
+            for (int height = 9; height <= 38; height += 29) {
+                for (int focus = 0; focus < 6; ++focus) {
+                    int selected = focus % 3;
+                    for (int i = 0; i < 3; ++i)
+                        layout.lower_open[i] = false;
+                    (void)tb_layout_arrange(&layout, (TbRect_t) {1, 4, widths[size], height}, focus);
+                    CHECK(layout.visible_count == size + 1);
+                    int total = 0;
+                    for (int column = 0; column < 3; ++column) {
+                        bool visible = layout.widths[column] > 0;
+                        CHECK((layout.panes[column].w > 0) == visible);
+                        CHECK((layout.lower_bars[column].w > 0) == visible);
+                        CHECK(!layout.panes[column + 3].w);
+                        if (visible) {
+                            CHECK(layout.widths[column] >= 42);
+                            total += layout.widths[column];
+                        }
+                    }
+                    CHECK(layout.widths[selected] > 0 && total + size == widths[size]);
+                    layout.lower_open[selected] = true;
+                    (void)tb_layout_arrange(&layout, layout.area, selected + 3);
+                    CHECK(layout.panes[selected + 3].w == layout.widths[selected]);
+                    CHECK(!layout.lower_bars[selected].w);
+                    CHECK((layout.panes[selected].h > 0) == (height >= 15));
+                }
+            }
+        }
+    }
+
+    tb_layout_init(&layout);
+    layout.overlays = true;
+    (void)tb_layout_arrange(&layout, (TbRect_t) {1, 4, 100, 30}, 2);
+    CHECK(layout.visible_count == 2 && layout.visible_columns[0] == 1);
+    int first_width = layout.panes[1].w;
+    int hidden_weight = layout.columns[0];
+    int pair_divider = tb_layout_divider_at(&layout, layout.panes[1].x + first_width, 4);
+    CHECK(tb_layout_move_divider(&layout, pair_divider, layout.panes[1].x + first_width + 3));
+    (void)tb_layout_arrange(&layout, layout.area, 2);
+    CHECK(layout.panes[1].w == first_width + 3 && layout.columns[0] == hidden_weight);
+    (void)tb_layout_arrange(&layout, layout.area, 1);
+    CHECK(layout.visible_columns[0] == 1 && layout.panes[1].w == first_width + 3);
+
+    tb_layout_init(&layout);
+    layout.overlays = true;
+    TbRect_t area = {1, 4, 200, 50};
+    CHECK(tb_layout_arrange(&layout, area, 0));
+    int divider = tb_layout_divider_at(&layout, layout.panes[0].x + layout.panes[0].w, area.y);
+    CHECK(tb_layout_move_divider(&layout, divider, area.x + 100));
+    int ratio = layout.columns[0];
+    for (int width = 199; width > 150; --width) {
+        area.w = width;
+        CHECK(tb_layout_arrange(&layout, area, 0));
+        CHECK(layout.columns[0] == ratio);
+    }
+    area.w = 150;
+    CHECK(tb_layout_arrange(&layout, area, 0));
+    CHECK(!layout.width_adjusted && layout.columns[0] == 3333);
+    CHECK(layout.widths[2] - layout.widths[0] <= 1);
+    divider = tb_layout_divider_at(&layout, layout.panes[0].x + layout.panes[0].w, area.y);
+    CHECK(tb_layout_move_divider(&layout, divider, area.x + 55));
+    ratio = layout.columns[0];
+    for (int repeat = 0; repeat < 10; ++repeat) {
+        CHECK(tb_layout_arrange(&layout, area, 0));
+        CHECK(layout.columns[0] == ratio);
+    }
+    area.w = 145;
+    layout.lower_open[0] = true;
+    CHECK(tb_layout_arrange(&layout, area, 3));
+    divider = tb_layout_divider_at(&layout, layout.panes[3].x, layout.panes[3].y - 1);
+    CHECK(tb_layout_move_divider(&layout, divider, area.y + 39));
+    CHECK(layout.lower_height[0] == 10);
+    area.h = 40;
+    CHECK(tb_layout_arrange(&layout, area, 3));
+    CHECK(layout.lower_height[0] == 10 && layout.columns[0] == ratio);
+    area.h = 37;
+    CHECK(tb_layout_arrange(&layout, area, 3));
+    CHECK(!layout.height_adjusted && !layout.lower_height[0]);
+    CHECK(layout.panes[0].h == layout.panes[3].h && layout.columns[0] == ratio);
+}
+
+
 int main(void)
 {
+    responsive_columns();
     independent_columns();
     TbLayout_t layout;
     tb_layout_init(&layout);

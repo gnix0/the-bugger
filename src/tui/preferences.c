@@ -110,14 +110,23 @@ bool tb_preferences_load(TbPreferences_t *p)
         ok = palette < tb_theme_count();
     }
     if (ok && has_keys) {
+        size_t count = json_object_is_type(bindings, json_type_array)
+            ? json_object_array_length(bindings) : 0;
         ok = json_object_is_type(bindings, json_type_array) &&
-             json_object_array_length(bindings) == TB_BIND_COUNT;
-        for (size_t i = 0; ok && i < TB_BIND_COUNT; ++i) {
+             (count == TB_BIND_HELP || count == TB_BIND_COUNT);
+        for (size_t i = 0; ok && i < count; ++i) {
             json_object *entry = json_object_array_get_idx(bindings, i);
             int64_t      key   = json_object_get_int64(entry);
             ok = json_object_is_type(entry, json_type_int) && key >= -26 && key <= 382;
             if (ok)
                 keys[i] = (int)key;
+        }
+        /* Older assignments keep precedence over defaults for new actions. */
+        for (size_t i = count; ok && i < TB_BIND_COUNT; ++i) {
+            for (size_t j = 0; j < i; ++j) {
+                if (keys[i] && keys[i] == keys[j])
+                    keys[i] = 0;
+            }
         }
         ok = ok && tb_keybinds_valid(keys);
     }

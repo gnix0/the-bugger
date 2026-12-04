@@ -6,7 +6,13 @@ Project-owned metadata and analysis can give embedded debugging workflows precis
 identities, explicit evidence and reusable offline capabilities without moving
 live-debugger responsibilities out of GDB/MI. The first concrete subsystem is
 the [Native Symbol Engine](native-symbol-engine.md), supporting F07 and later
-consumers. Its design is accepted; implementation and acceptance remain planned.
+consumers. Its accepted foundations now include retained acquisition, native
+ELF/DWARF interpretation, bounded discovery/publication and measured capacities.
+SE11 connects those foundations to offline artifact, Symbols and Source browsing;
+its [host delivery is complete](validation.md#se11-host-delivery-closeout--2026-12-01).
+SE12 adds [inert runtime preparation and guarded binding ownership](native-symbol-engine.md#runtime-preparation-foundation-se12);
+its [host validation is complete](validation.md#se12-host-delivery-closeout--2026-12-02). Human visual review, qualified live
+consumers and overall subsystem/release acceptance remain separate gates.
 This initiative introduces no runtime dependency, prototype or public SDK.
 
 The Symbol Engine separates retained artifacts, physical records, discovery,
@@ -22,6 +28,16 @@ and scheduling. The Symbol Engine's [implementation gates](native-symbol-engine.
 [research record](validation.md#native-symbol-engine-research-and-design--2026-11-12)
 are authoritative for that subsystem. Future candidates below are research/design
 tasks, not selected architectures or promises of implementation.
+
+SE13 adds [exact native Watch intent and local scalar interpretation](native-symbol-engine.md#native-watch-implementation-se13),
+with a separately qualified byte adapter for explicit reads and reviewed edits.
+The default frontend does not yet qualify live access. Its
+[host verification is complete](validation.md#se13-host-delivery-closeout--2026-12-02);
+remaining consumers and F07 acceptance stay separate.
+
+SE14 connects exact definitions to [Memory drafts and explicit guarded Go](native-symbol-engine.md#native-memory-implementation-se14).
+Transfer remains metadata-only. Backend qualification, full host verification and
+remaining F07 acceptance are separate from the implemented draft consumer.
 
 ## Future candidates
 

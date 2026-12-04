@@ -51,8 +51,12 @@ workspace organization on November 10. The six root groups, tab discovery,
 splits, resizing and compact-terminal behavior remain the baseline for later views.
 No separate workspace redesign remains under F06.
 
-The current follow-up extends terminal-style editing bindings and Vim-like
-`dd`/`D`, preserving custom assignments; acceptance is pending. F07 follows the accepted [Native Symbol Engine foundations](#native-symbol-engine-foundations),
+The terminal editing and interaction follow-up is implemented and accepted:
+custom assignments are preserved, and keyboard content entry, selected-row actions
+and temporary dock peek share the existing interaction model. The unchanged-tree
+fortified baseline, complete analysis and test-source compilation passed on
+December 1; see the [host closeout](validation.md#ux-and-se10-host-closeout--2026-12-01).
+F07 follows the accepted [Native Symbol Engine foundations](#native-symbol-engine-foundations),
 then F08 globals/statics. Later gates include F09 Quick
 Watch, F11 register metadata/groups, F12 shareable setups, F34 peripheral/SVD
 inspection and F35 Cortex-M fault diagnosis, retaining their recorded dependencies.
@@ -64,6 +68,13 @@ remain separately scheduled.
 Physical RISC-V validation was deferred for v0.1.3. Task2.1 now records real
 RISC-V RV32 checks using ESP32-C6FH4 as the test device. Acceptance adds no new
 physical results or waiver of later release regression.
+
+The next minor release is planned as **v0.3.0**, with the Native Symbol Engine
+in place. Before merging the subsystem and preparing that release, repeat the
+[physical/native regression matrix](testing.md#every-release-regression-matrix)
+across STM32/ARM, ESP32/Xtensa and ESP32/RISC-V. Apply the same standard to all
+three, covering both the new subsystem and existing debugger functionality.
+Earlier feature validation does not replace this fresh acceptance work.
 
 ## Implementation status
 
@@ -200,18 +211,30 @@ The [accepted Symbol Engine design](native-symbol-engine.md) replaces F07's
 planned GDB-query discovery direction with bounded project-native ELF/DWARF
 metadata discovery. GDB/MI retains supported live operations. This is planned
 work: no implementation, production verification, physical validation or F07
-acceptance is established by the design decision.
+acceptance is established by the design decision. Foundation progress is recorded
+independently below. SE11 connects offline discovery to the workspace; live native
+actions and F07 acceptance remain separate.
 
 | Foundation group | Capability and consumer dependency | Status |
 |---|---|---|
-| D04 | Bounded MI rejection recovery before live integration acceptance | Planned |
-| SE01–SE03 | Checked readers/SHA-256, supervised helper and retained-artifact ownership | Planned |
-| SE04–SE08 | ELF/DWARF definitions, names, native line tables/ranges and explicit companions | Planned |
-| SE09–SE10 | Complete bounded discovery/publication and actual production sizing | Planned |
-| SE11 | Offline artifact/Symbols/Source UI; may be accepted before runtime resolution | Planned |
-| SE12–SE15 | Runtime preparation, native Watches, Memory drafts, exact Source actions and guarded Console/DSO integration | Planned |
-| SE16 | Inert native-intent setup compatibility | Planned |
-| F07 | Consumer and safety acceptance after applicable foundations | Planned; separate feature gate |
+| D04 | Bounded MI rejection recovery before live integration acceptance | Implemented for explicitly eligible Source catalogs and disassembly; [host verification complete](validation.md#d04-host-delivery-closeout--2026-12-02) |
+| SE01 | Checked readers, physical record coordinates and streaming SHA-256 | Implemented; local verification recorded; integration review pending |
+| SE02 | Supervised helper | Transport, scheduling, process supervision and lazy event-loop integration implemented; artifact/decoder operations follow in their own gates |
+| SE03 | Retained-artifact ownership | In progress: supervised acquisition, bounded reflink fallback and frontend ownership/lease/sharing components integrated; SE11 supplies explicit Open; acquisition-profile qualification remains |
+| SE04 | ELF foundation | In progress: retained-file reads, ELF records and scoped directory/symbol validation integrated with the helper; SE09/SE11 compose frontend evidence; production qualification remains |
+| SE05 | DWARF structure | In progress: bounded DWARF 4–5 headers, selected header inventories, abbreviation tables, attribute forms, selected DIE trees, reference targeting, unique attribute selection and composed string dependencies; SE06–SE09 compose semantic consumers and shared evidence |
+| SE06 | DWARF definitions and names | Complete within the documented metadata profile; [local verification and maintainer acceptance recorded](validation.md#se06-delivery-closeout--2026-11-22) |
+| SE07 | Native line tables and ranges | Complete within the documented metadata profile; [local verification and maintainer acceptance recorded](validation.md#se07-delivery-closeout--2026-11-23). Offline UI is composed by SE11; native live actions remain SE15 |
+| SE08 | Explicit debug companions | Complete within the [documented attachment/lifetime profile](native-symbol-engine.md#companion-attachment-and-lifetime-foundation-se08); [local verification and maintainer acceptance recorded](validation.md#se08-attachment-baseline-and-analyzer-closeout--2026-11-28). Search/UI integration is composed by SE09/SE11 |
+| SE09 | Complete bounded discovery/publication | Implemented within the documented metadata profile: catalogs, complete queries/windows, captured scopes/evidence, shared dispatch, atomic publication and explicit reconstruction. [Combined cancellation/resource/failure verification and maintainer acceptance recorded](validation.md#se09-delivery-closeout--2026-11-30). UI/live consumers remain separate gates |
+| SE10 | Actual production sizing | Accepted: measured bounded decoder/index/detail and frontend profiles; unchanged combined-tree baseline passed all 210 commands, complete analysis and fortified test compilation ([closeout](validation.md#ux-and-se10-host-closeout--2026-12-01)). Consumer and physical acceptance remain separate. |
+| SE11 | Offline artifact/Symbols/Source UI; may be accepted before runtime resolution | Offline implementation and host delivery complete; [215 test commands, full analysis and fortified test compilation passed](validation.md#se11-host-delivery-closeout--2026-12-01). Human visual review and release qualification remain separate. See [workflow](tutorial/07-source_and_disassembly.md#offline-symbols-and-recorded-source) |
+| SE12 | Runtime preparation | Implemented: inert exact-location facts, independently retained evidence, section/instance binding ownership and final transmission guards. [Host validation complete](validation.md#se12-host-delivery-closeout--2026-12-02); qualified live adapters and consumer acceptance remain separate. |
+| SE13 | Native Watches | Implemented: inert exact definitions, bounded scalar metadata/codec, qualified byte adapter and guarded Review/Apply/Verify consumer. [Host verification complete](validation.md#se13-host-delivery-closeout--2026-12-02). Explicit local main-image binding is integrated below; other profiles remain unqualified. |
+| SE14 | Native Memory drafts | Implemented: inert pane-local drafts, reviewed exact transfers and guarded explicit Go through a qualified adapter. [Host verification complete](validation.md#se14-host-delivery-closeout--2026-12-02). Explicit local main-image binding is integrated below; other profiles remain unqualified. |
+| SE15 | Exact Source actions and guarded Console/DSO integration | Consumer implementation and host delivery accepted; [221 commands, full analysis and fortified test compilation passed](validation.md#se15-host-delivery-closeout--2026-12-03). Backend and F07 acceptance remain separate; current main-image integration is tracked below. |
+| SE16 | Inert native-intent setup compatibility | Accepted host scope: versioned definitions, bounded capture and explicit reassociation/apply; [full host validation](validation.md#se16-host-delivery-closeout--2026-12-03) passed. Live-profile/F07 and board qualification remain separate. |
+| F07 | Consumer and safety acceptance after applicable foundations | In progress: local main-image binding, complete Source preparation and real native consumers implemented; final host validation and physical acceptance pending. Other runtime profiles remain unsupported. |
 
 The [detailed gate table](native-symbol-engine.md#implementation-gates-and-dependencies)
 defines objectives, prerequisites and failure/verification boundaries. Foundations
@@ -348,7 +371,7 @@ the native/STM32/Xtensa/RISC-V regression gate.
 | F27 / v0.7.x | Explicit software watchpoints; never silent fallback. | Selection/cancel/thread limits/overhead. | Opt in and see correct results and limits. |
 | F28 / v0.7.x | Set Next/change PC and Force Return; distinct explicit actions, not Run to Selected/Step Out. | Support/confirmation/context invalidation/result state. | Verify on disposable fixtures. |
 | F29 / v0.7.x | Capability-dependent Live Watch after backend-specific non-halting acquisition and safe-region evidence; unknown/MMIO needs deliberate bounded authorization. | Rate/loss/staleness/disconnect/no hidden stop-resume. | Monitor running supported target; unsupported remains honest. |
-| F30 / v0.8.x | Auto after proven safe bounded discovery; M11 complete-footprint authorization before value requests, no invented statement precision. | Relevance/unavailable/side-effect rejection/performance. | Useful relevant expressions evaluated safely. |
+| F30 / v0.8.x | Auto after proven safe bounded discovery; M11 complete-footprint authorization before value requests, no invented statement precision. [Post-F07 review](#eligible-automatic-native-inspection-and-coordinated-refresh-f30) covers native eligibility, maps, explicit batches and coordinated scheduling. | Relevance/unavailable/side-effect rejection/performance. | Useful relevant expressions evaluated safely. |
 | F31 / v0.6.x | Dedicated RTOS inspectors after F06 and M15/M17; one documented kernel/version/port at a time, bounded corruption-safe reads and context capabilities. | Kernel layouts/missing symbols/version errors/corrupt lists. | Real tasks/objects and selected task context agree. |
 | F32 / v0.7.x | Tiled terminal-cell value plots after suitable F13–F16 or F29 acquisition. | Bounds/time/sample indices/gaps/scales/resize. | Known changing data plotted with timing/loss visible, no oscilloscope accuracy claim. |
 | F33 / v0.6.x | Multi-image controls after M15 image identity/relocation; explicit bootloader/application mappings, separate symbol loading from programming. | Relocation/overlap/duplicate symbols/removal/breakpoints. | Correct bootloader/application image inspection. |
@@ -425,3 +448,139 @@ and acquisition backends receive scoped design review at their gates; unresolved
 choices are not implementation requirements. Core dumps/reverse debugging, a full native
 terminal emulator, IDE/toolchain integration and marketplaces are not added by
 this roadmap. Additional architecture/platform claims need actual validation.
+
+## Native workflow follow-up after Symbols Explorer
+
+The following work is scheduled **after F07 Symbols Explorer is complete**.
+These are investigations and independently reviewed feature scopes, not new
+capabilities in the interaction update. Existing native launch, context,
+inspection and event handling remain in use. F07 completion does not itself
+approve an automatic-access policy or platform port.
+
+### Eligible automatic native inspection and coordinated refresh (F30)
+
+The current variables adapter can authorize automatic reads only with a complete
+expression-footprint and ordinary-region proof; the default adapter supplies no
+such proof. Memory retains explicit Go/Refresh. Extend F30's investigation to a
+capability-driven native policy for eligible Locals, Watches and Memory, sharing
+context/evidence infrastructure rather than scattering operating-system checks.
+The intended benefit is useful values after a step or breakpoint and ordinary
+process-memory navigation without repeated consent for each eligible operation.
+
+Research backend and mapping evidence, expression execution hazards, volatile
+storage, device mappings, shared or externally modified memory, inaccessible
+ranges and mapping changes. Readability alone cannot prove absence of side
+effects. Eligibility must bind to process/session, mapping revision, stop,
+thread and frame; restart, resume and context changes invalidate dependent work.
+Embedded reads and MMIO keep their existing policies. Future native platforms,
+including macOS, should reuse these contracts; no port is included here.
+
+Refresh design must coordinate stop-event demand across panes: coalesce duplicate
+requests, prioritize visible inspection, bound queues/bytes, cancel or reject
+obsolete work on resume/context changes and retain explicit Refresh. Rapid steps
+must not publish a previous stop's or frame's values. Validate eligible and denied
+footprints, mapping races, latency, saturation, partial failure and cancellation
+with recorded outgoing traffic. Scheduling may also serve explicit embedded
+operations without introducing embedded polling. Review policy and scheduler
+boundaries separately before implementation.
+
+### Deliberate Read Visible for Locals and Watches (F30)
+
+Existing Read samples one selected root; expanding children is a separate
+operation. Plan a user-initiated batch over a captured set of currently visible
+eligible roots, reusing the same footprint, region and generation checks as
+individual reads. A batch grants no general expression permission and does not
+expand pointers or authorize excluded rows. Define duplicate-root handling,
+per-row denied/unsupported results, partial completion, cancellation and bounded
+request/byte budgets before implementation. Thread/frame changes or resume must
+invalidate unfinished work. Verify partial success, stale completions, resource
+exhaustion and zero automatic embedded reads. Share scheduling with the native
+refresh investigation while retaining distinct consent policies.
+
+### Reviewed session RAM profiles (F12/F34)
+
+F12 already covers shareable reviewed profiles; F34 covers hardware descriptions
+and deliberate peripheral inspection. Temporary Memory declarations and the
+narrow STM32 SRAM evidence review already exist. Investigate reusable expected
+ordinary-RAM declarations within those profile workflows, reviewed in Session
+Review before granting a supported session capability.
+
+Separate a profile's claim, validated target compatibility, evidence of region
+properties and explicit consent. Define provenance, address width/bounds,
+overlap/conflict rejection, permitted read/write operations, authorization
+lifetime, reset/reconnect/session invalidation and target identity. MMIO remains
+separate; a description or SVD never proves ordinary storage or grants access.
+Implementation needs profile schema/migration, review and policy integration;
+validate changed/mismatched hardware, conflicting regions, stale consent and
+independent read/write authorization before acceptance.
+
+### Native process maps (F30 and F07 consumers)
+
+Memory currently uses bounded adapter region evidence, not a process-map browser.
+Research structured backend/OS mapping sources and their freshness guarantees.
+The proposed view would identify a pointer's module or mapped range and permit
+inert navigation to stack, heap, anonymous, executable and library mappings,
+showing permissions and classification provenance. Device/file/shared mappings
+must remain distinguishable from proven ordinary storage; permissions alone do
+not establish safe inspection. Define platform adapter boundaries and map
+revision invalidation before implementing UI or using maps for F30 eligibility.
+Test unmapped/inaccessible addresses, remapping/unload/restart races, incomplete
+backend information and transfers to Memory/Disassembly/F07 without reads.
+
+### Native launch, attachment and inferior input (F12/F17)
+
+Launch/attach, structured arguments, working directory, environment, retained
+stdout/stderr, an owned output PTY and reusable connection profiles already exist.
+Attach retains existing process stdio; launched-session close terminates the
+owned inferior, while attached-session close detaches/resumes it. No Reset/Restart
+action or interactive inferior input is claimed. F17 remains the deferred bounded
+PTY line-input scope, with no full terminal emulator or renewed priority implied.
+
+After F07, review concrete gaps in stdin/EOF, inferior-terminal separation,
+explicit detach versus terminate, restart with the same reviewed configuration
+and reusable launch setup. Keep inferior input separate from Console commands
+and the frontend terminal; preserve launch/attach ownership through failures.
+Validate interactive fixtures, quoting/cwd/env, output floods, EOF, terminal
+restoration, detach survival and explicit restart/termination before extending
+supported workflows. This review does not add multi-inferior F46 work.
+
+### Native thread and frame workflows (F23/context)
+
+Threads and Call Stack already support selection, paging, cached details and
+explicit argument reads. Selected inspection context is distinct from the
+stopped execution context; caller selection does not change the PC. Build on
+that model when reviewing discoverability, preserved per-thread inspection and
+cross-pane navigation. F23's thread-specific stops require backend-usable IDs and
+lifetimes; RTOS tasks remain a separate dependency.
+
+Any automatic refresh must capture the selected thread/frame and reject results
+from previous selections. Evaluate backend-supported thread execution controls
+independently from inspection selection. Validate concurrent creation/exit,
+selection races, partial stacks, stepping while inspecting a caller and source,
+register and variable correspondence. Do not create another context subsystem.
+
+### Execution events and signal policy (F24/F25)
+
+The existing session already records stop reasons, process exit, signal and
+breakpoint events; context handles thread lifecycle, and library events do not
+establish native runtime-symbol bindings. Review whether concise global status,
+Console details and relevant actions sufficiently distinguish signal stops,
+exceptions, watch/catchpoints, thread changes and shared-library lifecycle.
+Extend F24 only for qualified backend/runtime events. F25 remains an explicitly
+reviewed signal stop/print/pass policy UI, not silent signal-delivery changes.
+Validate event ordering, unknown reasons, process exit/status, backend errors and
+preservation of execution semantics. Presentation must reuse existing status/log
+mechanisms rather than duplicate permanent indicators.
+
+### Native modules and shared libraries (F07/F08)
+
+Inspect the **completed** F07 implementation before designing deeper integration.
+The accepted engine already separates physical symbols, runtime instances,
+mapping evidence, guarded breakpoint installations and access authorization.
+Evaluate module-scoped browsing, module-at-address, ASLR/relocation, load/unload,
+missing debug information and source substitutions through those contracts.
+Source, Disassembly, Memory and Watches must consume the same resolution facts;
+transferring intent remains separate from resolving or accessing it. Define any
+remaining consumer gaps after that inspection, then validate repeated loads,
+unload races, ambiguous instances, missing companions and inert cross-pane
+navigation. No second symbol resolver or early Symbols UI is introduced now.

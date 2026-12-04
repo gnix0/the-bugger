@@ -131,7 +131,7 @@ int main(int argc, char **argv)
         CHECK(memcmp(term.cells[form_y] + form_x, "Mode", 4) == 0);
         CHECK(test_terminal_dialog_find(&term, "Review remote session", "Connect", NULL, NULL));
         test_terminal_click(&term, "[ Connect ]");
-        test_terminal_expect(&term, "LIVE REMOTE");
+        test_terminal_expect(&term, "Connect to GDB server");
         test_terminal_expect(&term, "LIVE | Stopped");
         test_terminal_expect(&term, "assembly: selected frame");
         CHECK(!test_terminal_find(&term, "Code range unknown", NULL, NULL));
@@ -155,7 +155,7 @@ int main(int argc, char **argv)
         CHECK(!test_terminal_find(&term, "End of available", NULL, NULL));
         test_terminal_expect(&term, "Memory");
         test_terminal_resize(&term, 28, 110);
-        test_terminal_expect(&term, "LIVE REMOTE");
+        test_terminal_expect(&term, "Connect to GDB server");
         const char *stress = getenv("TB_RENDER_STRESS_SECONDS");
         if (stress) {
             char *end; long seconds = strtol(stress, &end, 10);
@@ -169,7 +169,8 @@ int main(int argc, char **argv)
                 test_terminal_send(&term, "2"); /* Select its pane in compact rendering too. */
                 test_terminal_click(&term, rounds % 2 ? "Disassembly" : "Call Stack");
                 test_terminal_resize(&term, 44, 140);
-                test_terminal_expect(&term, "LIVE REMOTE"); test_terminal_expect(&term, "Registers");
+                test_terminal_expect(&term, "Connect to GDB server");
+                test_terminal_expect(&term, "Registers");
                 test_terminal_expect(&term, "Memory"); test_terminal_expect(&term, "Console");
                 test_terminal_resize(&term, 28, 110);
                 test_terminal_expect(&term, rounds % 2 ? "Disassembly" : "Call Stack");

@@ -59,16 +59,16 @@ static void pane_click(const char *label, int column)
             right = (int)(menus[column] - term.cells[row]) + 3;
         }
         for (int row = header; header >= 0 && row < term.rows - 2; ++row) {
-            const char *found = strstr(term.cells[row] + left, label);
+            const char *found = strstr(term.cells[row] + left, strcmp(label, "Address") == 0 ? "Go" : label);
             if (found && found - term.cells[row] < right) {
-                x = (int)(found - term.cells[row]); y = row;
+                x = strcmp(label, "Address") == 0 ? left + 1 : (int)(found - term.cells[row]); y = row;
                 /* Address also labels the data columns: use its first match.
                  * Footer actions use the last match, after body hints such as
                  * "Use the gutter or Manage" in an empty breakpoint list. */
                 if (strcmp(label, "Address") == 0) { break; }
             }
         }
-        if (x >= 0) { click(x + (strcmp(label, "Address") == 0 ? 8 : 1), y); return; }
+        if (x >= 0) { click(x + 1, y); return; }
         test_terminal_pump(&term, 20);
     } while (now() < until);
     fprintf(stderr, "Missing lower pane %d control: %s\n", column, label); CHECK(false);
@@ -99,7 +99,7 @@ int main(int argc, char **argv)
     menu_click("Review session"); menu_click("Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     for (int i = 0; i < 3; ++i) { test_terminal_lower(&term, i, true); }
-    menu_click("Command"); test_terminal_send(&term, "start\r");
+    test_terminal_click_input(&term, "Send"); test_terminal_send(&term, "start\r"); test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "LIVE | registers");
     pane_click("Watches", 1); pane_click("+ Watch", 1);
     test_terminal_expect(&term, "Add watch expression"); test_terminal_send(&term, "watched_value\r");

@@ -59,8 +59,15 @@ typedef struct {
     int            minimum_columns[3];
     int            minimum_rows[2];
     bool           tiled;
+    int            visible_columns[3];
+    int            visible_count;
+    int            width_reference;
+    int            height_reference;
+    bool           width_adjusted;
+    bool           height_adjusted;
+    bool           equal_heights;
     /* Lower roots share their columns with the primary roots. Preferred heights
-     * and split trees survive minimization and temporary terminal clamping. */
+     * and split trees survive minimization and minor terminal clamping. */
     bool     overlays;
     bool     lower_open[3];
     int      lower_height[3];

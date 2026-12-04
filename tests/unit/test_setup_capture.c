@@ -44,11 +44,37 @@ int main(void)
     CHECK(tb_layout_split(&layout, 0, TB_SPLIT_RIGHT) == added);
     CHECK(CAPTURE() && tb_setup_capture_current(c)->panes[added].id != pane_id);
     CHECK(tb_setup_capture_current(c)->panes[0].id == original);
-    TbSetupCapture_t *skipped = tb_setup_capture_create(tb_setup_capture_current(c)); CHECK(skipped);
+    TbSetup_t *with_native = malloc(sizeof(*with_native));
+    CHECK(with_native);
+    *with_native = *tb_setup_capture_current(c);
+    with_native->native_count = 1;
+    with_native->native[0] = (TbSetupNative_t) {
+        .id             = with_native->next_id++,
+        .kind           = TB_SETUP_NATIVE_WATCH,
+        .label          = "Hidden native definition",
+        .artifact_bytes = 128,
+        .origin         = "/never-opened/native.elf",
+        .record = {
+            .kind    = 1,
+            .section = 2,
+            .offset  = 1
+        },
+        .location = {
+            .kind    = 2,
+            .section = 5,
+            .bytes   = 4
+        }
+    };
+    memset(with_native->native[0].digest, 'a', 64);
+    with_native->native[0].digest[64] = 0;
+    TbSetupCapture_t *skipped = tb_setup_capture_create(with_native);
+    CHECK(skipped);
     while (tb_variables_definitions(variables)) { CHECK(tb_variables_remove(variables, 0)); }
     CHECK(tb_setup_capture_update(skipped, &layout, &workspace, code, memory, variables, breaks, expressions));
     CHECK(tb_setup_capture_current(skipped)->watch_count == 0 && tb_setup_capture_dirty(skipped));
+    CHECK(tb_setup_capture_native_count(skipped) == 0);
     tb_setup_capture_destroy(skipped);
+    free(with_native);
     char oversized[257]; memset(oversized, 'x', sizeof oversized - 1); oversized[sizeof oversized - 1] = 0;
     expressions[3] = oversized; CHECK(!CAPTURE());
     CHECK(strcmp(tb_setup_capture_current(c)->panes[3].memory_expression, "&mmio_word") == 0);

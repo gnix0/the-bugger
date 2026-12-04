@@ -12,6 +12,21 @@
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <time.h>
+
+int __real_clock_gettime(clockid_t clock_id, struct timespec *value);
+int __wrap_clock_gettime(clockid_t clock_id, struct timespec *value);
+
+static time_t clock_shift;
+
+int __wrap_clock_gettime(clockid_t clock_id, struct timespec *value)
+{
+    int result = __real_clock_gettime(clock_id, value);
+    if (!result && clock_id == CLOCK_MONOTONIC)
+        value->tv_sec += clock_shift;
+    return result;
+}
+
 
 typedef struct {
     TbGdb_t *gdb;
@@ -20,6 +35,7 @@ typedef struct {
     size_t cookies_count;
     bool command_error, killed, term, unexpected_exit, oversized, fallback;
     size_t echo_bytes;
+    size_t rejected;
 } Observer;
 
 static void emit(void *context, const TbGdbEvent_t *event)
@@ -35,6 +51,10 @@ static void emit(void *context, const TbGdbEvent_t *event)
         if (bytes != NULL) { observer->echo_bytes = (size_t)strtoul(bytes->string.data, NULL, 10); }
         break;
     case TB_GDB_STALE: ++observer->stale; break;
+    case TB_GDB_REJECTED:
+        CHECK(event->record == NULL && event->token != 0 && event->status == EOVERFLOW);
+        ++observer->rejected;
+        break;
     case TB_GDB_TIMEOUT: ++observer->timeouts; break;
     case TB_GDB_CANCELLED: ++observer->cancelled; break;
     case TB_GDB_DIAGNOSTIC:
@@ -398,10 +418,310 @@ static void resources(const char *peer)
     puts("PASS M04 repeated lifecycle, descriptor isolation/exhaustion, literal paths, closed stdio and unrelated child survival");
 }
 
+
+static bool dispatch_allowed(void *context)
+{
+    return *(bool *)context;
+}
+
+
+static void dispatch_guards(const char *peer)
+{
+    Observer observer = create();
+    start(&observer, peer, "normal");
+    bool allowed = false;
+    size_t replies = observer.replies;
+    CHECK(!tb_gdb_request_guarded(observer.gdb, "-echo", NULL, 0, TB_GDB_SESSION, 17, 1500,
+                                  NULL, dispatch_allowed, &allowed));
+    CHECK(!tb_gdb_pending(observer.gdb));
+    allowed = true;
+    CHECK(tb_gdb_request_guarded(observer.gdb, "-echo", NULL, 0, TB_GDB_SESSION, 18, 1500,
+                                 NULL, dispatch_allowed, &allowed));
+    allowed = false;
+    pending_done(&observer);
+    CHECK(observer.stale == 1 && observer.replies == replies);
+    allowed = true;
+    CHECK(tb_gdb_request_guarded(observer.gdb, "-echo", NULL, 0, TB_GDB_SESSION, 19, 1500,
+                                 NULL, dispatch_allowed, &allowed));
+    pending_done(&observer);
+    CHECK(observer.replies == replies + 1);
+    destroy(&observer);
+    puts("PASS admission and final transmission guards reject revoked operations without sending commands");
+}
+
+static void rejection_history_pin(const char *peer)
+{
+    Observer observer = create();
+    start(&observer, peer, "reject-pressure");
+    CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                    TB_GDB_SESSION, 900, 50, NULL));
+    pending_done(&observer);
+    CHECK(observer.timeouts == 1);
+    clock_shift += 59;
+    CHECK(tb_gdb_request(observer.gdb, "-recovery-prefix", NULL, 0,
+                         TB_GDB_SESSION, 901, 50, NULL));
+    pending_done(&observer);
+    CHECK(observer.timeouts == 2);
+    clock_shift += 2;
+
+    for (unsigned i = 0; i < TB_GDB_RETIRED_RESULTS - 1; ++i) {
+        CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                        TB_GDB_SESSION, i + 1, 200, NULL));
+        if (tb_gdb_pending(observer.gdb) == TB_GDB_MAX_PENDING)
+            pending_done(&observer);
+    }
+    pending_done(&observer);
+    CHECK(observer.timeouts == TB_GDB_RETIRED_RESULTS + 1);
+    CHECK(!tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                     TB_GDB_SESSION, 902, 1000, NULL));
+    request(&observer, "-release", TB_GDB_SESSION, 903);
+    pending_done(&observer);
+    CHECK(observer.replies == 1 && !observer.rejected && tb_gdb_state(observer.gdb) == TB_GDB_READY);
+    request(&observer, "-echo", TB_GDB_SESSION, 904);
+    pending_done(&observer);
+    CHECK(observer.replies == 2);
+    destroy(&observer);
+}
+
+
+static void rejection_recovery(const char *peer)
+{
+    const char *modes[] = {"reject-bytes", "reject-values", "reject-held", "reject-pinned",
+                           "reject-malformed", "reject-async", "reject-unknown", "reject-truncated",
+                           "reject-bytes", "reject-held"};
+    for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); ++i) {
+        Observer observer = create();
+        start(&observer, peer, modes[i]);
+        bool late = i == 2 || i == 3;
+        bool safe = i < 4;
+        CHECK(!tb_gdb_request_rejectable(observer.gdb, "-exec-continue", NULL, 0,
+                                         TB_GDB_SESSION, 901, 3000, NULL));
+        if (i == 8) {
+            CHECK(tb_gdb_request(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                  TB_GDB_SESSION, 902, 3000, NULL));
+        } else {
+            CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                            TB_GDB_SESSION, 902, late || i == 9 ? 50 : 3000, NULL));
+        }
+        pending_done(&observer);
+        if (late || i == 9) {
+            CHECK(observer.timeouts == 1 && !observer.rejected);
+            if (i == 9)
+                clock_shift += 61;
+            request(&observer, "-release", TB_GDB_SESSION, 903);
+            pending_done(&observer);
+        }
+        if (safe) {
+            CHECK(observer.rejected == (size_t)!late);
+            CHECK(tb_gdb_state(observer.gdb) == TB_GDB_READY && !observer.cancelled);
+            request(&observer, "-echo", TB_GDB_SESSION, 904);
+            pending_done(&observer);
+            CHECK(observer.replies == (late ? 2U : 1U));
+        } else {
+            pump_until(&observer, TB_GDB_DISCONNECTED, 3000);
+            CHECK(!observer.rejected && !observer.replies && observer.diagnostics);
+        }
+        destroy(&observer);
+    }
+
+    Observer observer = create();
+    start(&observer, peer, "reject-small");
+    for (unsigned i = 0; i < TB_GDB_RETIRED_RESULTS * 2; ++i) {
+        CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                        TB_GDB_SESSION, i + 1, 3000, NULL));
+        pending_done(&observer);
+    }
+    CHECK(observer.replies == TB_GDB_RETIRED_RESULTS * 2 && !observer.timeouts);
+    destroy(&observer);
+
+    observer = create();
+    start(&observer, peer, "reject-consumed");
+    CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                    TB_GDB_SESSION, 998, 3000, NULL));
+    pending_done(&observer);
+    CHECK(observer.replies == 1);
+    request(&observer, "-release", TB_GDB_SESSION, 999);
+    pump_until(&observer, TB_GDB_DISCONNECTED, 3000);
+    CHECK(observer.replies == 1 && !observer.rejected && observer.cancelled == 1);
+    destroy(&observer);
+
+    observer = create();
+    start(&observer, peer, "reject-held");
+    for (unsigned i = 0; i < TB_GDB_RETIRED_RESULTS; ++i) {
+        CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                        TB_GDB_SESSION, i + 1, 200, NULL));
+        if (tb_gdb_pending(observer.gdb) == TB_GDB_MAX_PENDING)
+            pending_done(&observer);
+    }
+    pending_done(&observer);
+    CHECK(observer.timeouts == TB_GDB_RETIRED_RESULTS);
+    CHECK(!tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                     TB_GDB_SESSION, 999, 3000, NULL));
+    CHECK(!tb_gdb_pending(observer.gdb));
+    request(&observer, "-echo", TB_GDB_SESSION, 1000);
+    pending_done(&observer);
+    clock_shift += 60;
+    CHECK(tb_gdb_request_rejectable(observer.gdb, "-file-list-exec-source-files", NULL, 0,
+                                    TB_GDB_SESSION, 1001, 50, NULL));
+    pending_done(&observer);
+    CHECK(observer.replies == 1 && observer.timeouts == TB_GDB_RETIRED_RESULTS + 1);
+    destroy(&observer);
+    puts("PASS explicit bounded rejection, command-specific failure, late/pinned correlation, "
+         "fatal unsafe cases and history saturation/expiry");
+}
+
+
+typedef struct {
+    TbGdbGuardInventory_t inventory;
+    unsigned             begins;
+} GuardFixture_t;
+
+static TbGdbGuardInventory_t guard_view(void *context)
+{
+    return ((GuardFixture_t *)context)->inventory;
+}
+
+
+static bool guard_dispatch(void *context)
+{
+    const GuardFixture_t *fixture = context;
+    return !fixture->inventory.fenced && !fixture->inventory.uncertain;
+}
+
+
+static bool guard_begin(void *context, uint64_t revision)
+{
+    GuardFixture_t *fixture = context;
+    if (fixture->inventory.revision != revision || fixture->inventory.uncertain)
+        return false;
+
+    fixture->inventory.fenced = true;
+    ++fixture->inventory.revision;
+    ++fixture->begins;
+    return true;
+}
+
+
+static void console_policy(const char *peer)
+{
+    Observer observer = create();
+    start(&observer, peer, "normal");
+    tb_gdb_guard_configured(observer.gdb);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_QUALIFIED);
+    const char *args[] = {"console", "echo arbitrary"};
+    CHECK(!tb_gdb_request(observer.gdb, "-interpreter-exec", args, 2,
+                          TB_GDB_SESSION, 991, 1000, NULL));
+    CHECK(!tb_gdb_cli_request(observer.gdb, (TbGdbCliCommand_t) {
+        .kind  = TB_GDB_CLI_ARBITRARY,
+        .first = "echo arbitrary"
+    }, TB_GDB_SESSION, 991, 1000, NULL));
+    CHECK(tb_gdb_cli_request(observer.gdb, (TbGdbCliCommand_t) {
+        .kind   = TB_GDB_CLI_SOURCE_SET,
+        .first  = "/compiled path",
+        .second = "/local path"
+    }, TB_GDB_SESSION, 991, 1000, NULL));
+    pending_done(&observer);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_QUALIFIED);
+
+    request(&observer, "-hold", TB_GDB_SESSION, 992);
+    CHECK(tb_gdb_console_review(observer.gdb, "echo reviewed"));
+    TbGdbConsoleView_t view = tb_gdb_console_view(observer.gdb);
+    CHECK(view.state == TB_GDB_CONSOLE_REVIEW && !strcmp(view.command, "echo reviewed"));
+    CHECK(tb_gdb_pending(observer.gdb) == 1 && !observer.cancelled);
+    tb_gdb_console_cancel(observer.gdb);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_QUALIFIED);
+    CHECK(tb_gdb_pending(observer.gdb) == 1 && !observer.cancelled);
+    request(&observer, "-release", TB_GDB_SESSION, 993);
+    pending_done(&observer);
+
+    CHECK(tb_gdb_console_review(observer.gdb, "echo reviewed"));
+    view = tb_gdb_console_view(observer.gdb);
+    tb_gdb_context_changed(observer.gdb);
+    CHECK(tb_gdb_console_view(observer.gdb).state == TB_GDB_CONSOLE_STALE);
+    CHECK(!tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(tb_gdb_console_review(observer.gdb, "echo reviewed"));
+    view = tb_gdb_console_view(observer.gdb);
+    CHECK(tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+    CHECK(!tb_gdb_pending(observer.gdb));
+    tb_gdb_console_cancel(observer.gdb);
+    tb_gdb_guard_configured(observer.gdb);
+    CHECK(!tb_gdb_guard_reconciled(observer.gdb));
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+
+    CHECK(tb_gdb_reserve(observer.gdb, 999));
+    CHECK(tb_gdb_console_review(observer.gdb, "echo enqueue failure"));
+    view = tb_gdb_console_view(observer.gdb);
+    CHECK(tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(!tb_gdb_console_send(observer.gdb, view.identity, 1, 1000, NULL));
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+    tb_gdb_release(observer.gdb, 999);
+    destroy(&observer);
+
+    observer = create();
+    start(&observer, peer, "normal");
+    tb_gdb_guard_configured(observer.gdb);
+    GuardFixture_t fixture = {
+        .inventory = {
+            .revision  = 1,
+            .installed = 2,
+            .pending   = 1
+        }
+    };
+    CHECK(tb_gdb_guard_hooks(observer.gdb, (TbGdbGuardHooks_t) {
+        .view    = guard_view,
+        .begin   = guard_begin,
+        .dispatch = guard_dispatch,
+        .context = &fixture
+    }));
+    request(&observer, "-run", TB_GDB_SESSION, 994);
+    pending_done(&observer);
+    CHECK(tb_gdb_state(observer.gdb) == TB_GDB_RUNNING);
+    CHECK(tb_gdb_console_review(observer.gdb, "echo running"));
+    view = tb_gdb_console_view(observer.gdb);
+    CHECK(!tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(!fixture.begins && !fixture.inventory.fenced && !tb_gdb_pending(observer.gdb));
+    CHECK(tb_gdb_state(observer.gdb) == TB_GDB_RUNNING);
+    request(&observer, "-stop", TB_GDB_SESSION, 995);
+    pending_done(&observer);
+    CHECK(tb_gdb_console_review(observer.gdb, "echo stopped"));
+    view = tb_gdb_console_view(observer.gdb);
+    ++fixture.inventory.revision;
+    CHECK(!tb_gdb_console_approve(observer.gdb, view.identity) && !fixture.begins);
+    CHECK(tb_gdb_console_review(observer.gdb, "echo stopped"));
+    view = tb_gdb_console_view(observer.gdb);
+    CHECK(tb_gdb_console_approve(observer.gdb, view.identity));
+    CHECK(fixture.begins == 1 && fixture.inventory.fenced);
+    CHECK(tb_gdb_console_view(observer.gdb).state == TB_GDB_CONSOLE_RETIRING);
+    CHECK(!tb_gdb_console_send(observer.gdb, view.identity, 1, 1000, NULL));
+    fixture.inventory.pending = 0;
+    fixture.inventory.installed = 3;
+    tb_gdb_console_advance(observer.gdb);
+    CHECK(tb_gdb_console_view(observer.gdb).state == TB_GDB_CONSOLE_RETIRING);
+    fixture.inventory.installed = 0;
+    tb_gdb_console_advance(observer.gdb);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+    CHECK(tb_gdb_console_send(observer.gdb, view.identity, 1, 1000, NULL));
+    size_t replies = observer.replies;
+    size_t stale = observer.stale;
+    fixture.inventory.installed = 1;
+    pending_done(&observer);
+    CHECK(observer.replies == replies && observer.stale == stale + 1);
+    CHECK(tb_gdb_guard_state(observer.gdb) == TB_GDB_GUARD_DISQUALIFIED);
+    destroy(&observer);
+    puts("PASS centralized CLI provenance, exact cancellable review, stale state, running refusal, "
+         "retirement fencing and irreversible Console qualification");
+}
+
+
 int main(int argc, char *argv[])
 {
     CHECK(argc == 2);
     CHECK(tb_gdb_create(NULL, NULL) == NULL && tb_gdb_destroy(NULL));
+    console_policy(argv[1]);
+    rejection_history_pin(argv[1]);
+    rejection_recovery(argv[1]);
+    dispatch_guards(argv[1]);
     reservation(argv[1]); normal(argv[1]); timeouts(argv[1]); startup_failures(argv[1]);
     transport_failures(argv[1]); pressure(argv[1]); interruptions(argv[1]); resources(argv[1]);
     CHECK(unsetenv("TB_FAKE_MODE") == 0);

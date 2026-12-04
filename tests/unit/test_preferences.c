@@ -57,6 +57,17 @@ int main(void)
     keys[TB_BIND_INTO] = 6; CHECK(!tb_preferences_save_keys(&first, keys));
     keys[TB_BIND_INTO] = -17; CHECK(!tb_preferences_save_keys(&first, keys));
     CHECK(tb_preferences_load(&second) && second.keys[TB_BIND_INTO] == 11);
+    /* Thirty-entry saved maps retain every old binding, including a new-key conflict. */
+    json_object *old = json_object_from_file(second.path); CHECK(old);
+    json_object *old_keys = json_object_object_get(old, "keys"); CHECK(old_keys);
+    CHECK(json_object_array_del_idx(old_keys, TB_BIND_HELP, 4) == 0);
+    CHECK(json_object_array_put_idx(old_keys, TB_BIND_CONTINUE, json_object_new_int(1)) == 0);
+    write_file(first.path, json_object_to_json_string(old)); json_object_put(old);
+    CHECK(tb_preferences_load(&first) && first.keys[TB_BIND_CONTINUE] == 1);
+    CHECK(first.keys[TB_BIND_HELP] == 0 && first.keys[TB_BIND_CONTENT] == 2 &&
+          first.keys[TB_BIND_ROW_MENU] == 22 && first.keys[TB_BIND_PEEK] == 4);
+    CHECK(tb_preferences_save_keys(&first, first.keys));
+    CHECK(tb_preferences_load(&second) && second.keys[TB_BIND_HELP] == 0);
     /* Legacy theme-only settings acquire defaults without changing on disk. */
     write_file(first.path, "{\"version\":1,\"theme\":\"rose-pine\",\"variant\":\"dawn\"}");
     CHECK(tb_preferences_load(&first) && first.keys[TB_BIND_CONTINUE] == 5);

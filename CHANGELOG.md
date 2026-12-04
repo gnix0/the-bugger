@@ -4,6 +4,40 @@
 
 ### Added
 
+- Explicit local Linux x86-64 main-executable binding through the supervised
+  helper, enabling exact native Watch, Memory and code actions under the supported
+  profile. Binding grants no target access. Native Source actions prepare complete
+  compiled-location sets, with explicit nearby-line review and separate installation.
+
+- Versioned saved native Watch, Memory, Source and breakpoint intent, with explicit
+  reassociation and separate apply/install actions. Reload performs no native
+  discovery or target access and restores no live binding or permission.
+
+- Exact native Source/code action consumers and managed breakpoint intent with
+  guarded installation, retirement and run-to. Live operations require qualified
+  profiles established separately from discovery. Console reviews permanent guarded-profile
+  disqualification before its first arbitrary command in a GDB process.
+
+- Pane-local native Memory drafts transferred from exact Symbols or Watch
+  selections, with reviewed replacement and a separate guarded Go operation.
+  Transfer never evaluates or reads; native Go requires a qualified adapter and
+  complete ordinary-range authorization.
+
+- Exact native Watch intent transferred from Symbols without evaluation or target
+  reads, with bounded scalar metadata and local integer/enum/IEEE presentation.
+  Explicit byte reads and reviewed edits require a separately qualified runtime
+  adapter; discovery alone never enables live access.
+
+- Offline artifact browsing and explicit native DWARF/ELF symbol searches, with
+  independent pane filters, bounded result windows, exact-record details and
+  retained Source previews. Local debug companions can be discovered or attached
+  explicitly; metadata browsing does not evaluate expressions or access targets.
+
+- Keyboard content entry (F2), selected-row menus (Shift+F10/right-click),
+  interaction help (F1) and temporary lower-pane peek (F4 or Alt+1/2/3).
+- Contextual action shortcuts, cached safety details and reviewed inert transfers
+  to Memory, Watches and Disassembly drafts.
+
 - Terminal-style Ctrl+B/F/P/N navigation, Ctrl+K deletion through the line's end
   and Meta+B/F word movement without requiring Vim mode.
 - Vim Normal `dd` to clear a field and `D` to delete through its end, with pending
@@ -11,6 +45,26 @@
 
 ### Fixed
 
+- Oversized, completely valid Source catalog and disassembly replies now fail
+  their correlated command without disconnecting GDB. Malformed, uncorrelated
+  and over-budget replies remain fatal; previous Code data stays visible without
+  an automatic retry.
+
+- CPU-register Edit stays unavailable until cancelled probe cleanup and other
+  required debugger work finish; readiness never queues an edit.
+
+- Ctrl+arrow pane movement works from controls as well as content. Menus retain
+  their action/row context and report unavailable actions without bypassing checks.
+- Input decoding no longer implicitly refreshes a partially composed screen;
+  bounded event bursts share one frame presentation. Session and stepping status
+  use a consistent hierarchy, including while menus cover the workspace.
+
+- Responsive workspace columns now adapt through three, two and one columns,
+  with associated lower docks and state-synchronized, fully clickable navigation.
+  Substantial cumulative resizing redistributes manually adjusted proportions.
+- Memory ASCII columns and headers follow the selected hexadecimal grouping.
+- Menus preserve underlying input borders and positioning in Vim mode. Memory
+  and Console inputs use dimmed placeholders instead of fixed label prefixes.
 - Pure black in truecolor themes uses explicit RGB output rather than the
   terminal's configurable ANSI-black palette slot, including through tmux.
 - Saved Ctrl assignments take precedence over ordinary field editing and fallback

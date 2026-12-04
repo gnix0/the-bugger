@@ -473,6 +473,19 @@ void test_terminal_expect(TestTerminal *term, const char *text)
     CHECK(false);
 }
 
+void test_terminal_console_authorize(TestTerminal *term, bool keyboard)
+{
+    test_terminal_expect(term, "Guarded installations: 0");
+    test_terminal_expect(term, "permanently disables");
+    test_terminal_expect(term, "frontend-configured");
+    test_terminal_expect(term, "session.");
+    if (keyboard)
+        test_terminal_send(term, "\t\r");
+    else
+        test_terminal_click(term, "[ Authorize ]");
+}
+
+
 void test_terminal_click(TestTerminal *term, const char *text)
 {
     test_terminal_expect(term, text);
@@ -553,51 +566,113 @@ void test_terminal_menu_click(TestTerminal *term, const char *title, const char 
     CHECK(false);
 }
 
+bool test_terminal_input(const TestTerminal *term, const char *action, int *x, int *y)
+{
+    const char *view = strcmp(action, "Go") == 0 ? "Memory" : "Console";
+    for (int row = 1; row < term->rows - 2; ++row) {
+        const char *button = term->cells[row];
+        while ((button = strstr(button, action)) != NULL) {
+            int column = (int)(button - term->cells[row]);
+            int menu = column - (strcmp(action, "Go") == 0 ? 1 : 0);
+            for (int header = row - 1; menu >= 0 && header > 2; --header) {
+                if (strncmp(term->cells[header] + menu, "...", 3) != 0)
+                    continue;
+                const char *label = strstr(term->cells[header], view);
+                while (label && label - term->cells[header] < menu) {
+                    int left = (int)(label - term->cells[header]) - 1;
+                    if (strstr(label, "...") == term->cells[header] + menu &&
+                        left > 0 && (term->cells[header][left - 1] == ' ' ||
+                                    term->cells[header][left - 1] == '>' ||
+                                    term->cells[header][left - 1] == '*')) {
+                        if (x) { *x = left; }
+                        if (y) { *y = row; }
+                        return true;
+                    }
+                    label = strstr(label + 1, view);
+                }
+                break;
+            }
+            ++button;
+        }
+    }
+    return false;
+}
+
+
+void test_terminal_click_input(TestTerminal *term, const char *action)
+{
+    int x = -1, y = -1;
+    long long until = milliseconds() + 5000;
+    while (!test_terminal_input(term, action, &x, &y) && milliseconds() < until)
+        test_terminal_pump(term, 10);
+    CHECK(x >= 0 && y >= 0);
+
+    char input[64];
+    (void)snprintf(input, sizeof(input), "\033[<0;%d;%dM", x + 2, y + 1);
+    test_terminal_send(term, input);
+    (void)snprintf(input, sizeof(input), "\033[<0;%d;%dm", x + 2, y + 1);
+    test_terminal_send(term, input);
+    long long settle = milliseconds() + 80;
+    while (milliseconds() < settle)
+        test_terminal_pump(term, 5);
+}
+
+
 void test_terminal_lower(TestTerminal *term, int lower, bool open)
 {
     CHECK(lower >= 0 && lower < 3);
     long long ready = milliseconds() + 100;
     while (milliseconds() < ready) { test_terminal_pump(term, 5); }
     int dock = term->rows - 4;
-    if (term->lower_column_width != term->cols) {
-        int available = term->cols - 4;
-        int first = available * 36 / 100, second = available * 34 / 100;
-        term->lower_columns[0] = first - 6;
-        term->lower_columns[1] = first + second - 5;
-        term->lower_columns[2] = term->cols - 8;
-        term->lower_column_width = term->cols;
-    }
-    /* Capture actual divider positions whenever all three docks are visible. */
-    int columns[3], count = 0;
-    for (int y = 3; y < dock; ++y) {
-        const char *at = term->cells[y]; count = 0;
-        while ((at = strstr(at, "...")) != NULL) {
-            if (count < 3) { columns[count] = (int)(at - term->cells[y]) - 2; }
-            ++count; at += 3;
+    char selector[8];
+    (void)snprintf(selector, sizeof(selector), "%d. ", lower + 1);
+    bool compact = test_terminal_find(term, selector, NULL, NULL);
+    int column = -1;
+    int left = 1;
+    if (compact) {
+        test_terminal_click(term, selector);
+        long long selected = milliseconds() + 100;
+        while (milliseconds() < selected) { test_terminal_pump(term, 5); }
+        for (int y = 3; y < dock && column < 0; ++y) {
+            const char *marker = strchr(term->cells[y], '>');
+            if (!marker) { marker = strchr(term->cells[y], '*'); }
+            const char *menu = marker ? strstr(marker, "...") : NULL;
+            if (menu) { column = (int)(menu - term->cells[y]) - 2; left = (int)(marker - term->cells[y]); }
         }
-        if (count == 3) { memcpy(term->lower_columns, columns, sizeof columns); break; }
+    } else {
+        for (int y = 3; y < dock && column < 0; ++y) {
+            const char *at = term->cells[y];
+            int columns[3], count = 0;
+            while ((at = strstr(at, "...")) != NULL) {
+                if (count < 3) { columns[count] = (int)(at - term->cells[y]) - 2; }
+                ++count; at += 3;
+            }
+            if (count == 3) {
+                memcpy(term->lower_columns, columns, sizeof(columns));
+                column = columns[lower];
+            }
+        }
     }
-    count = 0;
-    for (int x = 0; x + 4 < term->cols; ++x) {
-        if (term->cells[dock][x] == '^' && strncmp(term->cells[dock] + x + 2, "...", 3) == 0 && count < 3) { columns[count++] = x; }
-    }
-    if (count == 3) { memcpy(term->lower_columns, columns, sizeof columns); }
-    int column = term->lower_columns[lower], row = dock;
+    CHECK(column >= 0);
+    term->lower_columns[lower] = column;
+    int row = dock;
     bool closed = term->cells[dock][column] == '^';
+    if (compact && open && term->cells[dock][column] == '_') {
+        char select[64];
+        (void)snprintf(select, sizeof(select), "\033[<0;%d;%dM\033[<0;%d;%dm",
+                       left + 2, dock + 1, left + 2, dock + 1);
+        test_terminal_send(term, select);
+        long long ready_lower = milliseconds() + 100;
+        while (milliseconds() < ready_lower) { test_terminal_pump(term, 5); }
+        return;
+    }
     if (closed == !open) { return; }
     if (!open) {
         row = -1;
-        for (int y = 3; y < dock; ++y) {
+        for (int y = 3; y <= dock; ++y) {
             if (term->cells[y][column] == '_' && strncmp(term->cells[y] + column + 2, "...", 3) == 0) { row = y; break; }
         }
-        if (row < 0) {
-            const char *const selectors[] = {"4 Mem", "5 Locals", "6 Log"};
-            if (test_terminal_find(term, selectors[lower], NULL, NULL)) { test_terminal_click(term, selectors[lower]); }
-            column = term->cols - 8;
-            for (int y = 3; y < dock; ++y) {
-                if (term->cells[y][column] == '_' && strncmp(term->cells[y] + column + 2, "...", 3) == 0) { row = y; break; }
-            }
-        }
+
     }
     if (row < 0) {
         fprintf(stderr, "Cannot locate expanded lower %d at %dx%d, column %d\n", lower, term->cols, term->rows, column);
@@ -625,7 +700,7 @@ void test_terminal_lower(TestTerminal *term, int lower, bool open)
         /* Another full-width overlay can hide the newly minimized dock.
          * Its expanded title must disappear even when '^' is not visible. */
         bool covered_closed = !open && *expanded_title &&
-            test_terminal_find(term, "1 Source", NULL, NULL) &&
+            test_terminal_find(term, "1. ", NULL, NULL) &&
             !test_terminal_find(term, expanded_title, NULL, NULL);
         if ((term->cells[dock][column] == '^') == !open || covered_closed) {
             settle = milliseconds() + 80;

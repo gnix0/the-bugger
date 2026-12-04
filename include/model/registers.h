@@ -78,6 +78,8 @@ const char *tb_registers_error(const TbRegisters_t *registers);
 uint64_t tb_registers_revision(const TbRegisters_t *registers);
 /* Only discovered live frame-zero CPU registers; never caller stack storage. */
 void tb_registers_target(TbRegisters_t *registers, bool octets);
+/* Pure admission readiness; begin rechecks before preparing any probe. */
+bool tb_registers_edit_available(const TbRegisters_t *registers, size_t row);
 bool tb_registers_edit_begin(TbRegisters_t *registers, size_t row);
 bool tb_registers_edit_value(TbRegisters_t *registers, const char *hex);
 bool tb_registers_edit_apply(TbRegisters_t *registers, const char *hex);

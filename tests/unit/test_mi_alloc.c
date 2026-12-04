@@ -97,8 +97,72 @@ static void check(const char *line)
     CHECK(completed);
 }
 
+
+static bool recovery_claim(void *context, uint64_t token)
+{
+    (void)context;
+    return token == 7;
+}
+
+
+static void recovery_release(void *context, uint64_t token, bool rejected)
+{
+    size_t *count = context;
+    CHECK(token == 7 && rejected);
+    ++*count;
+}
+
+
+static uint64_t recovery_clock(void *context)
+{
+    (void)context;
+    return 0;
+}
+
+
+static void recovery_allocations(void)
+{
+    size_t bytes = TB_MI_MAX_RECORD_BYTES + 1;
+    char *text = malloc(bytes + 1);
+    CHECK(text);
+    memcpy(text, "7^done,v=\"", 10);
+    memset(text + 10, 'x', bytes - 11);
+    text[bytes - 1] = '"';
+    text[bytes] = '\n';
+    bool completed = false;
+    for (size_t failure = 1; failure < 32; ++failure) {
+        TbMiParser_t parser = {0};
+        Events events = {0};
+        size_t rejected = 0;
+        CHECK(tb_mi_parser_recovery(&parser, (TbMiRecovery_t) {
+            .claim   = recovery_claim,
+            .release = recovery_release,
+            .clock   = recovery_clock,
+            .context = &rejected
+        }));
+        allocation = 0;
+        fail_at = failure;
+        TbMiStatus_e status = tb_mi_feed(&parser, text, bytes + 1, emit, &events);
+        fail_at = 0;
+        if (status == TB_MI_OK) {
+            CHECK(rejected == 1 && !events.errors && !events.records);
+            completed = true;
+        } else {
+            CHECK(status == TB_MI_NOMEM && events.errors == 1 && !events.records && !rejected);
+            CHECK(tb_mi_finish(&parser, emit, &events) == TB_MI_NOMEM);
+        }
+        tb_mi_parser_destroy(&parser);
+        if (completed)
+            break;
+    }
+    CHECK(completed);
+    free(text);
+}
+
+
 int main(void)
 {
+    recovery_allocations();
     check("0009^done,stack=[frame={args=[{name=\"x\",value=\"a\\000b\"}]},frame={}],empty=[]");
     check("~\"quoted\\nstream\"");
     check("@raw target stream");

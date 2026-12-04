@@ -39,3 +39,22 @@ Step again and observe which general-purpose/status values changed. Switch Hex t
 Select a fresh supported row and choose **Edit**, or press Enter on its selected body row. This opens a draft, not an immediate write. Editing is restricted to frame 0 and eligible complete scalar CPU registers; raw bit input, target permissions, review pages and explicit verification all matter.
 
 Use the full [CPU-register editing procedure](14-editing_values.md#edit-a-cpu-register). A backend-editable register is not proof that every physical bit can be changed. PC/SP/status/control changes can redirect execution or break the session, so use a disposable fixture and suitable general-purpose register for initial experiments.
+
+## Contextual actions and address drafts
+
+F2 enters register content. Shift+F10/right-click offers Refresh (`r`), format
+(`f`), Edit (`e`), cached Details (`i`) and destination-draft transfers. Menu hints
+respect configured bindings. Formatting retains its existing explicit register
+refresh behavior; it is not merely a local conversion of an old sample.
+
+Only fresh complete numeric hexadecimal samples fitting the target address width
+can be transferred as addresses to Memory or Disassembly drafts. Vector,
+truncated, stale and nonnumeric values remain unavailable. A numeric value is
+not proof of valid mapped memory. Choose the destination, then use its separate
+Go/Submit action under existing validation; transfer itself performs no target
+access, dereference or execution change.
+
+Edit remains unavailable while a previous register probe is being cleaned up or
+the stopped inspection context is busy. The row menu explains the restriction;
+wait for it to become available before starting another review. No edit is queued
+for later, and becoming available never authorizes or applies a write.

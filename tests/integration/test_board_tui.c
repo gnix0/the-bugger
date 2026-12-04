@@ -30,7 +30,7 @@ static void start(TestTerminal *t, const char *binary)
 static void console(TestTerminal *t, const char *command)
 {
     test_terminal_lower(t, 2, true);
-    test_terminal_click(t, "Command"); test_terminal_expect(t, "LIVE | GDB / program log");
+    test_terminal_click_input(t, "Send"); test_terminal_expect(t, "LIVE | GDB / program log");
     test_terminal_send(t, "\025"); test_terminal_send(t, command); test_terminal_send(t, "\r");
 }
 static unsigned long long pc(const TestTerminal *t)
@@ -53,7 +53,8 @@ int main(int argc, char **argv)
     test_terminal_send(&t, "\t\025"); test_terminal_send(&t, argv[3]);
     test_terminal_click(&t, "< Yes - managed process >"); test_terminal_expect(&t, "No - existing server");
     test_terminal_click(&t, "Review session"); test_terminal_expect(&t, "Connect to existing server");
-    test_terminal_click(&t, "[ Connect ]"); test_terminal_expect(&t, "LIVE OPENOCD"); test_terminal_expect(&t, "LIVE | Stopped");
+    test_terminal_click(&t, "[ Connect ]");
+    test_terminal_expect(&t, "Embedded target - OpenOCD"); test_terminal_expect(&t, "LIVE | Stopped");
     console(&t, "hbreak fixture_checkpoint"); test_terminal_expect(&t, "Hardware assisted breakpoint");
     test_terminal_click(&t, "Continue"); test_terminal_expect(&t, "breakpoint-hit"); test_terminal_expect(&t, "workload.c");
     test_terminal_click(&t, "Disassembly");
@@ -63,20 +64,14 @@ int main(int argc, char **argv)
     for (int i = 0; (!pc(&t) || pc(&t) == before) && i < 200; ++i) { test_terminal_pump(&t, 10); }
     CHECK(pc(&t) && pc(&t) != before);
     test_terminal_lower(&t, 0, true);
-    int x = -1, y = -1;
-    for (int row = t.rows / 2; row < t.rows; ++row) {
-        const char *at = strstr(t.cells[row], "Address");
-        if (at) { x = (int)(at - t.cells[row]) + 10; y = row; break; }
-    }
-    CHECK(x >= 0 && y >= 0);
-    char click[64]; (void)snprintf(click, sizeof click, "\033[<0;%d;%dM\033[<0;%d;%dm", x + 1, y + 1, x + 1, y + 1);
-    test_terminal_send(&t, click); test_terminal_send(&t, "\025&fixture_buffer\r");
+    test_terminal_click_input(&t, "Go");
+    test_terminal_send(&t, "\025&fixture_buffer\r");
     test_terminal_expect(&t, "31 37 20 53");
-    console(&t, "delete $bpnum"); test_terminal_expect(&t, "LIVE OPENOCD");
+    console(&t, "delete $bpnum"); test_terminal_expect(&t, "Embedded target - OpenOCD");
     test_terminal_click(&t, "Reset"); test_terminal_expect(&t, "Reset and halt target?");
-    test_terminal_click(&t, "Cancel"); test_terminal_expect(&t, "LIVE OPENOCD");
-    test_terminal_resize(&t, 28, 110); test_terminal_expect(&t, "LIVE OPENOCD");
-    test_terminal_resize(&t, 55, 200); test_terminal_expect(&t, "LIVE OPENOCD");
+    test_terminal_click(&t, "Cancel"); test_terminal_expect(&t, "Embedded target - OpenOCD");
+    test_terminal_resize(&t, 28, 110); test_terminal_expect(&t, "Embedded target - OpenOCD");
+    test_terminal_resize(&t, 55, 200); test_terminal_expect(&t, "Embedded target - OpenOCD");
     test_terminal_send(&t, "\021"); test_terminal_expect(&t, "Target on disconnect: Leave halted");
     test_terminal_click(&t, "Close session"); test_terminal_stop(&t, 0);
     CHECK(rmdir(settings) == 0);
