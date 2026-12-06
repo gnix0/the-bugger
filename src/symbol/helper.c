@@ -384,9 +384,16 @@ bool tb_symbol_helper_start(TbSymbolHelper_t *helper, const char *path)
 
     unsigned char bytes[TB_SYMBOL_HELLO_BYTES] = {0};
 
+    /* A short watchdog also bounds the worker's cooperative/reporting cadence. */
+    uint64_t slice = helper->config.progress_ns / 2;
+    if (!slice)
+        slice = 1;
+    if (slice > helper->config.slice_ns)
+        slice = helper->config.slice_ns;
+
     tb_symbol_protocol_put(bytes, helper->config.max_jobs, 4);
     tb_symbol_protocol_put(bytes + 4, helper->config.max_interests, 4);
-    tb_symbol_protocol_put(bytes + 8, helper->config.slice_ns, 8);
+    tb_symbol_protocol_put(bytes + 8, slice, 8);
     tb_symbol_protocol_put(bytes + 16, helper->config.ipc_bytes, 8);
     tb_symbol_protocol_put(bytes + 24, helper->config.checkpoint_bytes, 4);
     tb_symbol_protocol_put(bytes + 28, helper->config.checkpoint_steps, 4);

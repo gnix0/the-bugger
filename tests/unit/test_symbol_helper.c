@@ -290,6 +290,29 @@ static TbSymbolHelper_t *fake_helper(const char *mode, TbSymbolHelperConfig_t *c
 }
 
 
+static void progress_slice(void)
+{
+    const uint64_t watchdogs[] = {UINT64_C(2000000), UINT64_C(5000000000), 1};
+    const uint64_t slices[]    = {UINT64_C(10000000), UINT64_C(5000000), UINT64_C(5000000)};
+    const char    *expected[]  = {"1000000", "5000000", "1"};
+
+    for (size_t i = 0; i < sizeof(watchdogs) / sizeof(*watchdogs); ++i) {
+        TbSymbolHelperConfig_t config;
+        tb_symbol_helper_defaults(&config);
+        config.slice_ns    = slices[i];
+        config.progress_ns = watchdogs[i];
+
+        CHECK(setenv("TB_TEST_SYMBOL_EXPECTED_SLICE", expected[i], 1) == 0);
+        Observer_t observer = {0};
+        TbSymbolHelper_t *helper = fake_helper("progress-slice", &config, &observer);
+        close_helper(helper, &observer);
+    }
+
+    CHECK(unsetenv("TB_TEST_SYMBOL_EXPECTED_SLICE") == 0);
+    CHECK(unsetenv("TB_TEST_SYMBOL_HELPER") == 0);
+}
+
+
 static TbSymbolHelperTiming_t serviced(TbSymbolHelper_t *helper, Observer_t *observer)
 {
     TbSymbolHelperTiming_t timing = {0};
@@ -899,6 +922,12 @@ static int fake_peer(const char *mode)
             if (!generation) {
                 if (message->kind != TB_SYMBOL_MESSAGE_HELLO || !message->generation)
                     return 64;
+                if (strcmp(mode, "progress-slice") == 0) {
+                    const char *expected = getenv("TB_TEST_SYMBOL_EXPECTED_SLICE");
+                    if (!expected || message->length != TB_SYMBOL_HELLO_BYTES ||
+                        tb_symbol_protocol_get(message->payload + 8, 8) != strtoull(expected, NULL, 10))
+                        return 73;
+                }
                 generation = message->generation;
                 ready_pending = strcmp(mode, "startup") != 0;
             } else if (message->kind == TB_SYMBOL_MESSAGE_REQUEST) {
@@ -1088,6 +1117,7 @@ int main(int argc, char *argv[])
     CHECK(argc == 1 || argc == 2);
     production_binary = argc == 2 ? argv[1] : NULL;
     configuration();
+    progress_slice();
     reap_evidence();
     release_interests();
     resource_protocol_faults();

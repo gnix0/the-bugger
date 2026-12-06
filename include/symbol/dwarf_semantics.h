@@ -96,8 +96,10 @@ typedef struct {
  * Constructor allocates state only; entry_index is reconstructed by exact lookup.
  * All positive capacities and the construction account are explicit. Policy
  * supplies a bounded composed profile. Arenas are capped by captured inventories;
- * relationship/context proofs allocate lazily per requested scope. All retained
- * capacity, state and simultaneous construction remain charged. */
+ * relationship/context construction reuses one bounded workspace. Each requested
+ * scope retains only its complete graph nodes and context anchors, copied in
+ * bounded steps before borrowing. All retained capacity, state and simultaneous
+ * construction remain charged. */
 TbSymbolDwarfSemantics_t *tb_symbol_dwarf_semantics_create(TbSymbolDwarfSemanticsRequest_t request,
     TbSymbolBudget_t *construction);
 /* 1..256 bounded metadata actions per primitive; one primitive, dependency,

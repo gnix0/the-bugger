@@ -1529,8 +1529,10 @@ A required construction account charges state, unused arena capacity, inline
 facts and every simultaneous retained graph/context proof. Positive capacities
 bound the complete scope-node/edge arenas, each scope's relationship graph and
 physical inline facts. Arena capacities are capped by captured inventory bounds;
-proofs allocate lazily as scope dependencies are requested. The account also
-bounds their aggregate, including concurrent candidates. Composed defaults follow
+relationship/context construction reuses one bounded workspace. Requested scope
+proofs retain only their completed graph nodes and context anchors, copied before
+borrowing in service calls limited to 256 steps and 64 KiB. The account also bounds
+their aggregate, including scratch and concurrent candidates. Composed defaults follow
 the authoritative [resource policy](#measured-metadata-capacities).
 Cleanup revokes borrowed results before releasing scope borrowers and then at most
 one retained proof per call. Cache reclamation does not revoke independent

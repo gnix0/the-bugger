@@ -11,6 +11,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#define WORKER_PROGRESS_REPORT_NS UINT64_C(5000000)
+
 typedef struct worker Worker_t;
 
 typedef struct {
@@ -25,6 +27,7 @@ typedef struct {
     TbSymbolOperationResult_t    diagnostic;
     uint64_t                     progress;
     uint64_t                     reported_progress;
+    uint64_t                     reported_ns;
     bool                         offered;
     bool                         diagnosed;
     bool                         used;
@@ -150,7 +153,11 @@ static TbSymbolWorkResult_t job_step(void *context, uint64_t deadline_ns,
         }
     }
 
-    if (job->progress > job->reported_progress) {
+    /* Coalesce metadata transitions without replacing advancement with heartbeats. */
+    uint64_t report_interval = job->owner->slice_ns < WORKER_PROGRESS_REPORT_NS
+                                  ? job->owner->slice_ns : WORKER_PROGRESS_REPORT_NS;
+    if (job->progress > job->reported_progress && service_ns >= job->reported_ns &&
+        service_ns - job->reported_ns >= report_interval) {
         unsigned char bytes[TB_SYMBOL_PROGRESS_BYTES] = {0};
 
         tb_symbol_protocol_put(bytes, TB_SYMBOL_PROGRESS_ADVANCE, 4);
@@ -160,8 +167,10 @@ static TbSymbolWorkResult_t job_step(void *context, uint64_t deadline_ns,
 
         TbSymbolMessage_t message = tb_symbol_protocol_message(TB_SYMBOL_MESSAGE_PROGRESS, job->identity,
                                                                job->owner->generation, bytes, sizeof(bytes));
-        if (tb_symbol_wire_send(job->owner->wire, &message))
+        if (tb_symbol_wire_send(job->owner->wire, &message)) {
             job->reported_progress = job->progress;
+            job->reported_ns       = service_ns;
+        }
 
         return pending;
     }

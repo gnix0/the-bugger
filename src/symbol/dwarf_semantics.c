@@ -20,6 +20,8 @@ typedef enum {
     SEMANTIC_PROOF,
     SEMANTIC_GRAPH,
     SEMANTIC_CONTEXT,
+    SEMANTIC_RETAIN,
+    SEMANTIC_COPY,
     SEMANTIC_INFO,
     SEMANTIC_TARGET,
     SEMANTIC_LOCALITY_INIT,
@@ -55,6 +57,8 @@ struct tb_symbol_dwarf_semantics {
     TbSymbolScopeEdge_t           *edges;
     TbSymbolLocalitySlot_t        *slots;
     TbSymbolInlineScopeFact_t     *facts;
+    TbSymbolGraphNode_t           *graph_nodes;
+    TbSymbolContextAnchor_t       *context_anchors;
     SemanticProof_t              *proofs;
     SemanticProof_t              *active;
     size_t                        node_capacity;
@@ -62,6 +66,8 @@ struct tb_symbol_dwarf_semantics {
     size_t                        graph_capacity;
     size_t                        inline_capacity;
     size_t                        array_bytes;
+    size_t                        copied_nodes;
+    size_t                        copied_anchors;
     size_t                        association;
     size_t                        comparing;
     uint64_t                      progress;
@@ -286,8 +292,8 @@ static void allocate(TbSymbolDwarfSemantics_t *semantics)
         !add_array(&bytes, nodes, sizeof(*semantics->slots)) ||
         !add_array(&bytes, edges, sizeof(*semantics->edges)) ||
         !add_array(&bytes, facts, sizeof(*semantics->facts)) ||
-        graph > (SIZE_MAX - sizeof(SemanticProof_t)) /
-                    (sizeof(TbSymbolGraphNode_t) + sizeof(TbSymbolContextAnchor_t)) ||
+        !add_array(&bytes, graph, sizeof(*semantics->graph_nodes)) ||
+        !add_array(&bytes, graph, sizeof(*semantics->context_anchors)) ||
         !tb_symbol_budget_reserve(semantics->construction, bytes)) {
         fail(semantics, TB_SYMBOL_SEMANTIC_RESOURCE, TB_SYMBOL_SEMANTIC_ALLOCATION);
         return;
@@ -299,11 +305,14 @@ static void allocate(TbSymbolDwarfSemantics_t *semantics)
     semantics->graph_capacity  = graph;
     semantics->inline_capacity = facts;
 
-    semantics->nodes = calloc(nodes, sizeof(*semantics->nodes));
-    semantics->slots = calloc(nodes, sizeof(*semantics->slots));
-    semantics->edges = calloc(edges, sizeof(*semantics->edges));
-    semantics->facts = calloc(facts, sizeof(*semantics->facts));
-    if (!semantics->nodes || !semantics->slots || !semantics->edges || !semantics->facts) {
+    semantics->nodes           = calloc(nodes, sizeof(*semantics->nodes));
+    semantics->slots           = calloc(nodes, sizeof(*semantics->slots));
+    semantics->edges           = calloc(edges, sizeof(*semantics->edges));
+    semantics->facts           = calloc(facts, sizeof(*semantics->facts));
+    semantics->graph_nodes     = calloc(graph, sizeof(*semantics->graph_nodes));
+    semantics->context_anchors = calloc(graph, sizeof(*semantics->context_anchors));
+    if (!semantics->nodes || !semantics->slots || !semantics->edges || !semantics->facts ||
+        !semantics->graph_nodes || !semantics->context_anchors) {
         fail(semantics, TB_SYMBOL_SEMANTIC_RESOURCE, TB_SYMBOL_SEMANTIC_ALLOCATION);
         return;
     }
@@ -349,9 +358,7 @@ static void proof(TbSymbolDwarfSemantics_t *semantics)
     (void)tb_symbol_scope_need(&semantics->scope, &need);
     semantics->failure.record = need.record;
 
-    size_t capacity = semantics->graph_capacity;
-    size_t bytes = sizeof(SemanticProof_t) +
-        capacity * (sizeof(TbSymbolGraphNode_t) + sizeof(TbSymbolContextAnchor_t));
+    size_t bytes = sizeof(SemanticProof_t);
     if (!tb_symbol_budget_reserve(semantics->construction, bytes)) {
         fail(semantics, TB_SYMBOL_SEMANTIC_RESOURCE, TB_SYMBOL_SEMANTIC_ALLOCATION);
         return;
@@ -369,14 +376,8 @@ static void proof(TbSymbolDwarfSemantics_t *semantics)
     semantics->proofs = candidate;
     semantics->active = candidate;
 
-    candidate->nodes   = calloc(capacity, sizeof(*candidate->nodes));
-    candidate->anchors = calloc(capacity, sizeof(*candidate->anchors));
-    if (!candidate->nodes || !candidate->anchors) {
-        fail(semantics, TB_SYMBOL_SEMANTIC_RESOURCE, TB_SYMBOL_SEMANTIC_ALLOCATION);
-        return;
-    }
-
-    if (tb_symbol_graph_init(&semantics->graph, need.record, candidate->nodes, capacity) !=
+    if (tb_symbol_graph_init(&semantics->graph, need.record, semantics->graph_nodes,
+        semantics->graph_capacity) !=
         TB_SYMBOL_GRAPH_SOURCE) {
         semantics->failure.graph_status = TB_SYMBOL_GRAPH_INVALID;
         fail(semantics, TB_SYMBOL_SEMANTIC_INVALID, TB_SYMBOL_SEMANTIC_RELATIONSHIPS);
@@ -400,7 +401,7 @@ static void graph_step(TbSymbolDwarfSemantics_t *semantics, size_t max_steps)
     if (status == TB_SYMBOL_GRAPH_READY) {
         (void)tb_symbol_graph_view(&semantics->graph, &semantics->active->graph);
         if (tb_symbol_context_init(&semantics->context, semantics->active->graph,
-            semantics->active->anchors, semantics->graph_capacity) != TB_SYMBOL_CONTEXT_PENDING) {
+            semantics->context_anchors, semantics->graph_capacity) != TB_SYMBOL_CONTEXT_PENDING) {
             semantics->failure.context_status = TB_SYMBOL_CONTEXT_INVALID;
             fail(semantics, TB_SYMBOL_SEMANTIC_INVALID, TB_SYMBOL_SEMANTIC_CONTEXT);
             return;
@@ -442,13 +443,7 @@ static void context_step(TbSymbolDwarfSemantics_t *semantics, size_t max_steps)
     }
     if (status == TB_SYMBOL_CONTEXT_READY) {
         (void)tb_symbol_context_view(&semantics->context, &semantics->active->contexts);
-        if (tb_symbol_scope_source(&semantics->scope, &semantics->active->graph,
-            &semantics->active->contexts) == TB_SYMBOL_SCOPE_INVALID) {
-            semantics->failure.scope_status = TB_SYMBOL_SCOPE_INVALID;
-            fail(semantics, TB_SYMBOL_SEMANTIC_INVALID, TB_SYMBOL_SEMANTIC_SCOPE);
-            return;
-        }
-        semantics->phase = SEMANTIC_SCOPE;
+        semantics->phase = SEMANTIC_RETAIN;
         return;
     }
 
@@ -458,6 +453,71 @@ static void context_step(TbSymbolDwarfSemantics_t *semantics, size_t max_steps)
     fail(semantics, status == TB_SYMBOL_CONTEXT_RESOURCE ? TB_SYMBOL_SEMANTIC_RESOURCE :
         status == TB_SYMBOL_CONTEXT_DEPENDENCY ? TB_SYMBOL_SEMANTIC_DEPENDENCY : TB_SYMBOL_SEMANTIC_INVALID,
         TB_SYMBOL_SEMANTIC_CONTEXT);
+}
+
+
+static void retain_proof(TbSymbolDwarfSemantics_t *semantics)
+{
+    SemanticProof_t *proof   = semantics->active;
+    size_t          nodes   = proof->graph.count;
+    size_t          anchors = proof->contexts.count;
+    size_t          bytes   = 0;
+    if (!nodes || nodes > semantics->graph_capacity || !anchors || anchors > nodes ||
+        !add_array(&bytes, nodes, sizeof(*proof->nodes)) ||
+        !add_array(&bytes, anchors, sizeof(*proof->anchors)) || bytes > SIZE_MAX - proof->bytes ||
+        !tb_symbol_budget_reserve(semantics->construction, bytes)) {
+        fail(semantics, TB_SYMBOL_SEMANTIC_RESOURCE, TB_SYMBOL_SEMANTIC_ALLOCATION);
+        return;
+    }
+
+    proof->bytes  += bytes;
+    proof->nodes   = calloc(nodes, sizeof(*proof->nodes));
+    proof->anchors = calloc(anchors, sizeof(*proof->anchors));
+    if (!proof->nodes || !proof->anchors) {
+        fail(semantics, TB_SYMBOL_SEMANTIC_RESOURCE, TB_SYMBOL_SEMANTIC_ALLOCATION);
+        return;
+    }
+
+    semantics->copied_nodes   = 0;
+    semantics->copied_anchors = 0;
+    semantics->phase          = SEMANTIC_COPY;
+}
+
+
+static void copy_proof(TbSymbolDwarfSemantics_t *semantics, size_t max_steps)
+{
+    SemanticProof_t *proof = semantics->active;
+    size_t          bytes = 0;
+
+    for (size_t step = 0; step < max_steps; ++step) {
+        if (semantics->copied_nodes < proof->graph.count) {
+            if (sizeof(*proof->nodes) > 65536 - bytes)
+                return;
+
+            size_t index = semantics->copied_nodes++;
+            proof->nodes[index] = semantics->graph_nodes[index];
+            bytes += sizeof(*proof->nodes);
+        } else if (semantics->copied_anchors < proof->contexts.count) {
+            if (sizeof(*proof->anchors) > 65536 - bytes)
+                return;
+
+            size_t index = semantics->copied_anchors++;
+            proof->anchors[index] = semantics->context_anchors[index];
+            bytes += sizeof(*proof->anchors);
+        } else {
+            /* Scope borrowers retain compact proofs; only scratch storage is reused. */
+            proof->graph.nodes      = proof->nodes;
+            proof->contexts.anchors = proof->anchors;
+            if (tb_symbol_scope_source(&semantics->scope, &proof->graph, &proof->contexts) ==
+                TB_SYMBOL_SCOPE_INVALID) {
+                semantics->failure.scope_status = TB_SYMBOL_SCOPE_INVALID;
+                fail(semantics, TB_SYMBOL_SEMANTIC_INVALID, TB_SYMBOL_SEMANTIC_SCOPE);
+                return;
+            }
+            semantics->phase = SEMANTIC_SCOPE;
+            return;
+        }
+    }
 }
 
 
@@ -610,6 +670,8 @@ TbSymbolDwarfSemanticStatus_e tb_symbol_dwarf_semantics_step(TbSymbolDwarfSemant
         case SEMANTIC_PROOF:        proof(semantics); break;
         case SEMANTIC_GRAPH:        graph_step(semantics, max_steps); break;
         case SEMANTIC_CONTEXT:      context_step(semantics, max_steps); break;
+        case SEMANTIC_RETAIN:       retain_proof(semantics); break;
+        case SEMANTIC_COPY:         copy_proof(semantics, max_steps); break;
         case SEMANTIC_INFO:         find_info(semantics); break;
         case SEMANTIC_TARGET:       target(semantics); break;
         case SEMANTIC_LOCALITY_INIT:
@@ -693,6 +755,8 @@ bool tb_symbol_dwarf_semantics_discard(TbSymbolDwarfSemantics_t *semantics)
         free(semantics->edges);
         free(semantics->slots);
         free(semantics->facts);
+        free(semantics->graph_nodes);
+        free(semantics->context_anchors);
         (void)tb_symbol_budget_release(semantics->construction, semantics->array_bytes);
         return false;
     }

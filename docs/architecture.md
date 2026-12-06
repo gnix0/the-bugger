@@ -131,7 +131,12 @@ Control metadata and small control-frame storage remain available at saturation.
 Requests carry separate frontend-context and helper-process generations. Worker
 service/progress reports include monotonic work timestamps, checked against
 admission and receipt; buffered progress cannot extend a stalled operation.
-Repeated counters do not refresh the watchdog. Parent-enforced queue, absolute
+Intermediate advancement reports are coalesced to the service cadence, capped at
+5 ms, rather than transmitting one frame per metadata transition. The worker
+service slice is also capped at half the progress watchdog (minimum one
+nanosecond); its default stays 5 ms. First-service
+evidence still flushes before work begins. Repeated counters do not refresh the
+watchdog. Parent-enforced queue, absolute
 operation, progress and cancellation deadlines remain distinct. Failure explicitly
 completes unfinished interests, while callers retain independently accepted
 results. Resource operations have a separate cleanup notification. The worker sends it
@@ -1710,7 +1715,10 @@ independent frontend evidence remain subsequent integration work.
 `dwarf_semantics` composes relationship/context graphs, direct declaration roles,
 locality and physical inline ancestry over those retained sources. Explicit INFO
 associations resolve cross-unit links without discovery or canonicalizing records.
-Lazy graph/context proofs and bounded arenas remain charged until cleanup; only
+Relationship/context construction reuses one bounded workspace. Scope nodes retain
+compact copies of complete graph nodes and context anchors, with bounded copying
+before borrowing. Scratch, retained proofs and concurrent candidates remain
+charged until cleanup; only
 complete semantic views are exposed. The [semantic-context contract](native-symbol-engine.md#composed-dwarf-semantic-context-se09-partial)
 defines supported claims and diagnostic boundaries. The name, signature and
 declaration-provenance producers below consume these contexts.

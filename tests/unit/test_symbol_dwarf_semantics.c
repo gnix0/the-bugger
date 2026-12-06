@@ -37,6 +37,7 @@ static long fail_after = -1;
 static bool no_reads;
 static TbSymbolBudget_t *observed;
 static size_t peak;
+static size_t padding_dies;
 
 void *__real_malloc(size_t bytes);
 void *__real_calloc(size_t count, size_t bytes);
@@ -181,6 +182,8 @@ static void fixture(FixtureFault_e fault)
     }
     size_t data_declaration = at - 1024;
     byte(4);
+    for (size_t i = 0; i < padding_dies; ++i)
+        byte(6);
     byte(0);
     byte(0);
     put(second, 4, at - second - 4);
@@ -315,7 +318,7 @@ static void run(FixtureFault_e fault)
             .scopes        = 2,
             .units         = 2,
             .abbreviations = 2,
-            .dies          = 20,
+            .dies          = 20 + padding_dies,
             .attributes    = 20
         }
     };
@@ -353,6 +356,9 @@ static void run(FixtureFault_e fault)
             .inline_facts       = 20
         }
     };
+    if (padding_dies)
+        request.limits.relationship_nodes = padding_dies;
+
     if (fault == FAULT_FLAG || fault == FAULT_INLINE) {
         request.selected.unit_offset   = second_unit;
         request.selected.record_offset = declaration_record;
@@ -408,6 +414,12 @@ static void run(FixtureFault_e fault)
         TbSymbolReferenceTarget_t last_proof = semantic.scopes.nodes[semantic.scopes.node_count - 1].record;
         uint64_t turns = tb_symbol_dwarf_semantics_progress(semantics);
         size_t high_water = peak;
+        if (padding_dies) {
+            /* Extra unrelated DIEs must not multiply retained proof capacity. */
+            CHECK(high_water < 1024 * 1024);
+            printf("PASS compact retained proofs: %zu-byte peak with %zu unrelated DIEs\n",
+                   high_water, padding_dies);
+        }
         discard(semantics, &construction);
 
         construction.limit = high_water;
@@ -562,5 +574,11 @@ int main(void)
             }
         }
     }
+
+    width        = 4;
+    version      = 5;
+    order        = TB_SYMBOL_LITTLE_ENDIAN;
+    padding_dies = 512;
+    run(FAULT_NONE);
     return 0;
 }

@@ -12003,3 +12003,81 @@ Xtensa and RV32 for this batch. It does not remove the large ESP-IDF DWARF
 construction-budget limitation, qualify embedded native live actions or establish
 complete F07/release acceptance. The final fortified host baseline and full
 analysis for the terminal-harness corrections remain pending.
+
+
+## Embedded DWARF discovery correction — 2026-12-06
+
+The preceding architecture regressions exposed real discovery failures in the
+retained Xtensa and RV32 ESP-IDF artifacts. Their earlier `ResourceFailure`
+results were not accepted as successful searches. The failure was excessive
+retained capacity: each scope kept a maximum-sized relationship/context workspace,
+even when its completed proof contained only a few records.
+
+Semantic construction now reuses one bounded graph/context workspace. Before a
+scope borrows a completed proof, its exact graph nodes and context anchors are
+copied into separately owned, compact storage. Copying remains bounded by 256
+steps and 64 KiB per service call. Scratch, retained proofs and concurrent copies
+are charged together; allocation failure or cancellation exposes no completed
+prefix and releases ownership through the existing bounded cleanup. Physical
+identities, relationships and validation requirements are unchanged.
+
+Removing that exhaustion exposed a second bottleneck: the worker sent a progress
+frame after nearly every metadata transition. Large inventories then reached the
+unchanged operation deadline. Intermediate advancement reports are now coalesced
+to the configured service cadence, capped at 5 ms. Start evidence still flushes
+before work begins; only advancing counters generate progress, and the parent
+continues enforcing queue, absolute-operation, stalled-progress and cancellation
+deadlines. Short custom watchdogs also cap the worker service slice at half the
+watchdog interval (minimum one nanosecond), keeping reporting within that bound.
+The default worker slice remains 5 ms. No resource ceiling or operation deadline
+was increased.
+
+The same retained, physically matched artifacts were searched offline through the
+production helper/browser pipeline with the default policies. Each exact DWARF
+query found `fixture_counter`, published a non-historical window with one match,
+and completed cleanup. All reported zero MI, expression and target-byte requests.
+These checks did not connect to a board or require one.
+
+| Architecture / retained test artifact | Recorded successful discovery | Instrumented construction peak |
+|---|---|---|
+| Xtensa / current ESP32-S3 shared SDK fixture | 6,489 catalog records; exact query completed in 49.60 s, then 33.99 s during measurement | 102,294,279 bytes, below the unchanged 134,217,728-byte ceiling |
+| RV32 / current ESP32-C6 shared SDK fixture | 6,612 catalog records; exact query completed in 50.89 s, then 35.19 s during measurement | 104,356,903 bytes, below the same ceiling |
+| ARM Cortex-M / current STM32 shared fixture | Exact DWARF query completed in 0.064 s | No separate peak measurement in this pass |
+
+These are observations on the recorded host, not latency guarantees, RSS limits
+or proof of adequate capacity for every SDK. Measurement instrumented the catalog
+without changing allocation decisions. Cache state and host load were not held
+constant between runs. The later short-watchdog safeguard leaves the default
+handshake slice unchanged; its added configurations were verified separately by
+the helper tests. Artifact SHA-256 identities are in the preceding physical
+sections; full logs, measured states and private diagnostic sources are retained
+under `build/dwarf-capacity-fix-20261206/`.
+
+Focused verification passed:
+
+- Semantic and native semantic tests, including cross-unit relationships,
+  physical distinctions, exact resource boundaries, allocation-failure injection,
+  cancellation at each transition and complete cleanup.
+- A maintained capacity regression adds 512 unrelated DIEs. It fails the previous
+  implementation's one-MiB peak assertion and passes with the correction at
+  936,416 owned bytes. Existing exact-boundary and cancellation checks also run
+  against the enlarged inventory.
+- ASan/UBSan with leak detection and fortified compilation for the semantic
+  ownership/copying paths.
+- DWARF catalog tests and native DWARF 4/5/type-unit catalogs.
+- Helper state/protocol/deadline/fault tests, including serialized service-slice
+  bounds for default and short watchdogs, real-GDB helper-failure isolation
+  and operation-dispatch tests.
+- Browser/model and mouse/custom/Vim terminal tests; native multi-consumer
+  publication, replacement/cancellation, resource exhaustion, helper death,
+  confirmed reap and exact reconstruction tests.
+- Focused clang-analyzer/bugprone analysis of all three changed production units with
+  LLVM 18.1.3, matching hosted CI, and local LLVM 23.1.5.
+
+The earlier failed resource and deadline captures remain historical evidence;
+the successful reruns close those observed SDK discovery failures. The physical
+shared-workflow results remain applicable: the correction changes offline metadata
+ownership and progress reporting, not target access, execution or editing policy.
+It grants no embedded native runtime-binding capability or new MMIO authority.
+Final fortified full-host tests, complete analysis and test-source compilation
+remain pending for the combined corrected tree, followed by maintainer acceptance.
