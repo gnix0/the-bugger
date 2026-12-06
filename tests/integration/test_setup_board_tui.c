@@ -47,7 +47,13 @@ static void review_resize(int rows, int cols)
     test_terminal_resize(&terminal, rows, cols); bool ready = false;
     for (int i = 0; i < 300; ++i) {
         int x = 0, y = 0;
-        if (test_terminal_find(&terminal, "[ Start session ]", &x, &y) && (cols >= 100 ? x > cols / 5 && y > rows / 3 : x < 8 && y < rows)) { ready = true; break; }
+        if (test_terminal_dialog_find(&terminal, "Session setup restoration review",
+                "[ Start session ]", &x, &y) &&
+            x >= 0 && x + (int)strlen("[ Start session ]") <= cols && y >= 0 && y < rows &&
+            (cols < 100 || (x > cols / 5 && y > rows / 3))) {
+            ready = true;
+            break;
+        }
         test_terminal_pump(&terminal, 10);
     }
     CHECK(ready); settle();
@@ -58,7 +64,10 @@ static void reopen(void)
     test_terminal_expect(&terminal, "[x] Restore saved setup");
     review_resize(20, 80); test_terminal_expect(&terminal, "Restore saved setup"); test_terminal_expect(&terminal, "[ Start session ]");
     review_resize(55, 200); click("[ Start session ]"); test_terminal_expect(&terminal, "LIVE | Stopped");
-    click("Setup"); click("Unresolved setup entries"); test_terminal_expect(&terminal, "Acknowledge failures");
+    click("Setup");
+    test_terminal_dialog_click(&terminal, "Setup", "Unresolved setup entries");
+    settle();
+    test_terminal_expect(&terminal, "Acknowledge failures");
     test_terminal_expect(&terminal, "missing-physical-source.c"); test_terminal_expect(&terminal, "enabled intent");
 }
 int main(int argc, char **argv)
@@ -94,14 +103,31 @@ int main(int argc, char **argv)
     test_terminal_expect(&terminal, "Setup saved. Connection profile unchanged.");
     CHECK(tb_profiles_load(store)); TbSetup_t *roundtrip = tb_profiles_setup(store, profile.name); CHECK(roundtrip && tb_setup_equal(roundtrip, saved)); free(roundtrip);
     click("[ Back ]"); test_terminal_lower(&terminal, 2, true); click("Continue"); test_terminal_expect(&terminal, "breakpoint-hit");
-    click("Setup"); click("Unresolved setup entries"); CHECK(!test_terminal_find(&terminal, "Acknowledge failures", NULL, NULL));
+    click("Setup");
+    test_terminal_dialog_click(&terminal, "Setup", "Unresolved setup entries");
+    settle();
+    CHECK(!test_terminal_find(&terminal, "Acknowledge failures", NULL, NULL));
     click("[ Back ]"); CHECK(!test_terminal_find(&terminal, "Save setup*", NULL, NULL)); click("[ Back ]");
     const int widths[] = {80, 123, 124, 160};
     for (size_t i = 0; i < sizeof widths / sizeof widths[0]; ++i) {
         test_terminal_resize(&terminal, 44, widths[i]); test_terminal_expect(&terminal, "Setup"); test_terminal_expect(&terminal, "Close Session"); test_terminal_expect(&terminal, "Quit");
     }
     test_terminal_resize(&terminal, 55, 200);
-    bool wide = false; for (int i = 0; i < 300; ++i) { int x, y; if (test_terminal_find(&terminal, "Setup", &x, &y) && y == 0 && x >= 176) { wide = true; break; } test_terminal_pump(&terminal, 10); }
+    bool wide = false;
+    for (int i = 0; i < 300; ++i) {
+        int setup_x, setup_y, close_x, close_y, quit_x, quit_y;
+        if (test_terminal_find(&terminal, "Setup", &setup_x, &setup_y) &&
+            test_terminal_find(&terminal, "Close Session", &close_x, &close_y) &&
+            test_terminal_find(&terminal, "Quit", &quit_x, &quit_y) &&
+            setup_x > terminal.cols / 2 && setup_y < 3 && close_y == setup_y && quit_y == setup_y &&
+            setup_x + (int)strlen("Setup") < close_x &&
+            close_x + (int)strlen("Close Session") < quit_x &&
+            quit_x + (int)strlen("Quit") <= terminal.cols) {
+            wide = true;
+            break;
+        }
+        test_terminal_pump(&terminal, 10);
+    }
     CHECK(wide); click("Close Session"); click("Close session"); test_terminal_expect(&terminal, "[ Config ]");
     reopen(); click("[ Back ]"); click("[ Back ]"); click("Close Session"); click("Close session"); test_terminal_expect(&terminal, "[ Config ]");
     test_terminal_send(&terminal, "\021"); test_terminal_stop(&terminal, 0); active = false;

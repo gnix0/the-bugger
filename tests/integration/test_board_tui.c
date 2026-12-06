@@ -55,7 +55,9 @@ int main(int argc, char **argv)
     test_terminal_click(&t, "Review session"); test_terminal_expect(&t, "Connect to existing server");
     test_terminal_click(&t, "[ Connect ]");
     test_terminal_expect(&t, "Embedded target - OpenOCD"); test_terminal_expect(&t, "LIVE | Stopped");
-    console(&t, "hbreak fixture_checkpoint"); test_terminal_expect(&t, "Hardware assisted breakpoint");
+    console(&t, "hbreak fixture_checkpoint");
+    test_terminal_console_authorize(&t, false);
+    test_terminal_expect(&t, "Hardware assisted breakpoint");
     test_terminal_click(&t, "Continue"); test_terminal_expect(&t, "breakpoint-hit"); test_terminal_expect(&t, "workload.c");
     test_terminal_click(&t, "Disassembly");
     for (int i = 0; !pc(&t) && i < 100; ++i) { test_terminal_pump(&t, 10); }

@@ -1782,6 +1782,11 @@ Known tool issues for this setup:
   bootloader symbols decode correctly; avoid adding that ROM file for this setup.
 - Reset destroys FreeRTOS task contexts. The fixture's `ESP_RTOS hwthread`
   setting keeps a CPU context available for fresh-stop verification.
+- If USB/JTAG pipe errors recur, retain the failed captures and retry through a
+  direct computer port. Lowering the JTAG clock alone did not resolve the recorded
+  hub-connected failure. A dump completed amid transport errors does not establish
+  image identity. Application virtual Flash mappings must also be initialized
+  before comparing their bytes; a ROM-entry stop can precede that initialization.
 
 [Validation records](validation.md#v014-task-21--risc-v-hardware-validation)
 contain the reproductions and results.

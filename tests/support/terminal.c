@@ -504,23 +504,39 @@ void test_terminal_click(TestTerminal *term, const char *text)
 
 bool test_terminal_dialog_find(const TestTerminal *term, const char *title, const char *label, int *x, int *y)
 {
-    int title_x, title_y;
-    if (!test_terminal_find(term, title, &title_x, &title_y)) { return false; }
-    int left = title_x - 2, top = title_y - 1, right = left + 1;
-    if (left < 0 || top < 0) { return false; }
-    while (right < term->cols && (term->cells[top][right] == 'q' || term->cells[top][right] == '-')) { ++right; }
-    if (right >= term->cols || right <= left + 4) { return false; }
-    for (int row = title_y + 1; row < term->rows - 2; ++row) {
-        if (term->cells[row][left] != 'x' && term->cells[row][left] != '|') { break; }
-        const char *at = strstr(term->cells[row] + left + 1, label);
-        if (at && at + strlen(label) <= term->cells[row] + right) {
-            if (x) { *x = (int)(at - term->cells[row]); }
-            if (y) { *y = row; }
-            return true;
+    for (int title_y = 1; title_y < term->rows - 2; ++title_y) {
+        const char *candidate = strstr(term->cells[title_y], title);
+        while (candidate) {
+            int left = (int)(candidate - term->cells[title_y]) - 2;
+            int top = title_y - 1;
+            int right = left + 1;
+            candidate = strstr(candidate + 1, title);
+            if (left < 0 || (term->cells[top][left] != 'l' && term->cells[top][left] != '+'))
+                continue;
+
+            while (right < term->cols &&
+                   (term->cells[top][right] == 'q' || term->cells[top][right] == '-'))
+                ++right;
+            if (right >= term->cols || right <= left + 4)
+                continue;
+
+            for (int row = title_y + 1; row < term->rows - 2; ++row) {
+                if (term->cells[row][left] != 'x' && term->cells[row][left] != '|')
+                    break;
+                const char *at = strstr(term->cells[row] + left + 1, label);
+                if (at && at + strlen(label) <= term->cells[row] + right) {
+                    if (x)
+                        *x = (int)(at - term->cells[row]);
+                    if (y)
+                        *y = row;
+                    return true;
+                }
+            }
         }
     }
     return false;
 }
+
 
 void test_terminal_dialog_click(TestTerminal *term, const char *title, const char *label)
 {

@@ -11718,3 +11718,288 @@ and read-only hosted job metadata are retained alongside it. Passing production
 analysis remains applicable to this test-only correction. A full fresh host run
 and a new hosted Tests result remain pending; the failed hosted recipe did not
 execute later tests. No physical target was connected.
+
+
+## RISC-V RV32 regression — ESP32-C6 setup, 2026-12-06
+
+The historical records already include accepted C6 core/setup validation and
+maintainer-reported F03–F05 and v0.2.0 physical results. They do not establish
+fresh subsystem acceptance. This run adds recorded current RV32 evidence rather
+than relabeling earlier reports as newly executed checks.
+
+The connected device is the recorded ESP32-C6FH4 rev0.0, USB/JTAG serial
+`40:4C:CA:43:5D:FC`. The host uses Linux 7.3.6-arch1-2, Espressif GDB
+17.1_20260402 and Espressif OpenOCD 0.12.0-esp32-20260703 with its matching
+scripts. The existing `esp32c6.cfg` retains `ESP_RTOS hwthread`; no extra ROM
+symbols are loaded and no `qCRC`/`compare-sections` request is used. The server
+binds only localhost, GDB port 3337, with Tcl/telnet disabled and the exact probe
+serial selected. Firmware was retained throughout these checks.
+
+Initial hub-connected reads reproduced `LIBUSB_ERROR_PIPE` and later OVERFLOW,
+including a failed reconnection at 1 MHz with 256-byte GDB read packets. Those
+captures cannot establish image identity. An initial command also continued into
+the core runner after a failed comparison; that result remains provisional and
+is excluded from the final passing evidence. After direct USB reconnection,
+OpenOCD ran at its normal 24 MHz without those errors. At reset ROM entry the
+application mappings were not initialized; ordinary virtual Flash dumps did not
+match. Deliberately allowing the existing application to boot, then halting it,
+produced exact matches for all 81,044 `.flash.text` bytes and 35,560
+`.flash.rodata` bytes. Both complete comparisons matched again after the tests.
+This is an observed recovery, not proof of the hub failure's underlying cause.
+
+The verified retained ELF is `build/v0.1.4-c6/the_bugger_m17.elf`, SHA-256
+`a9a8f4fe66b51d79b061becef89fa818b0b6059ed7fa5510bcd8c8500538b508`.
+Checks used the current application based on `36465b0`, with test-harness
+corrections described below. Logs, exact physical helper sources, comparison
+manifests, commands and tested input hashes are in
+`build/c6-catchup-20261206/`.
+
+| Check | Recorded outcome |
+|---|---|
+| Core backend, including reset/halt | PASS; `core-direct.log` / `.exit`: decoded RV32 PC/opcodes, PC/register agreement, explicit SRAM/Flash, locals/aggregate, caller selection, source/instruction stepping, Step Out, hardware break/watch, Continue/Pause and resume/leave-halted reconnect. Counter advanced 7→15 under resume and stayed unchanged under leave-halted. |
+| Setup backend | PASS; `setup.log` / `.exit`: saved definitions, no restored read permissions, breakpoint restoration/failure/retry, running deferral and cancellation. |
+| Setup UI, direct and isolated tmux | PASS; `setup-tui-current.log` and `setup-tmux.log`, with exit records: review, acknowledgment, save/reopen and narrow/wide controls. |
+| Core UI, direct and isolated tmux | PASS; `core-tui-current.log` and `core-tmux.log`, with exit records: reviewed connection, explicit Console consent, hardware breakpoint, instruction step, RAM, reset cancellation, resize and terminal exit. |
+| CPU-register edit | PASS; `register-edit.log` / `.exit`: discovered T1 `t0`, ID5, 32 bits; Cancel preserved zero, Apply/Verify observed one, restoration/Verify observed zero, PC unchanged at `0x40804184`. |
+| Stack | PASS; `stack-memory-fixed.log`: explicit 32-byte sample, frame-zero anchor across caller selection, caller marker, declared-not-verified bounds, inert navigation/refollow and stale resampling. |
+| Ordinary-RAM edit | PASS; same log: reviewed four-byte interior of `fixture_buffer` at `0x40809bb0`, Cancel, Apply `12345678`, separate Verify, explicit restoration to `00000000`, and all 64 buffer bytes matching the original afterward. Neighboring bytes stayed unchanged. |
+
+The private Stack/RAM harness uses the matched fixture and its generated SRAM
+linker interval `0x40800000..0x4086e610`; this is a reviewed setup precondition,
+not automatic region detection, verified thread-stack ownership or MMIO consent.
+The original tracked Stack physical runner remains STM32-specific and was not
+misrepresented as a generic RV32 check. Its private adaptation initially checked
+a caller marker before its asynchronous completion; the corrected harness waits
+for the result. Writes use the existing application APIs, exact range consent,
+Review/Apply and separate verification, with no automatic rollback.
+
+The physical UI runners needed updates for changes since their earlier hardware
+runs. The setup test assumed left-aligned compact reviews and an obsolete toolbar
+row/offset. It now checks the complete button inside the actual dialog, and
+visible ordered toolbar controls. A background Source explanation also contained
+"Unresolved setup entries"; the test clicked that text instead of the open menu.
+The shared terminal helper now examines title candidates with actual dialog
+borders, and setup selection uses that bounded helper. The core UI test now
+explicitly approves the existing first-Console-command review. Production rendering,
+authorization and dispatch code were not changed. Fresh fortified compilation
+of the three affected test/support sources passed. Earlier failing test captures
+remain beside the passing runs.
+
+A private instrumented Symbols check opened the matched RV32 ELF without a GDB
+session. Explicit ELF searches found `fixture_counter` and `fixture_checkpoint`;
+data preparation retained exact four-byte storage at `0x4080c51c`, with zero
+MI/expression/target-read requests. Native breakpoint preparation returned
+Unsupported for this artifact/profile, and local-native binding was unavailable.
+The complete SDK DWARF query returned ResourceFailure with no new result window;
+the diagnostic continuation below identifies the exhausted account. The artifact has
+219 compilation units and 129,777 DIEs. No limit was raised and no partial catalog
+was claimed. Logs: `symbols-offline-detailed.log` and `symbols-elf-final.log`.
+These limitations are separate from the passing classic GDB physical workflows.
+
+At the initial checkpoint, fresh F03 variable editing was pending: the October fixture lacks
+`fixture_edit_scalar`. Its source is also older than the current checkout, so
+recorded Source display is not checksum-verified against current source bytes.
+A separate current ESP-IDF v6.1 RV32 fixture built successfully under
+`build/c6-catchup-20261206/current-fixture/`; its ELF contains the plain integer
+at `0x408096e8` and has SHA-256
+`2eaa2f6cf91ef7858c18c48f556d7d42eb03419354b13476ee727493f6a31ef1`.
+The binary/bootloader/partition identities are in `prepared-firmware.json`.
+The subsequent application-only update and F03 checks are recorded below.
+No security/eFuse changes, physical unplug acceptance, C6 MMIO sampling,
+RTOS/LP-core qualification or complete F07/three-board release acceptance is claimed.
+
+The focused authored ARM image-review terminal check and existing Symbols mouse
+and custom/Vim terminal checks also passed after the shared helper correction
+(`host-image-regression.log`, `host-browser-regressions.log`). Final complete
+fortified host validation remains pending for these test changes. The direct
+server log contains no transport errors. The last confirmed target state was
+halted at PC `0x4200a796`, SP `0x4080f830`; test-owned debugger/server processes
+were stopped. The prepared and existing partition tables are identical, permitting
+an application-only update at `0x10000` while retaining the existing bootloader and
+partition table. The following continuation records that update.
+
+
+### Current-fixture continuation
+
+The current fixture application was programmed at `0x10000` over the board's
+native USB serial/JTAG interface using esptool 5.5.0 at 115200 baud. The existing
+bootloader and partition table were not programmed. All 163,488 application bytes
+were written and esptool reported a matching verification hash
+(`flash-application.log`, exit zero). The application binary SHA-256 is
+`a20d9a076fb9e5d80b58e6c3e804f4e4cac1d250b62420624e0a7e9561482fa8`.
+
+After programming, OpenOCD twice failed examination with an abstract-command
+busy timeout and aborted when GDB connected to the unexamined target. A serial
+reset alone did not resolve it. Resetting the RISC-V debug module's `dmactive`
+state through the existing OpenOCD DMI interface, then repeating examination,
+recovered access. These failed captures remain in `openocd-current.log` and
+`openocd-current-recovered.log`; recovery is in `openocd-current-dmreset.log`.
+The recovery also reported a main-watchdog core reset. A subsequently started
+normal server examined the core successfully, and its test log contains no
+`Error:` diagnostics (`openocd-current-tests.log`). This does not establish a
+universal recovery procedure or a cause for the earlier USB hub failures.
+
+Both complete application Flash sections matched the new ELF before and after
+the checks: 81,050 `.flash.text` bytes and 35,560 `.flash.rodata` bytes.
+Comparison manifests are `identity-current-comparison.json` and
+`identity-current-final-comparison.json`. As before, these are ordinary complete
+byte reads and local comparisons, without `qCRC`. The final comparison explicitly
+allowed the application to boot before halting it to initialize its Flash mappings.
+
+| Current-image check | Recorded outcome |
+|---|---|
+| F03 scalar editing | PASS; `current-editing.log` / `.exit`: exact four-byte ordinary writable `fixture_edit_scalar` at `0x408096e8`, initial integer 17; Review/Cancel unchanged; expression and signed-overflow inputs refused; single Apply and separate Read verification for 42, then explicit restoration and verification of 17. PC stayed `0x4200a794`. |
+| Stack and ordinary-RAM editing | PASS; same log: frame-zero anchor, explicit 32-byte Stack sample, caller marker, declared-not-verified bounds and stale resampling; four-byte buffer change/verification/restoration, with all 64 bytes restored and neighbors unchanged. |
+| Core backend, including reset/halt | PASS; `core-current.log` / `.exit`: repeated the core procedure against the current ELF/source, including decoded compressed instructions, locals, stepping, hardware break/watch and reconnect policy. Resume advanced the counter 95→103; leave-halted retained it. |
+| F05 CPU-register editing | PASS; `register-current.log` / `.exit`: T1 `t0`, 32 bits, Cancel, Apply/Verify zero→one, restoration/Verify one→zero; PC unchanged at reset entry `0x40000000`. |
+
+The scalar and RAM profiles are exact reviewed fixture preconditions, not inferred
+RAM authority or MMIO access. Every modified scalar, register and buffer value was
+explicitly verified restored. These runs close the fresh C6 F03 fixture gap; they
+do not qualify the unsupported native runtime-binding profile or establish
+complete three-board F07 acceptance.
+
+
+A private link-time instrumented repetition of the retained SDK DWARF query
+identified a failed temporary-construction reservation during semantic proof
+(`resource-probe.log`, `resource-trace.log`). The account had 131,144,669 bytes
+charged against its 134,217,728-byte ceiling; the next proof requested 7,307,384
+bytes. The captured call stack resolves to `proof` in `dwarf_semantics.c`.
+This diagnoses the observed resource rejection without attributing it to CU
+count, relaxing a limit or treating an incomplete inventory as complete.
+The diagnostic wrapper did not alter allocation decisions. SDK-wide DWARF
+capacity remains a limitation requiring separate sizing/optimization work.
+
+Final fresh debugger state was halted at PC `0x40804184`, SP `0x4080fed0`;
+a separate explicit read confirmed `fixture_edit_scalar` still held 17
+(`final-state.log`). The test-owned server was terminated and reaped.
+
+
+## Xtensa regression — ESP32-S3 setup, 2026-12-06
+
+This run exercises the shared debugging and inspection contracts on physical
+Xtensa LX7 hardware. The test setup is the previously recorded dual-core
+ESP32-S3 QFN56 rev0.2, native USB/JTAG serial `84:FC:E6:64:27:EC`.
+Results qualify this architecture/backend/firmware configuration; they do not
+establish every Xtensa implementation or device-specific peripheral behavior.
+Historical core/setup results and maintainer-reported editing results remain
+historical evidence, separate from the fresh checks below.
+
+The host uses Linux 7.3.6-arch1-2, Xtensa GDB 17.1_20260402 and Espressif
+OpenOCD 0.12.0-esp32-20260703 with its matching scripts. The existing
+`esp32s3.cfg` retains hardware-thread awareness. GDB exposes both CPU cores;
+these contexts are not identified as FreeRTOS tasks. The test-owned server
+binds localhost port 3337 with Tcl/telnet disabled and the exact probe selected.
+The frontend is based on `36465b0`, with the terminal-harness corrections recorded
+in the preceding RV32 section. No production code was changed for this run.
+
+The current shared fixture built with ESP-IDF v6.1. The programmed partition
+table was first read over USB and matched the new build exactly. Esptool 5.5.0
+then programmed only the 170,160-byte application at `0x10000` and verified its
+hash; the bootloader and partition table were not rewritten. ELF SHA-256:
+`294aac63d2b9c70f7d551fd69c8541454231db675abc7ba7fd63695d64767868`;
+application binary SHA-256:
+`4808dd92e8d3127f5aef3b0a62257fbb55629ad5e345d0ab88664bd7761f50b2`.
+Build, readback, programming and identity manifests are retained under
+`build/xtensa-validation-20261206/`.
+
+An initial stop at ROM entry (`0x40000400`, zero SP) preceded initialized Flash
+mappings, so its virtual dumps did not match and no regression test proceeded
+on that evidence. After deliberate boot and halt, all 69,230 `.flash.text` bytes
+and 38,376 `.flash.rodata` bytes matched the ELF. Both complete sections matched
+again after the tests (`identity-booted.json`, `identity-final.json`). These use
+ordinary byte dumps and local comparisons, without `qCRC`/`compare-sections`.
+The server log contains no `Error:` diagnostics.
+
+| Shared functionality on Xtensa | Recorded outcome |
+|---|---|
+| Core backend | PASS; `core.log` / `.exit`: source/disassembly, PC/register agreement, SRAM/Flash, explicit locals/aggregate reads, caller selection, source/instruction stepping, Step Out, hardware breakpoint/watchpoint, Continue/Pause, reset and both disconnect policies. Resume advanced the counter 10→18; leave-halted retained it. |
+| Setup restoration | PASS; `setup.log` / `.exit`: retained definitions, split/tab/Source identity, unresolved entries, no restored read authority, disabled-first restoration, hardware policy, retry/removal, running deferral and cancellation. |
+| Core UI, direct and isolated tmux | PASS; `core-tui.log`, `core-tmux.log` and exit records: connection review, Console consent, hardware breakpoint, instruction stepping, Memory, reset cancellation, resize and terminal cleanup. |
+| Setup UI, direct and isolated tmux | PASS; `setup-tui.log`, `setup-tmux.log` and exit records: review, acknowledgment, save/reopen and narrow/wide controls. |
+| Scalar editing | PASS; `editing.log` / `.exit`: four-byte integer `fixture_edit_scalar` at `0x3fc906ec`, Review/Cancel, expression/overflow rejection, single Apply and separate Read verification 17→42→17; PC unchanged at `0x42009260`. |
+| Stack inspection | PASS; same log: explicit 32-byte sample, frame-zero anchor across caller selection, caller marker, declared-not-verified bounds, inert navigation/refollow and stale resampling. |
+| Ordinary-RAM editing | PASS; same log: four-byte interior of the 64-byte buffer at `0x3fc90720`, Cancel, Apply/Verify `12345678`, explicit restoration/Verify `00000000`, all 64 bytes restored and neighboring bytes unchanged. |
+| CPU-register editing | PASS; `register.log` / `.exit`: discovered T1 `a4`, ID216, 32 bits; Cancel, Apply/Verify zero→one, restoration/Verify one→zero; PC unchanged at `0x40000400`. |
+| Offline ELF discovery/preparation | PASS; `symbols-elf.log` / `.exit`: exact counter and checkpoint searches, data and code prepared facts, zero MI/expression/target-read requests. The local Linux native runtime-binding profile remains unavailable on this setup. |
+
+The private inspection harness invokes existing production APIs with exact
+fixture-object profiles and the generated SRAM interval `0x3fc88000..0x3fcdb700`.
+The interval is a reviewed fixture precondition, not verified thread-stack bounds
+or automatic RAM authorization. Commands, environment, harness sources, identities
+and full logs are retained with the evidence. Writes retain explicit review,
+application and independent verification; no automatic rollback is used.
+
+Final fresh GDB inspection confirmed both cores halted at `0x40378e3a`,
+selected T1 SP `0x3fc96e20`, scalar value 17 and the edited buffer slice restored
+to zero (`final-state.log`). The owned server was terminated and reaped.
+No MMIO, RTOS task-awareness, LP-core or physical probe-removal qualification is
+claimed. These passing shared workflows do not establish complete F07 acceptance,
+an embedded native live-action profile or the outstanding ARM release matrix.
+The final fortified host baseline for the terminal-harness changes remains pending.
+
+
+The complete SDK DWARF discovery query returned `ResourceFailure`, separately
+from the successful ELF queries (`symbols-dwarf.log`). Its private diagnostic
+wrapper recorded a refused 7,307,384-byte semantic-proof reservation with
+129,091,791 bytes already charged to the 134,217,728-byte temporary-construction
+account (`resource-trace.log`). Thus the configured SDK-wide discovery capacity
+limitation also occurs with this Xtensa artifact; no limit was raised. The probe
+reported zero MI, expression or target-read requests and completed cleanup.
+Its successful diagnostic exit records an observed resource rejection, not a
+successful DWARF search or production-sizing acceptance.
+
+
+## ARM Cortex-M regression — STM32 setup, 2026-12-06
+
+The same shared debugging and inspection contracts were exercised on ARM
+Cortex-M4 using the NUCLEO-F446RE setup, onboard ST-LINK/V2.1 serial
+`066CFF495154787867161137`. Tools were ARM GCC 16.2.0, ARM GDB 18.1 and system
+OpenOCD 0.12.0-01004-g9ea7f3d64-dirty with matching scripts and the existing
+direct DAP/SWD configuration. Results qualify this tested architecture/backend
+configuration, not all Cortex-M implementations or STM32 peripherals.
+
+The current non-LED shared fixture built successfully and OpenOCD programmed,
+verified and reset it. ELF SHA-256:
+`63671158846406cff6f370e5898d2b3199d622e68e67994b537435b53b06ec47`.
+Complete readbacks of both file-backed LOAD segments matched the ELF before and
+after testing: 744 bytes at `0x08000000` and 112 initialized-data bytes at Flash
+load address `0x080002e8`. The fixture does not enable its optional PA5 LED path.
+Logs, exact commands, harness sources and identities are retained in
+`build/arm-validation-20261206/`; the frontend/test tree is the same as in the
+preceding RV32 and Xtensa runs.
+
+The first server command used the newer Espressif port-option spelling, which
+the system OpenOCD rejected before initialization. Its failed connection capture
+is retained; the corrected server uses `gdb_port 3337`, binds localhost, disables
+Tcl/telnet and selects the exact ST-LINK serial. No test proceeded before the
+subsequent complete image comparison passed. The test server log contains no
+`Error:` diagnostics.
+
+| Shared functionality on ARM Cortex-M | Recorded outcome |
+|---|---|
+| Core backend | PASS; `core.log` / `.exit`: source/disassembly, PC/register agreement, SRAM/Flash, explicit locals/aggregate reads, caller selection, source/instruction stepping, Step Out, hardware breakpoint/watchpoint, Continue/Pause, reset and both disconnect policies. Resume advanced the counter 691→699; leave-halted retained it. |
+| Setup backend | PASS; `setup-current.log` / `.exit`, including the ARM stepping/watchpoint/reconnect extension. The initial `setup.log` failed because the invocation omitted the documented `TB_SETUP_BOARD_STEP_LOCATION`; the corrected command supplies `fixture_cycle` and uses `&fixture_counter` for the changing RAM comparison. No assertion was weakened. |
+| Core UI, direct and isolated tmux | PASS; `core-tui.log`, `core-tmux.log` and exit records: reviewed connection, Console consent, hardware breakpoint, instruction step, Memory, reset cancellation, resize and terminal cleanup. |
+| Setup UI, direct and isolated tmux | PASS; `setup-tui.log`, `setup-tmux.log` and exit records: review, acknowledgment, save/reopen and compact/wide controls. |
+| Scalar editing | PASS; `editing.log` / `.exit`: four-byte integer at `0x2000002c`, Review/Cancel, invalid-expression/overflow rejection, single Apply and separate verification 17→42→17; PC unchanged at `0x08000234`. |
+| Stack inspection | PASS; same log: explicit 32-byte sample, frame-zero anchor across caller selection, caller marker, declared-not-verified bounds, inert navigation/refollow and stale resampling. |
+| Ordinary-RAM editing | PASS; same log: four-byte slice at `0x20000060`, Cancel, Apply/Verify `12345678`, explicit restoration/Verify `00000000`, complete 64-byte buffer restored and neighbors unchanged. |
+| CPU-register editing | PASS; `register.log` / `.exit`: discovered T1 `r4`, ID4, 32 bits; Cancel, Apply/Verify zero→one, restoration/Verify one→zero; PC unchanged at `0x080001c0`. |
+| Offline discovery/preparation | PASS; `symbols-elf.log`, `symbols-dwarf.log` and exit records: ELF counter/checkpoint searches and data/code prepared facts; DWARF discovery completed successfully on this small shared fixture. Zero MI/expression/target-read requests; no embedded native runtime binding was granted. |
+
+The private inspection harness uses the exact fixture object locations and
+linker SRAM interval `0x20000000..0x20020000`. This is reviewed fixture evidence,
+not verified thread-stack ownership or general RAM/MMIO authority. All tested
+writes were independently verified and restored. Final explicit reads confirmed
+scalar 17 and the buffer slice zero. Following deliberate boot/halt, OpenOCD
+reported PC `0x0800022a`, MSP `0x2001fff0`; GDB's cached registers after the monitor
+resume were not used as fresh execution evidence. The owned server was stopped
+and reaped. No new peripheral-width, physical unplug or fault-decoder acceptance
+is claimed by these shared regression checks.
+
+This completes the recorded shared physical regression pass on ARM Cortex-M,
+Xtensa and RV32 for this batch. It does not remove the large ESP-IDF DWARF
+construction-budget limitation, qualify embedded native live actions or establish
+complete F07/release acceptance. The final fortified host baseline and full
+analysis for the terminal-harness corrections remain pending.
