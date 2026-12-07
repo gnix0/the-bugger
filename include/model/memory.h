@@ -2,6 +2,7 @@
 #define THE_BUGGER_MEMORY_H
 #include "model/context.h"
 #include "model/browse.h"
+#include "symbol/runtime_images.h"
 
 enum {
     TB_MEMORY_VIEWS   = 32,
@@ -79,6 +80,9 @@ typedef struct {
     bool              valid[TB_MEMORY_BYTES];
     size_t            data_size;
     size_t            readable;
+    TbSymbolRecordId_t native_record;
+    uint64_t          native_context;
+    bool              native;
     bool              configured;
     bool              ready;
     bool              pending;
@@ -100,6 +104,50 @@ typedef enum {
 
 typedef struct tb_memory TbMemory_t;
 
+typedef enum {
+    TB_MEMORY_DRAFT_EMPTY,
+    TB_MEMORY_DRAFT_EXPRESSION,
+    TB_MEMORY_DRAFT_NATIVE
+} TbMemoryDraftKind_e;
+
+typedef struct {
+    TbMemoryDraftKind_e kind;
+    const char        *text;
+    TbSymbolRecordId_t record;
+    uint64_t           context;
+    uint64_t           revision;
+} TbMemoryDraft_t;
+
+typedef struct {
+    TbSymbolRuntimeImages_t  *images;
+    TbSymbolRuntimeBinding_t  binding;
+    TbSymbolRuntimeContext_t  current;
+} TbMemoryNativeProof_t;
+
+/* Qualified metadata-only callbacks; no evaluation, I/O, access or implicit
+ * consent. Callback owners survive pending completions. Ordinary-range consent
+ * remains independent, using the existing Memory authorization path. */
+typedef bool (*tb_memory_native_prepare_fn)(void *user, const TbSymbolPreparedView_t *selection,
+    TbMemoryNativeProof_t *proof);
+typedef struct {
+    tb_memory_native_prepare_fn   prepare;
+    tb_symbol_runtime_context_fn  current;
+    void                         *user;
+} TbMemoryNativeAdapter_t;
+
+size_t tb_memory_storage_bytes(void);
+/* Pane-local drafts only, including while running. Native selection is exact
+ * object storage, never a pointer's pointee. Replacement is caller-reviewed.
+ * Neither setter configures/refreshes the displayed view or grants consent. */
+bool tb_memory_draft_expression(TbMemory_t *memory, int view, const char *text);
+bool tb_memory_draft_native(TbMemory_t *memory, int view, TbSymbolPreparedFact_t *fact,
+    const char *label);
+bool tb_memory_draft(const TbMemory_t *memory, int view, TbMemoryDraft_t *draft);
+/* Retained draft metadata only; never the current sampled address. */
+TbSymbolPreparedFact_t *tb_memory_draft_fact(TbMemory_t *memory, int view);
+void tb_memory_native_adapter(TbMemory_t *memory, TbMemoryNativeAdapter_t adapter);
+bool tb_memory_go(TbMemory_t *memory, int view);
+
 TbMemory_t *tb_memory_create(TbGdb_t *gdb, TbContext_t *context);
 void tb_memory_cache(TbMemory_t *memory, TbBrowseCache_t *cache);
 
@@ -113,6 +161,8 @@ bool tb_memory_backend_confirmed(const TbMemory_t *memory);
 /* Explicit one-register operation, authorized again immediately at dispatch.
  * Cache inspection never schedules a read. Values are samples, not a promise
  * that autonomous peripheral state is unchanged while halted. */
+/* Pure readiness for the same admission checks; no reservation, consent or read. */
+bool tb_memory_register_ready(const TbMemory_t *memory, int view, uint64_t address, unsigned width);
 bool tb_memory_read_register(TbMemory_t *memory, int view, uint64_t address, unsigned width);
 bool tb_memory_register_sample(const TbMemory_t *memory, int view, uint64_t address, unsigned width,
                                TbMemoryRegister_t *sample);
@@ -165,6 +215,8 @@ void tb_memory_order(TbMemory_t *memory, TbMemoryOrder_e order);
 TbMemoryOrder_e tb_memory_get_order(const TbMemory_t *memory);
 const TbMemoryView_t *tb_memory_view(const TbMemory_t *memory, int view);
 bool tb_memory_stale(const TbMemory_t *memory, int view);
+/* Header and rows share the grouping-dependent text columns; no target access. */
+void tb_memory_header(const TbMemory_t *memory, int view, char *out, size_t capacity);
 void tb_memory_line(const TbMemory_t *memory, int view, size_t row, char *out, size_t capacity);
 bool tb_memory_event(TbMemory_t *memory, const TbGdbEvent_t *event);
 void tb_memory_pump(TbMemory_t *memory);

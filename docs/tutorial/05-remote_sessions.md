@@ -29,7 +29,7 @@ Choose **Review session**, inspect the floating dialog, then **Connect**. **Back
 
 An ordinary remote connection works with the target the server exposes. Extended-remote can keep a connection open without a current inferior. In that case the workspace says **Connected** rather than presenting a fabricated stopped process. Deliberate GDB Console operations may be needed to attach or launch according to that server's capabilities. Continue does not invent a local process to launch.
 
-A remote target identifier is opaque. The **LIVE REMOTE** header does not turn it into a host Linux PID, even if the identifier looks numeric. Use the target/server's actual semantics when selecting a process.
+A remote target identifier is opaque. The **Connect to GDB server** session description does not turn it into a host Linux PID, even if the identifier looks numeric. Use the target/server's actual semantics when selecting a process.
 
 ## A local server exercise
 

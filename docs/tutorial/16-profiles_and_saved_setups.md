@@ -14,6 +14,7 @@ None of these is a snapshot of a running machine. Reopening a profile does not r
 - [Restore a saved setup](#restore-a-saved-setup)
 - [Resolve partial restoration](#resolve-partial-restoration)
 - [Review breakpoints created outside the frontend](#review-breakpoints-created-outside-the-frontend)
+- [Reassociate native intent](#reassociate-native-intent)
 - [Where files live and how recovery works](#where-files-live-and-how-recovery-works)
 
 ## What each save contains
@@ -25,6 +26,13 @@ None of these is a snapshot of a running machine. Reopening a profile does not r
 | Preferences | Theme/variant, personal keybindings and Vim-like input | Connection and target state |
 
 You can reuse a board connection without changing your personal controls. After restoring a setup, Read a Watch explicitly to obtain its value, and check that the saved breakpoints were installed; a saved definition does not guarantee available hardware resources.
+
+Native Watches, Memory drafts, recorded Source selections and native breakpoint
+sets are saved separately from ordinary expressions and addresses. They reload
+as **UNREASSOCIATED** intent; no artifacts are opened, values read or native
+breakpoints installed. Previous live bindings and permissions are never restored.
+Save fails explicitly if complete native intent cannot be captured or the bounded
+profile file cannot hold it; the previous saved setup remains intact.
 
 ## Save and reopen a connection profile
 
@@ -124,3 +132,40 @@ If loading or saving reports an invalid or unsupported file:
 4. For preferences, the application uses visible defaults and blocks saving. Correct the file or restore a known-good backup, then restart; reloading profiles does not reload preferences.
 
 Current builds can read older profile files, but saving profiles or setups can update their format. Older executables may then be unable to read them, especially after a setup has been saved. Keep a backup before saving with a newer version if you still need an older executable; there is no automatic downgrade. Personal theme/key preferences remain separate from profiles.
+
+
+## Reassociate native intent
+
+1. Open the required artifact explicitly and search for the exact definition.
+   Select its Symbols row, or open its exact recorded Source preview. Names alone
+   do not identify duplicate definitions.
+2. Choose **Setup → Unresolved setup entries → Review native intent** for the
+   saved definition. Review its artifact origin, complete fingerprint, physical
+   coordinates and destination or complete breakpoint set. Use Previous/Next
+   in compact terminals.
+3. Choose **Match current selection**. Matching prepares metadata only. Missing,
+   changed, ambiguous or differently originated artifacts remain unreassociated;
+   no automatic discovery or name fallback occurs.
+4. Apply separately: **Apply inert Watch** adds an unread definition;
+   **Replace Memory draft** replaces the displayed reviewed draft without Go;
+   **Open recorded Source** explicitly opens the recorded file. Read, Go and edits
+   retain their normal authorization requirements.
+5. For a Source-derived breakpoint set, match its Source support first. Matching
+   explicitly prepares the saved compiled line through the helper; wait for the
+   complete-set outcome. This performs no target operation. The
+   metadata producer must reproduce the complete exact saved compiled set;
+   **Match current selection / compiled set** retries this check from a member
+   review. Missing or additional locations and nearby-line proposals do not match.
+   Other native sets require matching each selected record. Choose
+   **Install reviewed native set** separately. It rechecks completeness and
+   requires a qualified stopped profile. For the supported local main executable,
+   use [explicit Bind](07-source_and_disassembly.md#bind-a-native-main-executable).
+   Other runtime profiles remain unavailable. Existing
+   SE15 ownership and retirement checks still apply. Run-to state is never saved.
+
+A saved destination that no longer exists is not replaced by another pane at the
+same screen position. The entry remains available for review/removal. Remove an
+active definition through its owning pane; active definitions are captured again
+when saving. Forgetting an unresolved saved set does not delete unrelated live
+breakpoints. See the [native setup contract](../native-symbol-engine.md#inert-native-setup-compatibility-se16)
+for limits and exact matching rules.

@@ -17,11 +17,13 @@ Memory shows bytes at a chosen address, alongside an ASCII rendering. It is usef
 ## Read a known object
 
 1. Stop the target and expand **Memory**, initially in the lower-left group.
-2. Click its inline **Address** field.
+2. Tab to its inline input or click it, showing **Enter memory address...** when empty.
 3. Enter a known numeric address or supported address/pointer expression.
 4. Press Enter or click **Go**. Wait for the read result.
 
 Examples include `&memory_buffer`, a pointer variable, `$sp` when GDB provides that register name, a member/index expression, or `0x20001000` on a target where that location is deliberately appropriate. These are not interchangeable defaults. Calls, assignments and user casts are rejected; the field is not a general GDB command interpreter.
+
+The dimmed placeholder disappears while typing and returns when the field is cleared. It is never part of the address or saved draft.
 
 Go reads the byte count shown in the header. Check that this extent is appropriate for the object before submitting; choosing an address does not make every byte after it harmless to read. For a declared MMIO region, use the separate width-specific workflow below instead of ordinary byte reads.
 
@@ -31,7 +33,7 @@ Rows contain an address, hexadecimal bytes/groups and ASCII. Printable bytes app
 
 The header reports the requested byte count, grouping and target byte order: **LE** is little-endian, **BE** big-endian. Byte order matters when interpreting several bytes as one number. The frontend uses target information, not the host's architecture. Unknown order permits individual bytes but blocks multi-byte grouping; the pane does not provide a general manual endian chooser.
 
-**Options → Cycle grouping: 1/2/4/8 bytes** changes presentation, not physical bus-access width. **Byte count: 1 to 1024** changes the requested range without reading it; Go or Refresh requests bytes afterward. Left/Right or the horizontal scrollbar reveals long rows.
+**Options → Cycle grouping: 1/2/4/8 bytes** changes presentation, not physical bus-access width. **Byte count: 1 to 1024** changes the requested range without reading it; Go or Refresh requests bytes afterward. The ASCII column and its header move with the actual grouped hexadecimal width, retaining the same gap. Left/Right or the horizontal scrollbar reveals long rows.
 
 ## Browse and refresh
 
@@ -60,6 +62,12 @@ Launch `./build/memory-fixture`, then use Console `start`.
 The fixture also exposes `memory_edge`, a pointer near the end of a mapped region. Deliberately reading across its boundary can demonstrate partial/unavailable data. Do not translate that native boundary exercise into arbitrary hardware addresses.
 
 ## Temporary ranges
+
+**Access** (when it fits) or Content Focus `a` opens this review directly. The
+selected-row menu also exposes it. Escape returns to the invoking content or
+control context. Confirming a range never starts a read: use the separate Read
+or Go afterward. No automatic retry of a blocked request is introduced.
+
 
 Use a temporary range when you need to declare a known memory region and authorize inspection of it. Stop the target, then open **Options → Temporary ranges: Add / Inspect / Authorize / Revoke**. Each Memory pane has 16 session-only range slots. Creating a range does not read its contents.
 
@@ -102,3 +110,46 @@ Every accepted Console command expires MMIO setup confirmation **and** range aut
 **Hardware watchpoint at selected row (first group)** opens a reviewed watchpoint request for that address/width. It does not monitor the entire displayed range. **Edit selected row** is restricted to eligible ordinary writable RAM; see [Editing values](14-editing_values.md). Search, export and comparison tools for Memory are not implemented; Console log export is a different feature.
 
 For raw stack storage with SP offsets and provenance, use [Stack](12-stack.md). For errors about unknown regions, unavailable bytes or stale data, see [Troubleshooting](19-troubleshooting.md#memory-and-mmio).
+
+## Contextual inspection
+
+F2 enters Memory content; Up/Down selects byte rows, Page keys move farther and
+Left/Right pans. Existing adjacent-block browsing remains subject to ordinary
+memory evidence. Shift+F10/right-click opens relevant actions. `i` shows cached
+draft/configured-address/range/error details with no access; `f` changes ordinary
+byte grouping, `r` refreshes (or explicitly reads one MMIO unit), `e` opens the
+existing ordinary-RAM edit review and `a` opens Access. Follow the actual menu
+hints if custom keys take precedence. Unsupported MMIO byte editing stays absent.
+
+A selected current byte-row address can be copied to a Disassembly input draft.
+Submitting that dialog is a separate bounded code request, never a PC change.
+Transfers into Memory only populate its frontend input: they neither evaluate
+an expression nor refresh the previous configured view. Replacing a populated
+draft requires an explicit destination choice. The displayed old sample and the
+new draft retain their different meanings until Go is deliberately requested.
+
+
+## Native drafts from Symbols or Watches
+
+In Symbols, select a data definition and choose **Options → Selected data to
+Memory draft (no access)**. A native Watch's row menu also offers **Copy native
+object storage to Memory draft (no read)**. Review the destination, including any
+draft replacement, then confirm. The destination is revealed and shows a native
+placeholder; **Details** retains the exact identity even when names repeat.
+
+Transfer does not evaluate, read, refresh or grant permission, and works without
+a running debugger. For a pointer, it selects the pointer object's storage,
+not the pointee. Existing displayed bytes belong to the previous explicit read
+until Go succeeds. Typing replaces the native draft with ordinary address text;
+the placeholder itself is never input.
+
+**Go** separately requires current qualified correspondence/mapping and complete
+ordinary-range authorization. The supported local Linux x86-64 main executable
+uses [explicit image binding](07-source_and_disassembly.md#bind-a-native-main-executable);
+other profiles remain unavailable. Go cannot fall back to evaluating
+a label or clip the requested range into an authorized prefix. Declared MMIO
+retains its separate explicit-width workflow. Native relative paging and byte
+editing are unsupported in this initial profile; ordinary Memory keeps its
+existing controls. Saved native drafts reload as unreassociated intent. Explicitly
+[match and replace the destination draft](16-profiles_and_saved_setups.md#reassociate-native-intent),
+then use Go separately; no resolved address or permission is restored as authority.

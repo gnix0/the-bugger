@@ -198,22 +198,22 @@ int main(int argc, char **argv)
     CHECK(action_y - paging_y == 2);
     test_terminal_click(&term, "Previous argv");
     test_terminal_resize(&term, 44, 160);
-    test_terminal_click(&term, "Start session"); test_terminal_expect(&term, "LIVE OPENOCD");
+    test_terminal_click(&term, "Start session"); test_terminal_expect(&term, "Embedded target - OpenOCD");
     test_terminal_expect(&term, "LIVE | Stopped"); test_terminal_expect(&term, "Halt");
     test_terminal_lower(&term, 2, true); /* Retained command outcomes are in Console. */
     test_terminal_click(&term, "Reset"); test_terminal_expect(&term, "Reset and halt target?");
-    test_terminal_click(&term, "Cancel"); test_terminal_expect(&term, "LIVE OPENOCD");
+    test_terminal_click(&term, "Cancel"); test_terminal_expect(&term, "Embedded target - OpenOCD");
     test_terminal_click(&term, "Reset"); test_terminal_click(&term, "Reset and halt ]");
     test_terminal_expect(&term, "OpenOCD command completed");
     test_terminal_click(&term, "Halt"); test_terminal_expect(&term, "M16 halt requested");
-    test_terminal_resize(&term, 28, 110); test_terminal_expect(&term, "LIVE OPENOCD");
+    test_terminal_resize(&term, 28, 110); test_terminal_expect(&term, "Embedded target - OpenOCD");
     test_terminal_send(&term, "\021"); test_terminal_expect(&term, "Target on disconnect: Leave halted");
     test_terminal_click(&term, "Target on disconnect"); test_terminal_expect(&term, "Target on disconnect: Resume");
     test_terminal_click(&term, "Close session"); test_terminal_stop(&term, 0);
     /* Signal cleanup during a server that never announces a listener. */
     CHECK(setenv("TB_FAKE_OPENOCD", "hang", 1) == 0);
     configure(argv[1], argv[2], argv[3]); test_terminal_click(&term, "Start session");
-    test_terminal_expect(&term, "LIVE OPENOCD"); test_terminal_stop(&term, SIGTERM);
+    test_terminal_expect(&term, "Embedded target - OpenOCD"); test_terminal_stop(&term, SIGTERM);
     CHECK(unlink(script) == 0 && rmdir(dir) == 0 && rmdir(root) == 0);
     puts("PASS M16 real TUI installed-script/filter/review, authored OpenOCD startup, reset confirmation, Halt, disconnect policy, resize and signal cleanup");
     return 0;

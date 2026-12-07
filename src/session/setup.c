@@ -91,7 +91,8 @@ static bool identity(uint64_t id, uint64_t next, uint64_t ids[], size_t *count)
 bool tb_setup_valid(const TbSetup_t *s)
 {
     if (!s || !s->next_id || s->next_id > INT64_MAX || s->watch_count > TB_SETUP_WATCHES ||
-        s->break_count > TB_SETUP_BREAKS || s->row_ratio <= 0 || s->row_ratio >= 10000) {
+        s->break_count > TB_SETUP_BREAKS || s->native_count > TB_SETUP_NATIVE ||
+        s->row_ratio <= 0 || s->row_ratio >= 10000) {
         return false;
     }
 
@@ -119,7 +120,8 @@ bool tb_setup_valid(const TbSetup_t *s)
             return false;
     }
 
-    uint64_t ids[TB_SETUP_PANES * TB_SETUP_SOURCES + TB_SETUP_WATCHES + TB_SETUP_BREAKS];
+    uint64_t ids[TB_SETUP_PANES * TB_SETUP_SOURCES + TB_SETUP_WATCHES + TB_SETUP_BREAKS +
+                 TB_SETUP_NATIVE];
     size_t   count = 0;
 
     for (size_t i = 0; i < TB_SETUP_PANES; ++i) {
@@ -192,6 +194,19 @@ bool tb_setup_valid(const TbSetup_t *s)
             ((*b->source != 0) != (b->line != 0)) || (!b->ignore_set && b->ignore)) {
             return false;
         }
+    }
+
+    for (size_t i = 0; i < s->native_count; ++i) {
+        const TbSetupNative_t *entry = &s->native[i];
+        if (!identity(entry->id, s->next_id, ids, &count) || !tb_setup_native_valid(entry))
+            return false;
+
+        bool group = !entry->group;
+        for (size_t j = 0; j < s->native_count; ++j)
+            group = group || (s->native[j].id == entry->group &&
+                              s->native[j].kind == TB_SETUP_NATIVE_BREAKPOINT);
+        if (!group)
+            return false;
     }
 
     return true;
@@ -287,6 +302,40 @@ static const Field_t pane_fields[] = {
     STR(TbSetupPane_t, memory_expression),
     NUM(TbSetupPane_t, memory_bytes, 1024),
     NUM(TbSetupPane_t, memory_group, 8)
+};
+
+static const Field_t native_fields[] = {
+    NUM(TbSetupNative_t, id, INT64_MAX),
+    NUM(TbSetupNative_t, kind, TB_SETUP_NATIVE_BREAKPOINT),
+    NUM(TbSetupNative_t, pane, INT64_MAX),
+    NUM(TbSetupNative_t, group, INT64_MAX),
+    STR(TbSetupNative_t, label),
+    NUM(TbSetupNative_t, format, 4),
+    NUM(TbSetupNative_t, ignore, UINT_MAX),
+    BOOL(TbSetupNative_t, hardware),
+    HEXNUM(TbSetupNative_t, artifact_bytes),
+    STR(TbSetupNative_t, digest),
+    STR(TbSetupNative_t, origin),
+    STR(TbSetupNative_t, local_path)
+};
+
+static const Field_t native_record_fields[] = {
+    HEXNUM(TbSetupNativeRecord_t, kind),
+    HEXNUM(TbSetupNativeRecord_t, section),
+    HEXNUM(TbSetupNativeRecord_t, unit),
+    HEXNUM(TbSetupNativeRecord_t, offset)
+};
+
+static const Field_t native_location_fields[] = {
+    HEXNUM(TbSetupNativeLocation_t, kind),
+    HEXNUM(TbSetupNativeLocation_t, section),
+    HEXNUM(TbSetupNativeLocation_t, address),
+    HEXNUM(TbSetupNativeLocation_t, bytes),
+    HEXNUM(TbSetupNativeLocation_t, line),
+    HEXNUM(TbSetupNativeLocation_t, derivation),
+    HEXNUM(TbSetupNativeLocation_t, row),
+    HEXNUM(TbSetupNativeLocation_t, operation),
+    STR(TbSetupNativeLocation_t, path)
 };
 
 static bool add(json_object *o, const char *name, json_object *v)
@@ -480,6 +529,119 @@ static bool get_integers(json_object *a, int *out, size_t count)
 
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+bool tb_setup_native_valid(const TbSetupNative_t *entry)
+{
+    if (!entry || !entry->id || entry->id > INT64_MAX || entry->kind < TB_SETUP_NATIVE_WATCH ||
+        entry->kind > TB_SETUP_NATIVE_BREAKPOINT || entry->pane > INT64_MAX ||
+        entry->group > INT64_MAX || !entry->artifact_bytes || entry->record.kind < 1 ||
+        entry->record.kind > 3 || entry->source.kind > 3 || entry->location.kind > 2 ||
+        entry->format > 4 || !text_valid(entry->origin, sizeof(entry->origin), false) ||
+        !text_valid(entry->label, sizeof(entry->label), false) ||
+        !text_valid(entry->local_path, sizeof(entry->local_path), true) ||
+        (entry->kind != TB_SETUP_NATIVE_SOURCE && *entry->local_path) ||
+        !text_valid(entry->location.path, sizeof(entry->location.path), true) ||
+        strnlen(entry->digest, sizeof(entry->digest)) != 64)
+        return false;
+
+    for (size_t i = 0; i < 64; ++i) {
+        char c = entry->digest[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+            return false;
+    }
+    if ((entry->record.kind != 1 && entry->record.unit) ||
+        (entry->source.kind != 1 && entry->source.unit) ||
+        (!entry->source.kind && (entry->source.section || entry->source.offset)))
+        return false;
+
+    if (entry->kind != TB_SETUP_NATIVE_BREAKPOINT && (entry->ignore || entry->hardware))
+        return false;
+    if (entry->kind != TB_SETUP_NATIVE_WATCH && entry->format)
+        return false;
+    if (entry->kind == TB_SETUP_NATIVE_SOURCE)
+        return ((entry->pane != 0) != (entry->group != 0)) && entry->location.kind == 0 &&
+               entry->source.kind == 1 && entry->location.line &&
+               *entry->location.path;
+    if (entry->kind == TB_SETUP_NATIVE_BREAKPOINT)
+        return !entry->pane && entry->group && entry->location.kind == 1;
+
+    return entry->location.kind == 2 && !entry->group &&
+           ((entry->kind == TB_SETUP_NATIVE_MEMORY) == (entry->pane != 0));
+}
+
+
+static bool native_record_equal(TbSetupNativeRecord_t left, TbSetupNativeRecord_t right)
+{
+    return left.kind == right.kind && left.section == right.section &&
+           left.unit == right.unit && left.offset == right.offset;
+}
+
+
+bool tb_setup_native_equal(const TbSetupNative_t *left, const TbSetupNative_t *right)
+{
+    if (!tb_setup_native_valid(left) || !tb_setup_native_valid(right))
+        return false;
+
+    const TbSetupNativeLocation_t *a = &left->location;
+    const TbSetupNativeLocation_t *b = &right->location;
+    return left->id == right->id && left->kind == right->kind && left->pane == right->pane &&
+           left->group == right->group && left->format == right->format &&
+           left->ignore == right->ignore && left->hardware == right->hardware &&
+           left->artifact_bytes == right->artifact_bytes && !strcmp(left->digest, right->digest) &&
+           !strcmp(left->origin, right->origin) && !strcmp(left->label, right->label) &&
+           !strcmp(left->local_path, right->local_path) &&
+           native_record_equal(left->record, right->record) &&
+           native_record_equal(left->source, right->source) && a->kind == b->kind &&
+           a->section == b->section && a->address == b->address && a->bytes == b->bytes &&
+           a->line == b->line && a->derivation == b->derivation && a->row == b->row &&
+           a->operation == b->operation && !strcmp(a->path, b->path);
+}
+
+
+json_object *tb_setup_native_encode(const TbSetupNative_t *entry)
+{
+    if (!tb_setup_native_valid(entry))
+        return NULL;
+
+    json_object *object = encode_fields(entry, native_fields, COUNT(native_fields));
+    bool ok = object &&
+        add(object, "record", encode_fields(&entry->record, native_record_fields,
+                                             COUNT(native_record_fields))) &&
+        add(object, "source", encode_fields(&entry->source, native_record_fields,
+                                             COUNT(native_record_fields))) &&
+        add(object, "location", encode_fields(&entry->location, native_location_fields,
+                                               COUNT(native_location_fields)));
+    if (!ok) {
+        json_object_put(object);
+        return NULL;
+    }
+    return object;
+}
+
+
+bool tb_setup_native_decode(json_object *object, TbSetupNative_t *entry)
+{
+    if (!entry)
+        return false;
+
+    TbSetupNative_t candidate = {0};
+    json_object *record = NULL;
+    json_object *source = NULL;
+    json_object *location = NULL;
+    if (!decode_fields(object, &candidate, native_fields, COUNT(native_fields), 3) ||
+        !json_object_object_get_ex(object, "record", &record) ||
+        !json_object_object_get_ex(object, "source", &source) ||
+        !json_object_object_get_ex(object, "location", &location) ||
+        !decode_fields(record, &candidate.record, native_record_fields, COUNT(native_record_fields), 0) ||
+        !decode_fields(source, &candidate.source, native_record_fields, COUNT(native_record_fields), 0) ||
+        !decode_fields(location, &candidate.location, native_location_fields,
+                        COUNT(native_location_fields), 0) || !tb_setup_native_valid(&candidate))
+        return false;
+
+    *entry = candidate;
+    return true;
+}
+
+
 json_object *tb_setup_encode(const TbSetup_t *s)
 {
     if (!tb_setup_valid(s))
@@ -571,6 +733,25 @@ json_object *tb_setup_encode(const TbSetup_t *s)
         ok     = add(o, "breaks", breaks);
         breaks = NULL;
     }
+    if (ok && s->native_count) {
+        json_object *native = json_object_new_object();
+        json_object *entries = json_object_new_array();
+        ok = native && entries;
+        for (size_t i = 0; ok && i < s->native_count; ++i)
+            ok = append(entries, tb_setup_native_encode(&s->native[i]));
+        if (ok) {
+            ok = add(native, "version", json_object_new_int(1));
+            if (ok) {
+                ok = add(native, "entries", entries);
+                entries = NULL;
+            }
+        }
+        json_object_put(entries);
+        if (ok)
+            ok = add(o, "native", native);
+        else
+            json_object_put(native);
+    }
     json_object_put(nodes);
     json_object_put(panes);
     json_object_put(watches);
@@ -591,8 +772,23 @@ TbSetup_t *tb_setup_decode(json_object *o)
         NUM(TbSetup_t, row_ratio, 9999)
     };
 
+    json_object *native = NULL;
+    json_object *entries = NULL;
+    json_object *version = NULL;
+    bool has_native = o && json_object_is_type(o, json_type_object) &&
+                      json_object_object_get_ex(o, "native", &native);
+    if (has_native && native && json_object_is_type(native, json_type_object))
+        entries = array(native, "entries", TB_SETUP_NATIVE);
+    if (has_native && (!native || !json_object_is_type(native, json_type_object) ||
+        json_object_object_length(native) != 2 ||
+        !json_object_object_get_ex(native, "version", &version) ||
+        !json_object_is_type(version, json_type_int) || json_object_get_int64(version) != 1 ||
+        !entries || !json_object_array_length(entries)))
+        return NULL;
+
     /* Reject shallow malformed records before allocating a full bounded model. */
-    if (!o || !json_object_is_type(o, json_type_object) || json_object_object_length(o) != 8 ||
+    if (!o || !json_object_is_type(o, json_type_object) ||
+        json_object_object_length(o) != (has_native ? 9 : 8) ||
         !array(o, "columns", 3) || !array(o, "roots", 6) || !array(o, "nodes", TB_SETUP_NODES) ||
         !array(o, "panes", TB_SETUP_PANES) || !array(o, "watches", TB_SETUP_WATCHES) ||
         !array(o, "breaks", TB_SETUP_BREAKS)) {
@@ -611,7 +807,7 @@ TbSetup_t *tb_setup_decode(json_object *o)
     if (!s)
         return NULL;
 
-    bool         ok      = decode_fields(o, s, fields, COUNT(fields), 6) &&
+    bool         ok      = decode_fields(o, s, fields, COUNT(fields), has_native ? 7 : 6) &&
                            get_integers(array(o, "columns", 3), s->columns, 3) &&
                            get_integers(array(o, "roots", 6), s->roots, 6);
     json_object *nodes   = ok ? array(o, "nodes", TB_SETUP_NODES) : NULL;
@@ -676,6 +872,12 @@ TbSetup_t *tb_setup_decode(json_object *o)
                   (decode_fields(mapping, &s->breaks[i].mapping, mapping_fields, COUNT(mapping_fields), 0) &&
                    *s->breaks[i].mapping.path));
         }
+    }
+
+    if (ok && has_native) {
+        s->native_count = json_object_array_length(entries);
+        for (size_t i = 0; ok && i < s->native_count; ++i)
+            ok = tb_setup_native_decode(json_object_array_get_idx(entries, i), &s->native[i]);
     }
 
     if (!ok || !tb_setup_valid(s)) {

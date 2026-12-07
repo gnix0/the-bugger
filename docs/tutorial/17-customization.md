@@ -66,7 +66,7 @@ Use a TERM description supported by your terminal rather than forcing an unrelat
 
 ## Assign personal keys
 
-Open **Config → Keybinds**. All 30 actions are listed; at 112 columns or more, two tables appear side by side. Smaller terminals use a longer table with scrolling. Arrows, Tab/Shift+Tab and Home/End select bindings; Page keys, wheel and scrollbar move the viewport without changing the chosen action. Enter reveals and captures that action in one press.
+Open **Config → Keybinds**. All 34 actions are listed; at 112 columns or more, two tables appear side by side. Smaller terminals use a longer table with scrolling. Arrows, Tab/Shift+Tab and Home/End select bindings; Page keys, wheel and scrollbar move the viewport without changing the chosen action. Enter reveals and captures that action in one press.
 
 1. Click a **Key** cell or focus it and press Enter.
 2. Press the actual desired key, rather than typing its name.
@@ -78,7 +78,7 @@ During capture the value disappears and its border is orange. Edited cells retai
 
 Supported assignments are printable ASCII (case-sensitive), terminal-reported function keys F1–F24, Shift+F1–F12 equivalents and permitted Ctrl letters. Space and Ctrl+C/I/M/Q/S/Z are reserved. Ctrl+H/J/K/L can be assigned only to spatial content-pane transfers because their terminal encodings overlap editing characters. Duplicate assignments are rejected; clear an existing binding before reusing its key.
 
-Physical arrows, Ctrl+arrows, Tab/Shift+Tab, Escape and Ctrl+Q remain available. Additional Quit and traversal assignments supplement those fixed keys. Reset and additional movement/quit/traversal slots begin unbound except when optional Vim aliases populate them. Toolbar hints follow saved execution assignments. A Reset binding still requires supported OpenOCD context and confirmation.
+Physical arrows, Ctrl+arrows, Tab/Shift+Tab, Escape and Ctrl+Q remain available. Additional Quit and traversal assignments supplement those fixed keys. Reset and additional movement/quit/traversal slots begin unbound except when optional Vim aliases populate them. Toolbar hints follow saved execution assignments. F1 Help, F2 Content/controls, Shift+F10 Row actions and F4 Peek are configurable too. Existing thirty-entry settings retain their old keys, including None; a new default conflicting with a saved key starts unbound until explicitly assigned. Fixed Alt+1/2/3 peeks are not configurable keymap entries. A Reset binding still requires supported OpenOCD context and confirmation.
 
 Without a saved assignment, Ctrl+B/F/P/N act like Left/Right/Up/Down, including
 in menus and pane content. In ordinary text fields and Vim Insert, Ctrl+A/E move
@@ -89,8 +89,8 @@ underscores as words and skips punctuation between them.
 
 Saved Ctrl assignments take precedence where that action is available. For
 example, assigning Ctrl+P to Next control makes it traverse controls rather than
-act as Up. Content-pane transfer assignments apply only during content focus;
-outside content focus, the ordinary field controls remain available. Ctrl+P/N
+act as Up. Pane-transfer assignments apply in either workspace focus mode outside fields;
+ordinary field controls remain available while editing. Ctrl+P/N
 follow arrows; they do not provide Console command history.
 
 With tmux's default prefix, press Ctrl+B twice to send one Ctrl+B to The Bugger,

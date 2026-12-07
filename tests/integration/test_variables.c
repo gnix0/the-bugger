@@ -105,6 +105,18 @@ int main(int argc, char **argv)
     tb_variables_visible(variables, true, true); command(gdb, "-stop", 999);
     CHECK(tb_variables_count(variables, TB_VARIABLE_LOCALS) == 4);
     command(gdb, "-variable-stats", 998); CHECK(reads == 0 && children == 0);
+    char expression[32] = "unchanged";
+    uint64_t expression_revision = tb_variables_revision(variables);
+    CHECK(tb_variables_expression(TB_VARIABLE_LOCALS, variables,
+                                  find(TB_VARIABLE_LOCALS, "scalar"), expression, sizeof(expression)));
+    CHECK(strcmp(expression, "scalar") == 0);
+    CHECK(!tb_variables_expression(TB_VARIABLE_LOCALS, variables,
+                                   find(TB_VARIABLE_LOCALS, "scalar"), expression, 6));
+    CHECK(strcmp(expression, "scalar") == 0);
+    CHECK(!tb_variables_expression(TB_VARIABLE_LOCALS, NULL, 0, expression, sizeof(expression)));
+    CHECK(!tb_variables_expression(TB_VARIABLE_LOCALS, variables, SIZE_MAX, expression, sizeof(expression)));
+    CHECK(tb_variables_revision(variables) == expression_revision);
+    command(gdb, "-variable-stats", 998); CHECK(reads == 0 && children == 0);
     tb_variables_authorizer(variables, proof, NULL);
     const TbVariableRegion_t safe[] = {{0x1000, 0x2000, TB_VARIABLE_ORDINARY, true}};
     tb_variables_regions(variables, safe, 1);
@@ -221,6 +233,7 @@ int main(int argc, char **argv)
     drain(gdb); command(gdb, "-variable-stats", 998); CHECK(reads == before && children == before_children);
     CHECK(tb_variables_read(variables, TB_VARIABLE_WATCHES, 0)); drain(gdb);
     CHECK(tb_variables_toggle(variables, TB_VARIABLE_WATCHES, 0)); drain(gdb);
+    CHECK(!tb_variables_expression(TB_VARIABLE_WATCHES, variables, 1, expression, sizeof(expression)));
     CHECK(tb_variables_count(variables, TB_VARIABLE_WATCHES) == 2); /* explicit pointer inspection remains available */
     CHECK(tb_variables_format(variables, TB_VARIABLE_WATCHES, 1)); drain(gdb);
     CHECK(strcmp(tb_variables_row(variables, TB_VARIABLE_WATCHES, 1)->value, "0x11") == 0);

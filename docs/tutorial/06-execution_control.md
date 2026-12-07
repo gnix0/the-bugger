@@ -38,7 +38,7 @@ When a toolbar action reports **Stepping needs a fresh stopped context**, wait f
 
 ## Choose source or instruction stepping
 
-Click/focus **Source** to choose source stepping, or **Disassembly** to choose instruction stepping. The session header reports the mode. It remains selected when you inspect Registers, Locals or another non-code pane, so toolbar Over/Into keeps its meaning.
+Click/focus **Source** to choose source stepping, or **Disassembly** to choose instruction stepping. The owning code tab displays `[step]`; if it is hidden or too narrow, the session description reports the mode. It remains selected when you inspect Registers, Locals or another non-code pane, so toolbar Over/Into keeps its meaning.
 
 In source mode, Over attempts the next source-level step without entering a called function; Into can enter it. Several instructions may belong to one source line, and optimized source mapping may skip, repeat or reorder lines.
 

@@ -69,6 +69,26 @@ static void save(const char *name, bool replace)
     if (replace) { test_terminal_expect(&term, "Replace profile:"); click("[ Confirm ]"); }
     test_terminal_expect(&term, "Profile file saved atomically.");
 }
+
+
+static void keyboard_button(const char *label)
+{
+    for (unsigned i = 0; i < 128; ++i) {
+        settle();
+        int x;
+        int y;
+        if (test_terminal_find(&term, label, &x, &y) &&
+            (term.underline[y][x] || term.inverse[y][x])) {
+            test_terminal_send(&term, "\r");
+            settle();
+            return;
+        }
+        test_terminal_send(&term, "\t");
+    }
+    CHECK(false);
+}
+
+
 static void setup_review(void)
 {
     click("Setup");
@@ -92,6 +112,29 @@ static void restored_setup(const char *binary, TbProfiles_t *store)
     saved->watches[1] = (TbSetupWatch_t){.id = saved->next_id++, .expression = "unsafe_call()", .format = 2};
     saved->break_count = 1;
     saved->breaks[0] = (TbSetupBreak_t){.id = saved->next_id++, .location = "main", .condition = "1", .enabled = true, .ignore_set = true, .ignore = 2, .hardware = true};
+    saved->native_count = 1;
+    saved->native[0] = (TbSetupNative_t) {
+        .id             = saved->next_id++,
+        .kind           = TB_SETUP_NATIVE_WATCH,
+        .label          = "unreassociated native Watch",
+        .format         = 1,
+        .artifact_bytes = 128,
+        .origin         = "/never-discover/native.elf",
+        .record = {
+            .kind    = 1,
+            .section = 2,
+            .unit    = 0,
+            .offset  = 1
+        },
+        .location = {
+            .kind    = 2,
+            .section = 5,
+            .address = 4096,
+            .bytes   = 4
+        }
+    };
+    memset(saved->native[0].digest, 'a', 64);
+    saved->native[0].digest[64] = 0;
     char directory[TB_SETUP_PATH]; CHECK(getcwd(directory, sizeof directory));
     CHECK(tb_profiles_save_setup(store, "saved copy", saved, tb_profiles_find(store, "saved copy"), directory));
     json_object *root = json_object_from_file(tb_profiles_path(store)); CHECK(root);
@@ -119,6 +162,21 @@ static void restored_setup(const char *binary, TbProfiles_t *store)
     test_terminal_expect(&term, "enabled intent"); test_terminal_expect(&term, "unresolved");
     test_terminal_expect(&term, "Acknowledge failures"); click("Acknowledge failures");
     CHECK(!test_terminal_find(&term, "Acknowledge failures", NULL, NULL));
+    for (unsigned page = 0; page < 12 && !test_terminal_find(&term, "Review native intent", NULL, NULL);
+         ++page)
+        click("Next");
+    keyboard_button("Review native intent");
+    test_terminal_resize(&term, 20, 80);
+    for (unsigned page = 0; page < 12 && !test_terminal_find(&term, "UNREASSOCIATED", NULL, NULL); ++page)
+        click("Next");
+    test_terminal_expect(&term, "UNREASSOCIATED");
+    test_terminal_resize(&term, 44, 160);
+    for (unsigned page = 0; page < 12 && !test_terminal_find(&term, "Match current selection", NULL, NULL);
+         ++page)
+        click("Previous");
+    CHECK(!test_terminal_find(&term, "Apply inert Watch", NULL, NULL));
+    keyboard_button("Match current selection");
+    test_terminal_expect(&term, "Select a current Symbols result first");
     click("[ Back ]"); click("[ Back ]"); click("Continue"); test_terminal_expect(&term, "LIVE | Running");
     click("Pause"); test_terminal_expect(&term, "LIVE | Stopped"); click("Setup"); click("Unresolved setup entries");
     CHECK(!test_terminal_find(&term, "Acknowledge failures", NULL, NULL));
@@ -151,10 +209,10 @@ static bool toolbar_spacing(void)
 }
 static bool workspace_geometry(int notice_row, int pane_row, bool tiled)
 {
-    return text_at_row("LIVE NATIVE", notice_row) &&
-        text_at_row("Source  Symbols", pane_row) &&
-        (!tiled || (text_at_row("Disassembly  Call Stack", pane_row) &&
-                    text_at_row("Registers  Peripherals", pane_row))) &&
+    return text_at_row("Linux application", notice_row) &&
+        (text_at_row("Source [step]", pane_row) && text_at_row("Symbols", pane_row)) &&
+        (!tiled || ((text_at_row("Disassembly", pane_row) && text_at_row("Call Stack", pane_row)) &&
+                    (text_at_row("Registers", pane_row) && text_at_row("Peripherals", pane_row)))) &&
         text_at_row("Setup", 1) && text_at_row("Close Session", 1) && text_at_row("Quit", 1) &&
         toolbar_spacing() && strspn(term.cells[0], " ") == (size_t)term.cols;
 }
@@ -164,6 +222,7 @@ static void live_setup(const char *binary, const char *fixture, TbProfiles_t *st
     (void)snprintf(source_directory, sizeof source_directory, "%s/source lookup", root); CHECK(mkdir(source_directory, 0700) == 0);
     (void)snprintf(preference, sizeof preference, "%s/the-bugger/preferences.json", root);
     int keys[TB_BIND_COUNT]; tb_keybind_defaults(keys); for (int i = 0; i < 7; ++i) { keys[i] = 18 + i; }
+    keys[TB_BIND_ROW_MENU] = 0; /* Reassign Shift+F10 deliberately to execution. */
     CHECK(tb_keybinds_valid(keys));
     json_object *prefs = json_object_new_object(), *bindings = json_object_new_array(); CHECK(prefs && bindings);
     for (int i = 0; i < TB_BIND_COUNT; ++i) { CHECK(json_object_array_add(bindings, json_object_new_int(keys[i])) == 0); }
@@ -186,26 +245,28 @@ static void live_setup(const char *binary, const char *fixture, TbProfiles_t *st
             if (x + length > cols - (y == 0 ? 18 : 1)) { ++y; x = 1; } x += length + 1;
             CHECK(test_terminal_find(&term, names[i], NULL, NULL));
         }
+        /* Shortcut hints may shrink to preserve this original toolbar row budget. */
         int actual = -1;
-        int notice_row = y + 2 + (cols >= 124 ? 1 : 0);
+        int notice_row = y + 2 + (cols >= 130 ? 1 : 0);
         /* The outer tmux redraw can deliver the notice before the pane
          * headers. Wait for the complete asserted geometry, not one label. */
         for (int wait = 0; wait < 500; ++wait) {
-            if (workspace_geometry(notice_row, y + 6, cols >= 124)) { break; }
+            if (workspace_geometry(notice_row, y + 5, cols >= 130)) { break; }
             test_terminal_pump(&term, 10);
         }
-        if (!workspace_geometry(notice_row, y + 6, cols >= 124)) {
-            fprintf(stderr, "Toolbar width %d: expected notice row %d and pane row %d\n", cols, notice_row, y + 6);
+        if (!workspace_geometry(notice_row, y + 5, cols >= 130)) {
+            fprintf(stderr, "Toolbar width %d: expected notice row %d and pane row %d\n",
+                    cols, notice_row, y + 5);
             for (int row = 0; row < term.rows; ++row) { fprintf(stderr, "%s\n", term.cells[row]); }
         }
-        CHECK(workspace_geometry(notice_row, y + 6, cols >= 124));
-        CHECK(test_terminal_find(&term, "LIVE NATIVE", NULL, &actual) && actual == notice_row);
+        CHECK(workspace_geometry(notice_row, y + 5, cols >= 130));
+        CHECK(test_terminal_find(&term, "Linux application", NULL, &actual) && actual == notice_row);
         CHECK(strspn(term.cells[0], " ") == (size_t)cols);
         /* Keep a reserved frame row between the status/selector and pane chrome. */
-        CHECK(test_terminal_find(&term, "Source  Symbols", NULL, &actual) && actual == y + 6);
-        if (cols >= 124) {
-            CHECK(test_terminal_find(&term, "Disassembly  Call Stack", NULL, &actual) && actual == y + 6);
-            CHECK(test_terminal_find(&term, "Registers  Peripherals", NULL, &actual) && actual == y + 6);
+        CHECK(test_terminal_find(&term, "Source [step]", NULL, &actual) && actual == y + 5);
+        if (cols >= 130) {
+            CHECK(test_terminal_find(&term, "Disassembly  Call Stack", NULL, &actual) && actual == y + 5);
+            CHECK(test_terminal_find(&term, "Registers  Peripherals", NULL, &actual) && actual == y + 5);
         }
         CHECK(test_terminal_find(&term, "Setup", NULL, &actual) && actual == 1);
         CHECK(test_terminal_find(&term, "Close Session", NULL, &actual) && actual == 1);
@@ -275,7 +336,8 @@ static void import_setup(const char *binary, const char *fixture, TbProfiles_t *
     test_terminal_send(&term, "\t\025"); test_terminal_send(&term, fixture);
     test_terminal_send(&term, "\t\t\t\t\025gdb");
     click("Review session"); click("Start native"); test_terminal_expect(&term, "LIVE | Loaded");
-    test_terminal_lower(&term, 2, true); click("Command"); test_terminal_send(&term, "break main\r");
+    test_terminal_lower(&term, 2, true); test_terminal_click_input(&term, "Send"); test_terminal_send(&term, "break main\r");
+    test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "Breakpoint 1"); click("Setup"); click("Review GDB breakpoints");
     test_terminal_expect(&term, "Review for import"); click("Review for import");
     click("Include reviewed definition"); test_terminal_expect(&term, "Choose hardware and ignore-count intent");

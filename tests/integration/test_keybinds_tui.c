@@ -67,7 +67,15 @@ static void resize_keys(int rows, int cols)
 static void cell(int action, int *x, int *y)
 {
     char label[25]; (void)snprintf(label, sizeof label, "%.24s", tb_keybind_action((size_t)action));
-    int column; CHECK(test_terminal_find(&term, label, &column, y));
+    int column;
+    bool found = test_terminal_find(&term, label, &column, y);
+    if (!found) {
+        fprintf(stderr, "Missing keybind action %d (%s), selected %d, terminal %dx%d\n",
+                action, label, selected, term.rows, term.cols);
+        for (int row = 0; row < term.rows; ++row)
+            fprintf(stderr, "%s\n", term.cells[row]);
+    }
+    CHECK(found);
     for (int row = 0; row < *y; ++row) {
         if (strncmp(term.cells[row] + column, "Action", 6) != 0) { continue; }
         const char *key = strstr(term.cells[row] + column + 6, "Key");
@@ -91,10 +99,12 @@ static void mouse_at(int x, int y)
     (void)snprintf(mouse, sizeof mouse, "\033[<0;%d;%dm", x + 1, y + 1); test_terminal_send(&term, mouse);
     settle();
 }
-static void capture(int action)
+static void captured(int action)
 {
-    int x, y; cell(action, &x, &y); mouse_at(x + 1, y);
     test_terminal_expect(&term, "Press a key | Esc cancels");
+
+    int x, y;
+    cell(action, &x, &y);
     for (int i = 0; i < 400 && (!term.inverse[y - 1][x] || term.cells[y][x] != ' '); ++i) { test_terminal_pump(&term, 5); }
     if (!term.inverse[y - 1][x] || term.cells[y][x] != ' ') {
         fprintf(stderr, "Capture border failure: action=%d x=%d y=%d\n", action, x, y);
@@ -105,6 +115,17 @@ static void capture(int action)
     CHECK(term.cells[y][x] == ' ' && !term.inverse[y][x]);
     CHECK(term.inverse[y - 1][x]); /* Capture emphasis affects the border only. */
 }
+
+
+static void capture(int action)
+{
+    int x, y;
+    cell(action, &x, &y);
+    mouse_at(x + 1, y);
+    captured(action);
+}
+
+
 static void clean_key_borders(void)
 {
     settle();
@@ -124,18 +145,21 @@ static void scrollbar_layout(void)
     while (top > 0 && (test_terminal_scroll_cell(&term, top - 1, x, false) || test_terminal_scroll_cell(&term, top - 1, x, true))) { --top; }
     while (bottom + 1 < term.rows && (test_terminal_scroll_cell(&term, bottom + 1, x, false) || test_terminal_scroll_cell(&term, bottom + 1, x, true))) { ++bottom; }
     CHECK(bottom > top && bottom < term.rows - 3);
-    mouse_at(x, bottom); test_terminal_expect(&term, "Rows 3-4/15");
-    test_terminal_send(&term, "\033OH"); test_terminal_expect(&term, "Rows 1-2/15"); settle();
+    mouse_at(x, bottom); test_terminal_expect(&term, "Rows 3-4/17");
+    test_terminal_send(&term, "\033OH"); test_terminal_expect(&term, "Rows 1-2/17"); settle();
     CHECK(test_terminal_find_scrollbar(&term, true, &x, &y));
     char event[80];
     (void)snprintf(event, sizeof event, "\033[<0;%d;%dM", x + 1, y + 1); test_terminal_send(&term, event); settle();
     (void)snprintf(event, sizeof event, "\033[<32;%d;%dM", x + 1, bottom + 1); test_terminal_send(&term, event); settle();
     (void)snprintf(event, sizeof event, "\033[<0;%d;%dm", x + 1, bottom + 1); test_terminal_send(&term, event);
-    test_terminal_expect(&term, "Rows 14-15/15"); clean_key_borders();
+    test_terminal_expect(&term, "Rows 16-17/17"); clean_key_borders();
     /* Scrolling away must retain Continue as the Enter target. */
     test_terminal_send(&term, "\r"); test_terminal_expect(&term, "Press a key.");
     test_terminal_expect(&term, "Continue");
     test_terminal_send(&term, "\033"); test_terminal_expect(&term, "Capture cancelled.");
+    test_terminal_send(&term, "\033OH");
+    for (int i = 0; i < 15; ++i) { test_terminal_send(&term, "\033OB"); }
+    settle();
     capture(15); test_terminal_send(&term, "\033"); test_terminal_expect(&term, "Capture cancelled.");
     test_terminal_send(&term, "\033[<65;50;10M\r"); test_terminal_expect(&term, "Press a key.");
     test_terminal_expect(&term, "Previous pane");
@@ -163,8 +187,15 @@ static void choose(int action)
     CHECK(found);
     test_terminal_send(&term, "\033OH");
     for (int i = 0; i < action; ++i) { test_terminal_send(&term, "\t"); }
-    settle(); selected = action;
-    int x, y; cell(action, &x, &y);
+    /* Enter follows the navigation burst through the same input stream. Wait
+     * for capture before reading coordinates: tmux can still be painting an
+     * earlier viewport after a fixed settle interval. Check the exact row's
+     * capture border as well, so a wrong navigation target remains a failure. */
+    test_terminal_send(&term, "\r");
+    captured(action);
+    test_terminal_send(&term, "\033");
+    test_terminal_expect(&term, "Capture cancelled.");
+    selected = action;
 }
 static void edit(const char *binding)
 {
@@ -251,8 +282,9 @@ static void custom_terminal_bindings(const char *binary)
     click("Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_lower(&term, 2, true);
-    click("Command");
+    test_terminal_click_input(&term, "Send");
     test_terminal_send(&term, prefs.vim ? "istart\r" : "start\r");
+    test_terminal_console_authorize(&term, true);
     test_terminal_expect(&term, "LIVE | Stopped");
     test_terminal_send(&term, "echo unchanged_draft");
     test_terminal_send(&term, "\001");
@@ -263,7 +295,7 @@ static void custom_terminal_bindings(const char *binary)
     /* Ctrl-F/B now switch panes, rather than moving the draft's cursor. */
     terminal_keys("\006\002");
     settle();
-    click("Command");
+    test_terminal_click_input(&term, "Send");
     test_terminal_send(&term, "\005");
     test_terminal_expect(&term, "echo unchanged_draft");
     test_terminal_send(&term, "\025");
@@ -293,7 +325,8 @@ static void native_bindings(const char *binary, const char *fixture)
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_expect(&term, "Continue F7"); test_terminal_expect(&term, "Pause p");
     test_terminal_lower(&term, 2, true);
-    click("Command"); test_terminal_send(&term, "echo wasdbnp\\n\r");
+    test_terminal_click_input(&term, "Send"); test_terminal_send(&term, "echo wasdbnp\\n\r");
+    test_terminal_console_authorize(&term, true);
     test_terminal_expect(&term, "[gdb] wasdbnp");
     test_terminal_send(&term, "echo wrong tail\005\033b\013right\\n\r");
     test_terminal_expect(&term, "[gdb] wrong right");
@@ -306,8 +339,8 @@ static void native_bindings(const char *binary, const char *fixture)
     char mouse[64]; (void)snprintf(mouse, sizeof mouse, "\033[<0;%d;%dM", x + 12, y + 4);
     test_terminal_send(&term, mouse); test_terminal_expect(&term, "CONTENT FOCUS");
     (void)snprintf(mouse, sizeof mouse, "\033[<0;%d;%dm", x + 12, y + 4); test_terminal_send(&term, mouse);
-    test_terminal_send(&term, "\006"); test_terminal_expect(&term, "instruction stepping");
-    test_terminal_send(&term, "\010"); test_terminal_expect(&term, "source stepping");
+    test_terminal_send(&term, "\006"); test_terminal_expect(&term, "Disassembly [step]");
+    test_terminal_send(&term, "\010"); test_terminal_expect(&term, "Source [step]");
     test_terminal_send(&term, "\021"); test_terminal_expect(&term, "Quit application?");
     click("Close session"); stop();
     custom_terminal_bindings(binary);
@@ -487,7 +520,7 @@ static void vim_input(const char *binary, const char *fixture)
         click("Review session"); click("Start native"); test_terminal_expect(&term, "LIVE | Loaded");
         test_terminal_lower(&term, 2, true);
         vim_stage = "native Command focus";
-        click("Command"); test_terminal_expect(&term, "VIM NORMAL");
+        test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "VIM NORMAL");
         test_terminal_send(&term, "\033[200~echo paste_pending\n\t\033[201~");
         test_terminal_expect(&term, "echo paste_pending");
         settle();
@@ -507,7 +540,9 @@ static void vim_input(const char *binary, const char *fixture)
         settle();
         CHECK(!test_terminal_find(&term, "echo modal_hjklq[]123", NULL, NULL));
         test_terminal_send(&term, "iecho modal_hjklq[]123\\n\033");
-        test_terminal_send(&term, "\r"); test_terminal_expect(&term, "[gdb] modal_hjklq[]123");
+        test_terminal_send(&term, "\r");
+        test_terminal_console_authorize(&term, true);
+        test_terminal_expect(&term, "[gdb] modal_hjklq[]123");
         test_terminal_expect(&term, "VIM NORMAL");
         vim_stage = "native start command";
         test_terminal_send(&term, "istart\r"); test_terminal_expect(&term, "VIM INSERT");
@@ -525,9 +560,9 @@ static void vim_input(const char *binary, const char *fixture)
         test_terminal_send(&term, "\033[17~"); test_terminal_expect(&term, "LIVE | Stopped");
         leave_vim_field();
         test_terminal_lower(&term, 0, true);
-        int x, y; CHECK(test_terminal_find(&term, "Address", &x, &y));
+        int x, y; CHECK(test_terminal_input(&term, "Go", &x, &y));
         vim_stage = "Memory focus";
-        mouse_at(x + 10, y); test_terminal_expect(&term, "VIM NORMAL");
+        mouse_at(x + 1, y); test_terminal_expect(&term, "VIM NORMAL");
         vim_stage = "Memory Insert";
         test_terminal_send(&term, "i\025&fixture_counter"); test_terminal_expect(&term, "VIM INSERT");
         vim_stage = "Memory Escape to Normal";
@@ -538,8 +573,14 @@ static void vim_input(const char *binary, const char *fixture)
         CHECK(!test_terminal_find(&term, "&fixture_counter", NULL, NULL));
         test_terminal_send(&term, "i&fixture_counter\033");
         leave_vim_field();
+        char memory_underlay[20];
+        CHECK(test_terminal_input(&term, "Go", &x, &y));
+        memcpy(memory_underlay, term.cells[y] + x, sizeof(memory_underlay));
         vim_stage = "Save Log focus";
         click("Save Log"); test_terminal_expect(&term, "VIM NORMAL");
+        /* The dialog begins to the right of these cells. Vim borders and the
+         * unsubmitted Memory draft keep the same positions behind the overlay. */
+        CHECK(memcmp(memory_underlay, term.cells[y] + x, sizeof(memory_underlay)) == 0);
         test_terminal_send(&term, "i\025/tmp/not-written-vim-test"); test_terminal_expect(&term, "VIM INSERT");
         test_terminal_send(&term, "\033"); test_terminal_expect(&term, "VIM NORMAL");
         test_terminal_send(&term, "\033"); test_terminal_expect(&term, "LIVE | Stopped");

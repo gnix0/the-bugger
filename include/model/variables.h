@@ -2,6 +2,7 @@
 #define THE_BUGGER_VARIABLES_H
 #include "model/context.h"
 #include "model/memory.h"
+#include "model/native_watch.h"
 
 enum {
     TB_VARIABLE_NODES    = 256,
@@ -38,6 +39,7 @@ typedef struct {
     bool               available;
     bool               limited;
     bool               format_pending;
+    bool               native;
     TbVariableFormat_e format;
 } TbVariable_t;
 
@@ -83,8 +85,16 @@ typedef bool (*tb_variable_authorize_fn)(void *user, TbGdbGeneration_t generatio
                                         TbVariableAccess_t *access);
 typedef struct tb_variables TbVariables_t;
 
+typedef enum {
+    TB_WATCH_EXPRESSION,
+    TB_WATCH_NATIVE
+} TbWatchKind_e;
+
 typedef struct {
     uint64_t           identity;
+    TbWatchKind_e      kind;
+    TbSymbolRecordId_t record;
+    char               label[256];
     char               expression[256];
     TbVariableFormat_e format;
 } TbWatchDefinition_t;
@@ -101,6 +111,9 @@ typedef enum {
 /* Root definitions only; no values, permissions or backend objects. */
 size_t tb_variables_definitions(const TbVariables_t *variables);
 bool tb_variables_definition(const TbVariables_t *variables, size_t index, TbWatchDefinition_t *definition);
+/* Shared model allocation, charged once by a native consumer's frontend owner.
+ * This reports owned capacity; it neither allocates nor accesses the target. */
+size_t tb_variables_storage_bytes(void);
 TbVariables_t *tb_variables_create(TbGdb_t *gdb, TbContext_t *context);
 
 /* Destroy/reset after session shutdown; live root cleanup runs in pump. */
@@ -117,6 +130,9 @@ void tb_variables_begin(TbVariables_t *variables);
 void tb_variables_want(TbVariables_t *variables, TbVariableView_e view, size_t first, size_t count);
 size_t tb_variables_count(const TbVariables_t *variables, TbVariableView_e view);
 const TbVariable_t *tb_variables_row(const TbVariables_t *variables, TbVariableView_e view, size_t row);
+/* Inert root expression only. Backend child display names are never C paths. */
+bool tb_variables_expression(TbVariableView_e view, const TbVariables_t *variables, size_t row,
+                              char *expression, size_t capacity);
 
 /* Explicit actions grant this operation in the current stopped context only. */
 bool tb_variables_read(TbVariables_t *variables, TbVariableView_e view, size_t row);
@@ -124,6 +140,22 @@ bool tb_variables_toggle(TbVariables_t *variables, TbVariableView_e view, size_t
 bool tb_variables_page(TbVariables_t *variables, TbVariableView_e view, size_t row, int direction);
 bool tb_variables_format(TbVariables_t *variables, TbVariableView_e view, size_t row);
 bool tb_variables_watch(TbVariables_t *variables, const char *expression);
+/* Exact inert native intent; display_label is never an expression or identity.
+ * Qualified adapter installation performs no access and grants no permission. */
+bool tb_variables_native_watch(TbVariables_t *variables, TbSymbolPreparedFact_t *fact,
+                                 const char *display_label);
+/* Explicit inert restoration after reassociation; preserves display preference. */
+bool tb_variables_native_restore(TbVariables_t *variables, TbSymbolPreparedFact_t *fact,
+    const char *label, TbVariableFormat_e format, uint64_t *identity);
+void tb_variables_native_adapter(TbVariables_t *variables, TbNativeWatchAdapter_t adapter);
+/* Retained exact source selection for another inert consumer, never a value. */
+TbSymbolPreparedFact_t *tb_variables_native_fact(TbVariables_t *variables, size_t row,
+    TbWatchDefinition_t *definition);
+TbSymbolPreparedFact_t *tb_variables_native_definition(TbVariables_t *variables, uint64_t identity);
+const char *tb_variables_native_status(const TbVariables_t *variables, size_t row);
+const char *tb_variables_native_unavailable(const TbVariables_t *variables, size_t row);
+bool tb_variables_native_sample(const TbVariables_t *variables, size_t row,
+    TbNativeWatchView_t *sample, TbSymbolPreparedView_t *intent);
 
 /* Fresh root definition only, preserving format without granting a read. */
 bool tb_variables_restore_watch(TbVariables_t *variables, const char *expression, TbVariableFormat_e format);

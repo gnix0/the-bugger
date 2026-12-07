@@ -57,6 +57,8 @@ struct tb_context {
     ThreadLife_t         lives[TB_CONTEXT_THREADS];
 };
 
+static bool selection_current(const TbContext_t *context);
+
 /* Render-safe owned bytes; MI strings may include NUL/control characters. */
 static void text(char *out, size_t capacity, const TbMiValue_t *value)
 {
@@ -201,8 +203,11 @@ void tb_context_visible(TbContext_t *context, bool threads, bool frames)
 
 void tb_context_require(TbContext_t *context, bool required)
 {
-    if (required && !context->required)
+    /* Code visibility adds demand, not a different selected frame. Reuse the
+     * current snapshot so a resize cannot expire an unrelated edit review. */
+    if (required && !context->required && !selection_current(context))
         stale(context);
+
     context->required = required;
 }
 

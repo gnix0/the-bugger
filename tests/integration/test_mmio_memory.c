@@ -57,8 +57,15 @@ int main(int argc, char **argv)
     CHECK(tb_memory_range_set(f.memory, 0, 0, 0x40020010, 0x40020020, TB_MEMORY_MMIO, 32, "Unknown side effects"));
     TbMemoryRegister_t sample;
     CHECK(!tb_memory_register_sample(f.memory, 0, 0x40020014, 32, &sample));
+    CHECK(!tb_memory_register_ready(f.memory, 0, 0x40020014, 32));
     CHECK(!tb_memory_read_register(f.memory, 0, 0x40020014, 32));
     CHECK(tb_memory_range_authorize(f.memory, 0, 0)); idle(&f); command(&f, "-mmio-stats"); CHECK(f.reads == 0);
+    uint64_t readiness_revision = tb_memory_revision(f.memory);
+    CHECK(tb_memory_register_ready(f.memory, 0, 0x40020014, 32));
+    CHECK(!tb_memory_register_ready(f.memory, 1, 0x40020014, 32));
+    CHECK(!tb_memory_register_ready(f.memory, 0, 0x40020015, 32));
+    CHECK(tb_memory_revision(f.memory) == readiness_revision);
+    command(&f, "-mmio-stats"); CHECK(f.reads == 0);
     CHECK(tb_memory_units(f.memory, 0, 0x40020010, 32));
     CHECK(tb_memory_rows(f.memory, 0) == 32 && !tb_memory_view(f.memory, 1)->mmio);
     uint64_t address;
@@ -77,6 +84,7 @@ int main(int argc, char **argv)
     CHECK(!tb_memory_read_register(f.memory, 0, 0x40020020, 32));
     CHECK(!tb_memory_read_register(f.memory, 0, 0x40020014, 16));
     CHECK(tb_memory_read_register(f.memory, 0, 0x40020014, 32));
+    CHECK(!tb_memory_register_ready(f.memory, 0, 0x40020014, 32));
     CHECK(tb_memory_range_revoke(f.memory, 0, 0)); complete(&f);
     command(&f, "-mmio-stats"); CHECK(f.reads == 0); /* Permission is rechecked before dispatch. */
     CHECK(tb_memory_range_authorize(f.memory, 0, 0));

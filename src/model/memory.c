@@ -15,64 +15,77 @@ enum {
 };
 
 typedef struct {
-    TbMemoryView_t    data;
-    bool              visible;
-    bool              browse_request;
-    unsigned          phase;
-    unsigned          read_length;
-    uint64_t          version;
-    uint64_t          next_address;
-    uint64_t          lifetime;
-    TbGdbGeneration_t origin;
-    char              thread[32];
-    TbMemoryRange_t   ranges[TB_MEMORY_RANGES];
+    TbMemoryView_t            data;
+    TbSymbolPreparedFact_t   *draft_fact;
+    TbSymbolPreparedFact_t   *native_fact;
+    TbSymbolRuntimeImages_t  *sample_images;
+    TbSymbolRuntimeBinding_t  sample_binding;
+    TbMemoryDraft_t           draft;
+    char                      draft_text[256];
+    uint64_t                  native_epoch;
+    bool                      visible;
+    bool                      browse_request;
+    unsigned                  phase;
+    unsigned                  read_length;
+    uint64_t                  version;
+    uint64_t                  next_address;
+    uint64_t                  lifetime;
+    TbGdbGeneration_t         origin;
+    char                      thread[32];
+    TbMemoryRange_t           ranges[TB_MEMORY_RANGES];
 } View_t;
 
 struct tb_memory {
-    TbGdb_t             *gdb;
-    TbContext_t         *context;
-    TbBrowseCache_t     *cache;
-    TbMmio_t            *mmio;
-    uint64_t             revision;
-    uint64_t             request_version;
-    size_t               region_count;
-    uint64_t             backend_session;
-    uint64_t             backend_epoch;
-    uint64_t             register_epoch;
-    uint64_t             register_address;
-    uint64_t             register_lifetime;
-    uint64_t             edit_lifetime;
-    uint64_t             edit_backend_epoch;
-    uint64_t             edit_version;
-    uint64_t             edit_address;
-    TbGdbGeneration_t    request_generation;
-    TbGdbGeneration_t    register_generation;
-    TbGdbGeneration_t    edit_generation;
-    uint64_t             regions_epoch;
-    uint64_t             edit_regions_epoch;
-    TbMemoryBackend_t    backend;
-    TbMemoryRegion_t     regions[TB_MEMORY_REGIONS];
-    View_t               views[TB_MEMORY_CLIENTS];
-    unsigned             address_bits;
-    int                  active;
-    int                  cursor;
-    TbMemoryOrder_e      order;
-    int                  register_view;
-    unsigned             register_width;
-    TbMemoryEditState_e  edit_state;
-    int                  edit_view;
-    unsigned             edit_bytes;
-    bool                 waiting;
-    bool                 unsupported;
-    bool                 backend_present;
-    bool                 backend_confirmed;
-    bool                 register_queued;
-    bool                 edit_complete;
-    bool                 edit_unresolved;
-    unsigned char        edit_old[TB_MEMORY_ROW];
-    unsigned char        edit_new[TB_MEMORY_ROW];
-    char                 edit_old_text[TB_MEMORY_ROW * 2 + 1];
-    char                 edit_error[192];
+    TbGdb_t                 *gdb;
+    TbMemoryNativeAdapter_t  native_adapter;
+    TbMemoryNativeAdapter_t  request_adapter;
+    TbSymbolRuntimeGuard_t  *native_guard;
+    TbMemoryNativeProof_t    native_proof;
+    uint64_t                 native_epoch;
+    uint64_t                 request_native_epoch;
+    TbContext_t             *context;
+    TbBrowseCache_t         *cache;
+    TbMmio_t                *mmio;
+    uint64_t                 revision;
+    uint64_t                 request_version;
+    size_t                   region_count;
+    uint64_t                 backend_session;
+    uint64_t                 backend_epoch;
+    uint64_t                 register_epoch;
+    uint64_t                 register_address;
+    uint64_t                 register_lifetime;
+    uint64_t                 edit_lifetime;
+    uint64_t                 edit_backend_epoch;
+    uint64_t                 edit_version;
+    uint64_t                 edit_address;
+    TbGdbGeneration_t        request_generation;
+    TbGdbGeneration_t        register_generation;
+    TbGdbGeneration_t        edit_generation;
+    uint64_t                 regions_epoch;
+    uint64_t                 edit_regions_epoch;
+    TbMemoryBackend_t        backend;
+    TbMemoryRegion_t         regions[TB_MEMORY_REGIONS];
+    View_t                   views[TB_MEMORY_CLIENTS];
+    unsigned                 address_bits;
+    int                      active;
+    int                      cursor;
+    TbMemoryOrder_e          order;
+    int                      register_view;
+    unsigned                 register_width;
+    TbMemoryEditState_e      edit_state;
+    int                      edit_view;
+    unsigned                 edit_bytes;
+    bool                     waiting;
+    bool                     unsupported;
+    bool                     backend_present;
+    bool                     backend_confirmed;
+    bool                     register_queued;
+    bool                     edit_complete;
+    bool                     edit_unresolved;
+    unsigned char            edit_old[TB_MEMORY_ROW];
+    unsigned char            edit_new[TB_MEMORY_ROW];
+    char                     edit_old_text[TB_MEMORY_ROW * 2 + 1];
+    char                     edit_error[192];
 };
 
 static TbBrowseKind_e byte_kind(int id)
@@ -227,6 +240,143 @@ static void error(TbMemory_t *m, View_t *v, const char *message)
 }
 
 
+size_t tb_memory_storage_bytes(void)
+{
+    return sizeof(TbMemory_t);
+}
+
+
+static void native_view_release(View_t *view)
+{
+    tb_symbol_prepared_release(view->native_fact);
+    tb_symbol_runtime_images_release(view->sample_images);
+    view->native_fact = NULL;
+    view->sample_images = NULL;
+    view->data.native = false;
+    view->data.native_record = (TbSymbolRecordId_t) {0};
+    view->data.native_context = 0;
+}
+
+
+bool tb_memory_draft(const TbMemory_t *memory, int id, TbMemoryDraft_t *draft)
+{
+    if (!memory || !draft || id < 0 || id >= TB_MEMORY_VIEWS)
+        return false;
+
+    *draft = memory->views[id].draft;
+    draft->text = memory->views[id].draft_text;
+
+    return true;
+}
+
+
+bool tb_memory_draft_expression(TbMemory_t *memory, int id, const char *text)
+{
+    if (!memory || id < 0 || id >= TB_MEMORY_VIEWS || !text || strlen(text) >= 256)
+        return false;
+    View_t *view = &memory->views[id];
+    if (view->draft.revision == UINT64_MAX)
+        return false;
+
+    tb_symbol_prepared_release(view->draft_fact);
+    view->draft_fact = NULL;
+    view->draft = (TbMemoryDraft_t) {
+        .kind     = *text ? TB_MEMORY_DRAFT_EXPRESSION : TB_MEMORY_DRAFT_EMPTY,
+        .revision = view->draft.revision + 1
+    };
+    memmove(view->draft_text, text, strlen(text) + 1);
+    ++memory->revision;
+
+    return true;
+}
+
+
+TbSymbolPreparedFact_t *tb_memory_draft_fact(TbMemory_t *memory, int id)
+{
+    if (!memory || id < 0 || id >= TB_MEMORY_VIEWS)
+        return NULL;
+
+    TbSymbolPreparedFact_t *fact = memory->views[id].draft_fact;
+    return tb_symbol_prepared_retain(fact) ? fact : NULL;
+}
+
+
+bool tb_memory_draft_native(TbMemory_t *memory, int id, TbSymbolPreparedFact_t *fact, const char *label)
+{
+    if (!memory || id < 0 || id >= TB_MEMORY_VIEWS || !label || !*label || strlen(label) >= 256 ||
+        memory->views[id].draft.revision == UINT64_MAX)
+        return false;
+    TbSymbolPreparedFact_t *candidate = tb_symbol_prepared_memory(fact);
+    TbSymbolPreparedView_t selection;
+    if (!candidate || !tb_symbol_prepared_view(candidate, &selection)) {
+        tb_symbol_prepared_release(candidate);
+        return false;
+    }
+
+    View_t *view = &memory->views[id];
+    tb_symbol_prepared_release(view->draft_fact);
+    view->draft_fact = candidate;
+    view->draft = (TbMemoryDraft_t) {
+        .kind     = TB_MEMORY_DRAFT_NATIVE,
+        .record   = selection.location.record,
+        .context  = selection.capture.context,
+        .revision = view->draft.revision + 1
+    };
+    memmove(view->draft_text, label, strlen(label) + 1);
+    ++memory->revision;
+
+    return true;
+}
+
+
+void tb_memory_native_adapter(TbMemory_t *memory, TbMemoryNativeAdapter_t adapter)
+{
+    if (!memory)
+        return;
+    if (memory->native_epoch == UINT64_MAX) {
+        memory->native_adapter = (TbMemoryNativeAdapter_t) {0};
+        memory->request_native_epoch = 0;
+        ++memory->revision;
+        return;
+    }
+
+    ++memory->native_epoch;
+    memory->native_adapter = adapter;
+    ++memory->revision;
+}
+
+
+bool tb_memory_go(TbMemory_t *memory, int id)
+{
+    if (!memory || id < 0 || id >= TB_MEMORY_VIEWS)
+        return false;
+    View_t *view = &memory->views[id];
+    if (view->draft.kind != TB_MEMORY_DRAFT_NATIVE)
+        return tb_memory_address(memory, id, view->draft_text);
+
+    TbSymbolPreparedView_t selection;
+    if (memory->unsupported || tb_gdb_state(memory->gdb) != TB_GDB_STOPPED || view->data.mmio ||
+        !memory->native_adapter.prepare || !memory->native_adapter.current ||
+        !tb_symbol_prepared_view(view->draft_fact, &selection) ||
+        !tb_symbol_prepared_retain(view->draft_fact)) {
+        error(memory, view, "Native Go requires current exact metadata, a qualified mapping, "
+                            "ordinary byte mode and a stopped target; no request sent.");
+        return false;
+    }
+
+    native_view_release(view);
+    view->native_fact = view->draft_fact;
+    view->data.native = true;
+    view->data.native_record = selection.location.record;
+    view->data.native_context = selection.capture.context;
+    view->data.expression[0] = 0;
+    view->data.configured = true;
+    view->data.offset = 0;
+
+    return tb_memory_refresh(memory, id);
+}
+
+
 TbMemory_t *tb_memory_create(TbGdb_t *gdb, TbContext_t *context)
 {
     TbMemory_t *m = calloc(1, sizeof(*m));
@@ -253,7 +403,14 @@ TbMemory_t *tb_memory_create(TbGdb_t *gdb, TbContext_t *context)
 
 void tb_memory_destroy(TbMemory_t *m)
 {
+    if (m && m->native_guard && m->waiting && tb_gdb_state(m->gdb) != TB_GDB_DISCONNECTED)
+        return;
     if (m && tb_mmio_destroy(m->mmio)) {
+        tb_symbol_runtime_guard_destroy(m->native_guard);
+        for (int i = 0; i < TB_MEMORY_CLIENTS; ++i) {
+            tb_symbol_prepared_release(m->views[i].draft_fact);
+            native_view_release(&m->views[i]);
+        }
         tb_browse_release(m->cache);
         free(m);
     }
@@ -282,6 +439,8 @@ void tb_memory_clear(TbMemory_t *m, int id)
     if (m->register_queued && m->register_view == id)
         m->register_queued = false;
 
+    tb_symbol_prepared_release(v->draft_fact);
+    native_view_release(v);
     memset(v, 0, sizeof(*v));
     v->version       = version;
     v->lifetime      = lifetime;
@@ -293,6 +452,26 @@ void tb_memory_clear(TbMemory_t *m, int id)
 
 void tb_memory_reset(TbMemory_t *m)
 {
+    if (m->native_guard && m->waiting && tb_gdb_state(m->gdb) != TB_GDB_DISCONNECTED)
+        return;
+    struct {
+        TbSymbolPreparedFact_t *fact;
+        TbMemoryDraft_t        draft;
+        char                   text[256];
+    } saved[TB_MEMORY_VIEWS];
+    for (int i = 0; i < TB_MEMORY_VIEWS; ++i) {
+        saved[i].fact = m->views[i].draft_fact;
+        saved[i].draft = m->views[i].draft;
+        memcpy(saved[i].text, m->views[i].draft_text, sizeof(saved[i].text));
+        if (saved[i].draft.kind != TB_MEMORY_DRAFT_NATIVE) {
+            saved[i].draft.kind = TB_MEMORY_DRAFT_EMPTY;
+            saved[i].text[0] = 0;
+        }
+        m->views[i].draft_fact = NULL;
+    }
+    tb_symbol_runtime_guard_destroy(m->native_guard);
+    for (int i = 0; i < TB_MEMORY_CLIENTS; ++i)
+        native_view_release(&m->views[i]);
     TbGdb_t         *gdb      = m->gdb;
     TbContext_t     *context  = m->context;
     uint64_t         revision = m->revision;
@@ -309,6 +488,11 @@ void tb_memory_reset(TbMemory_t *m)
     m->register_view = -1;
     for (int i = 0; i < TB_MEMORY_CLIENTS; ++i)
         tb_memory_clear(m, i);
+    for (int i = 0; i < TB_MEMORY_VIEWS; ++i) {
+        m->views[i].draft_fact = saved[i].fact;
+        m->views[i].draft = saved[i].draft;
+        memcpy(m->views[i].draft_text, saved[i].text, sizeof(saved[i].text));
+    }
 }
 
 
@@ -615,6 +799,13 @@ void tb_memory_transport(TbMemory_t *m)
 }
 
 
+bool tb_memory_register_ready(const TbMemory_t *m, int id, uint64_t address, unsigned width)
+{
+    return m && !tb_memory_register_busy(m) && tb_mmio_result(m->mmio)->status != TB_MMIO_UNCERTAIN &&
+           register_allowed(m, id, address, width);
+}
+
+
 bool tb_memory_read_register(TbMemory_t *m, int id, uint64_t address, unsigned width)
 {
     if (!valid_view(id))
@@ -622,8 +813,7 @@ bool tb_memory_read_register(TbMemory_t *m, int id, uint64_t address, unsigned w
 
     View_t *v = &m->views[id];
 
-    if (tb_memory_register_busy(m) || tb_mmio_result(m->mmio)->status == TB_MMIO_UNCERTAIN ||
-        !register_allowed(m, id, address, width)) {
+    if (!tb_memory_register_ready(m, id, address, width)) {
         (void)snprintf(
             v->data.register_error, sizeof(v->data.register_error), "%s",
             tb_mmio_result(m->mmio)->status == TB_MMIO_UNCERTAIN
@@ -680,6 +870,11 @@ bool tb_memory_units(TbMemory_t *m, int id, uint64_t address, unsigned width)
     }
 
     View_t *v            = &m->views[id];
+    if (v->data.native) {
+        native_view_release(v);
+        v->data.configured = false;
+        v->data.ready = false;
+    }
     v->data.mmio = true;
     v->data.unit_address = address;
     v->data.unit_width   = width;
@@ -787,6 +982,17 @@ bool tb_memory_stale(const TbMemory_t *m, int id)
     const TbContextSnapshot_t *s = tb_context_snapshot(m->context);
     const TbMemoryView_t      *v = &m->views[id].data;
 
+    if (v->native) {
+        const View_t *view = &m->views[id];
+        TbSymbolPreparedView_t selected;
+        TbSymbolRuntimeContext_t current;
+        if (m->unsupported || !view->sample_images || view->native_epoch != m->native_epoch ||
+            !tb_symbol_prepared_view(view->native_fact, &selected) || !m->native_adapter.current ||
+            !m->native_adapter.current(m->native_adapter.user, &view->sample_binding, &current) ||
+            !tb_symbol_runtime_image_current(view->sample_images, &view->sample_binding, current))
+            return true;
+    }
+
     return !v->ready || v->pending || tb_gdb_state(m->gdb) != TB_GDB_STOPPED || s->stale || !s->ready ||
            !same(v->generation, s->generation);
 }
@@ -860,6 +1066,9 @@ bool tb_memory_address(TbMemory_t *m, int id, const char *expression)
         return false;
     }
 
+    if (id < TB_MEMORY_VIEWS && !tb_memory_draft_expression(m, id, expression))
+        return false;
+    native_view_release(v);
     (void)snprintf(v->data.expression, sizeof(v->data.expression), "%s", expression);
     v->data.configured = true;
     v->data.offset = 0;
@@ -925,6 +1134,11 @@ bool tb_memory_page(TbMemory_t *m, int id, int direction)
 
     if (!valid_view(id) || !m->views[id].data.configured || tb_gdb_state(m->gdb) != TB_GDB_STOPPED)
         return false;
+    if (m->views[id].data.native) {
+        error(m, &m->views[id],
+              "Native ranges start at the selected object storage; choose a new draft to page.");
+        return false;
+    }
 
     View_t  *v    = &m->views[id];
     int64_t  size = v->data.length;
@@ -1016,6 +1230,9 @@ bool tb_memory_regions(TbMemory_t *m, const TbMemoryRegion_t *regions, size_t co
 
 bool tb_memory_browse(TbMemory_t *m, int id, int direction)
 {
+    if (valid_view(id) && m->views[id].data.native)
+        return false;
+
     if (!valid_view(id) || !direction)
         return false;
 
@@ -1163,6 +1380,80 @@ static bool locate(const TbMemory_t *m, View_t *v, uint64_t base)
 }
 
 
+static bool native_current(void *user, const TbSymbolRuntimeBinding_t *binding,
+                             TbSymbolRuntimeContext_t *current)
+{
+    TbMemory_t *memory = user;
+    return memory->request_native_epoch == memory->native_epoch && memory->request_adapter.current &&
+           memory->request_adapter.current(memory->request_adapter.user, binding, current);
+}
+
+
+static bool native_authorized(void *user, const TbSymbolRuntimeLocation_t *location)
+{
+    TbMemory_t *memory = user;
+    View_t *view = &memory->views[memory->active];
+    return view->data.native && view->version == memory->request_version && !memory->unsupported &&
+           memory->request_native_epoch == memory->native_epoch &&
+           same(location->binding.context.generation, tb_gdb_generation(memory->gdb)) &&
+           tb_gdb_state(memory->gdb) == TB_GDB_STOPPED && location->bytes == view->read_length &&
+           location->address == view->next_address && memory->address_bits && memory->address_bits <= 64 &&
+           (memory->address_bits == 64 ||
+            (location->address < (UINT64_C(1) << memory->address_bits) &&
+             location->bytes <= (UINT64_C(1) << memory->address_bits) - location->address)) &&
+           ordinary_end(memory, memory->active, location->address, view->read_length) ==
+               location->address + location->bytes;
+}
+
+
+static bool native_dispatch(void *user)
+{
+    TbMemory_t *memory = user;
+    return tb_symbol_runtime_guard_check(memory->native_guard);
+}
+
+
+static bool native_locate(TbMemory_t *memory, View_t *view, int id)
+{
+    TbSymbolPreparedView_t selection;
+    TbSymbolRuntimeLocation_t location;
+    TbMemoryNativeProof_t proof = {0};
+    if (!memory->native_adapter.prepare || !memory->native_adapter.current || view->data.offset ||
+        !tb_symbol_prepared_view(view->native_fact, &selection) ||
+        !memory->native_adapter.prepare(memory->native_adapter.user, &selection, &proof) ||
+        tb_symbol_runtime_resolve(view->native_fact, proof.binding,
+            proof.current, view->data.length, &location) != TB_SYMBOL_SUCCESS ||
+        !tb_symbol_runtime_image_current(proof.images, &proof.binding,
+                                         proof.current) ||
+        !locate(memory, view, location.address) ||
+        ordinary_end(memory, id, location.address, view->read_length) !=
+            location.address + location.bytes) {
+        error(memory, view, "Native range unavailable: current exact mapping and complete ordinary-range "
+                            "authorization are required. Draft retained; no fallback or retry.");
+        return false;
+    }
+
+    memory->native_proof = proof;
+
+    return true;
+}
+
+
+static const TbMiValue_t *native_field(const TbMiValue_t *fields, const char *name)
+{
+    const TbMiValue_t *found = NULL;
+    for (const TbMiValue_t *field = fields; field; field = field->next) {
+        if (field->name && strcmp(field->name, name) == 0) {
+            if (found)
+                return NULL;
+            found = field;
+        }
+    }
+
+    return found;
+}
+
+
 bool tb_memory_event(TbMemory_t *m, const TbGdbEvent_t *event)
 {
     if (tb_mmio_event(m->mmio, event)) {
@@ -1260,6 +1551,11 @@ bool tb_memory_event(TbMemory_t *m, const TbGdbEvent_t *event)
 
     const TbContextSnapshot_t *s = tb_context_snapshot(m->context);
 
+    if (v->data.native && (!same(event->generation, m->request_generation) ||
+                           !tb_symbol_runtime_guard_check(m->native_guard))) {
+        error(m, v, "Native identity, mapping or authorization expired; sample discarded.");
+        return true;
+    }
     if (event->kind == TB_GDB_STALE || event->kind == TB_GDB_CANCELLED || s->stale ||
         !same(s->generation, m->request_generation)) {
         error(m, v, "Context changed; Refresh explicitly to read this range.");
@@ -1286,7 +1582,8 @@ bool tb_memory_event(TbMemory_t *m, const TbGdbEvent_t *event)
         return true;
     }
 
-    const TbMiValue_t *list                   = tb_mi_find(record->results, "memory");
+    const TbMiValue_t *list = v->data.native ? native_field(record->results, "memory")
+                                           : tb_mi_find(record->results, "memory");
     unsigned char      bytes[TB_MEMORY_BYTES] = {0};
     bool               valid[TB_MEMORY_BYTES] = {0};
     size_t readable               = 0;
@@ -1298,7 +1595,18 @@ bool tb_memory_event(TbMemory_t *m, const TbGdbEvent_t *event)
 
     for (const TbMiValue_t *block = list->children; block; block = block->next) {
         uint64_t           begin, end;
-        const TbMiValue_t *contents = tb_mi_find(block->children, "contents");
+        const TbMiValue_t *contents = v->data.native ? native_field(block->children, "contents")
+                                                    : tb_mi_find(block->children, "contents");
+        if (v->data.native) {
+            uint64_t offset;
+            if (!address_value(native_field(block->children, "begin"), &begin) ||
+                !address_value(native_field(block->children, "end"), &end) ||
+                !address_value(native_field(block->children, "offset"), &offset) ||
+                begin != v->next_address + readable || offset != readable || end <= begin) {
+                error(m, v, "Native reply lacks unique, ordered exact byte coverage.");
+                return true;
+            }
+        }
 
         if (block->type != TB_MI_TUPLE || !address_value(tb_mi_find(block->children, "begin"), &begin) ||
             !address_value(tb_mi_find(block->children, "end"), &end) || end < begin ||
@@ -1320,6 +1628,18 @@ bool tb_memory_event(TbMemory_t *m, const TbGdbEvent_t *event)
             valid[at] = true;
             ++readable;
         }
+    }
+
+    if (v->data.native) {
+        if (readable != v->read_length || !tb_symbol_runtime_images_retain(m->native_proof.images,
+                tb_symbol_prepared_account(v->native_fact))) {
+            error(m, v, "Native reply is incomplete or proof ownership is unavailable; sample discarded.");
+            return true;
+        }
+        tb_symbol_runtime_images_release(v->sample_images);
+        v->sample_images = m->native_proof.images;
+        v->sample_binding = m->native_proof.binding;
+        v->native_epoch = m->request_native_epoch;
     }
 
     memcpy(v->data.bytes, bytes, sizeof(bytes));
@@ -1348,7 +1668,8 @@ bool tb_memory_event(TbMemory_t *m, const TbGdbEvent_t *event)
         .generation = v->data.generation
     };
 
-    (void)tb_browse_store(m->cache, key, &v->data, sizeof(v->data));
+    if (!v->data.native)
+        (void)tb_browse_store(m->cache, key, &v->data, sizeof(v->data));
     ++m->revision;
 
     return true;
@@ -1357,6 +1678,10 @@ bool tb_memory_event(TbMemory_t *m, const TbGdbEvent_t *event)
 
 void tb_memory_pump(TbMemory_t *m)
 {
+    if (!m->waiting && m->native_guard) {
+        tb_symbol_runtime_guard_destroy(m->native_guard);
+        m->native_guard = NULL;
+    }
     if (m->edit_complete) {
         m->edit_complete = false;
         tb_context_write_finish(m->context, MEMORY_WRITE,
@@ -1442,6 +1767,8 @@ void tb_memory_pump(TbMemory_t *m)
         if (!v->visible || !v->data.pending)
             continue;
 
+        if (v->data.native && v->phase == MEMORY_RESOLVE && !native_locate(m, v, id))
+            continue;
         if (v->phase == MEMORY_RESOLVE) {
             const char *p = spaces(v->data.expression);
             uint64_t    base;
@@ -1501,11 +1828,55 @@ void tb_memory_pump(TbMemory_t *m)
         m->active             = id;
         m->request_version    = v->version;
         m->request_generation = s->generation;
-        m->waiting = tb_gdb_request(
-            m->gdb, v->phase == MEMORY_RESOLVE ? "-data-evaluate-expression" : "-data-read-memory-bytes",
-            args, count, TB_GDB_CONTEXT, v->phase, 3000, NULL);
+        if (v->data.native) {
+            m->request_adapter = m->native_adapter;
+            m->request_native_epoch = m->native_epoch;
+            m->native_guard = tb_symbol_runtime_guard_create(tb_symbol_prepared_account(v->native_fact),
+                m->native_proof.images, v->native_fact, m->native_proof.binding, v->read_length,
+                native_current, native_authorized, m);
+            m->waiting = m->native_guard && tb_gdb_request_guarded(m->gdb, "-data-read-memory-bytes",
+                args, count, TB_GDB_CONTEXT, MEMORY_READ, 3000, NULL, native_dispatch, m);
+            if (!m->waiting)
+                error(m, v, "Native read admission rejected; draft retained, no automatic retry.");
+        } else {
+            m->waiting = tb_gdb_request(
+                m->gdb, v->phase == MEMORY_RESOLVE ? "-data-evaluate-expression" : "-data-read-memory-bytes",
+                args, count, TB_GDB_CONTEXT, v->phase, 3000, NULL);
+        }
         m->cursor = (id + 1) % TB_MEMORY_CLIENTS;
         return;
+    }
+}
+
+
+static unsigned hex_columns(unsigned grouping)
+{
+    if (grouping != 1 && grouping != 2 && grouping != 4 && grouping != 8)
+        return 0;
+
+    return 32 + 16 / grouping - 1;
+}
+
+
+void tb_memory_header(const TbMemory_t *memory, int view, char *out, size_t capacity)
+{
+    if (!capacity)
+        return;
+
+    out[0] = 0;
+    if (!valid_view(view))
+        return;
+
+    const TbMemoryView_t *data = &memory->views[view].data;
+    if (data->mmio) {
+        (void)snprintf(out, capacity, "Declared address   Width  Sample (no register metadata)");
+    } else {
+        unsigned columns = hex_columns(data->grouping);
+        if (!columns)
+            return;
+
+        (void)snprintf(out, capacity, "%-18s  %-*s  %s", "Address", (int)columns,
+                       "Hex bytes", "ASCII");
     }
 }
 
@@ -1545,8 +1916,12 @@ void tb_memory_line(const TbMemory_t *m, int id, size_t row, char *out, size_t c
 
     char digits[49], ascii[17];
 
-    memset(digits, ' ', 48);
-    digits[48]                = 0;
+    unsigned columns = hex_columns(v->grouping);
+    if (!columns)
+        return;
+
+    memset(digits, ' ', sizeof(digits) - 1);
+    digits[columns] = 0;
     static const char hexes[] = "0123456789abcdef";
     size_t            first   = row * 16, col = 0;
 
@@ -1567,7 +1942,8 @@ void tb_memory_line(const TbMemory_t *m, int id, size_t row, char *out, size_t c
                 digits[col++] = hexes[byte & 15U];
             }
         }
-        ++col;
+        if (group + v->grouping < 16)
+            ++col;
     }
 
     for (unsigned i = 0; i < 16; ++i) {
@@ -1585,7 +1961,7 @@ void tb_memory_line(const TbMemory_t *m, int id, size_t row, char *out, size_t c
         }
     }
     ascii[16] = 0;
-    (void)snprintf(out, capacity, "0x%016" PRIx64 "  %s |%s|", v->address + first, digits, ascii);
+    (void)snprintf(out, capacity, "0x%016" PRIx64 "  %s  |%s|", v->address + first, digits, ascii);
 }
 
 
@@ -1673,6 +2049,12 @@ bool tb_memory_client_busy(const TbMemory_t *m, int id)
 
 bool tb_memory_edit_begin(TbMemory_t *m, int id, uint64_t address, unsigned bytes)
 {
+    if (valid_view(id) && m->views[id].data.native) {
+        (void)snprintf(m->edit_error, sizeof(m->edit_error),
+                       "Native Memory edits require a separately guarded mutation profile.");
+        return false;
+    }
+
     if (!valid_view(id) || tb_context_write_blocked(m->context) || m->edit_state == TB_MEMORY_EDIT_PENDING ||
         m->edit_state == TB_MEMORY_EDIT_UNCERTAIN || !bytes || bytes > TB_MEMORY_ROW ||
         tb_memory_stale(m, id) || !writable_destination(m, id, address, bytes)) {

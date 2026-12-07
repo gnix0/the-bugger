@@ -126,7 +126,7 @@ Wait for the actual session result. A listening TCP port alone does not establis
 
 ## Halt, inspect and reset
 
-The workspace identifies **LIVE OPENOCD**. Use **Halt** to request a stopped target, then wait for fresh stopped context before stepping or reading. With matching symbols and sources, set a breakpoint such as `fixture_checkpoint` in the supplied workload and Continue to it. Inspect the actual Call Stack because checkpoints occur in more than one call context.
+The workspace identifies **Embedded target - OpenOCD**. Use **Halt** to request a stopped target, then wait for fresh stopped context before stepping or reading. With matching symbols and sources, set a breakpoint such as `fixture_checkpoint` in the supplied workload and Continue to it. Inspect the actual Call Stack because checkpoints occur in more than one call context.
 
 Source stepping needs line/function information. Without symbols, select Disassembly for instruction stepping; `Cannot find bounds of current function` commonly means source-oriented stepping cannot establish a function boundary. Loading the correct ELF and repairing source paths solves a different problem from halting the CPU.
 

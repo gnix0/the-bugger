@@ -65,6 +65,7 @@ struct tb_session {
     TbSessionState_e         state;
     bool                     attach;
     bool                     configured;
+    bool                     console_pending;
     bool                     waiting;
     bool                     completed;
     bool                     success;
@@ -88,6 +89,7 @@ struct tb_session {
     uint64_t                 recovery_deadline;
     uint64_t                 mmio_configuration;
     uint64_t                 connection;
+    uint64_t                 symbol_mappings;
     uint64_t                 ram_evidence;
     bool                     ram_confirmed;
     pid_t                    memory_pid;
@@ -282,6 +284,8 @@ bool tb_session_ram_confirmed(const TbSession_t *s)
 
 static void configuration_changed(TbSession_t *session)
 {
+    if (session->symbol_mappings != UINT64_MAX)
+        ++session->symbol_mappings;
     if (session->kind != TB_SESSION_LOCAL && session->configured)
         tb_session_ram_revoke(session);
     ++session->mmio_configuration;
@@ -481,6 +485,11 @@ static void emit(void *context, const TbGdbEvent_t *event)
         return;
 
     const TbMiRecord_t *record = event->record;
+    if (record->kind == TB_MI_NOTIFY && (strcmp(record->klass, "library-loaded") == 0 ||
+        strcmp(record->klass, "library-unloaded") == 0)) {
+        if (native->symbol_mappings != UINT64_MAX)
+            ++native->symbol_mappings;
+    }
 
     if (record->kind == TB_MI_CONSOLE || record->kind == TB_MI_TARGET || record->kind == TB_MI_LOG) {
         stream(native,
@@ -678,12 +687,13 @@ bool tb_session_destroy(TbSession_t *native)
     native->stack = NULL;
     tb_memory_destroy(native->memory);
     native->memory = NULL;
+    tb_break_destroy(native->breakpoints);
+    native->breakpoints = NULL;
     if (!tb_gdb_destroy(native->gdb))
         return false;
 
     tb_variables_destroy(native->variables);
     tb_registers_destroy(native->registers);
-    tb_break_destroy(native->breakpoints);
     tb_code_destroy(native->code);
     tb_context_destroy(native->context);
     close_fds(native);
@@ -758,6 +768,7 @@ bool tb_session_start(TbSession_t *native, const TbSessionConfig_t *config)
         return false;
     }
     native->connection    = ++connection_serial;
+    native->symbol_mappings = 1;
     native->ram_confirmed = false;
     ++native->ram_evidence;
     native->kind = config->kind;
@@ -850,6 +861,7 @@ bool tb_session_start(TbSession_t *native, const TbSessionConfig_t *config)
     memset(native->partial_length, 0, sizeof(native->partial_length));
     native->setup_active     = native->setup_unacknowledged = false;
     native->want_close       = native->configured = native->waiting = native->completed = false;
+    native->console_pending = false;
     native->alive            = native->owned = native->launch_requested = native->recovery_sent = false;
     native->stage            = 0;
     native->job              = JOB_NONE;
@@ -944,7 +956,21 @@ static bool issue(TbSession_t *native, Job_e job, const char *operation, const c
 {
     native->job       = job;
     native->completed = false;
-    native->waiting   = tb_gdb_request(native->gdb, operation, args, count, TB_GDB_SESSION, 1, 3000, NULL);
+    TbGdbCliKind_e cli = TB_GDB_CLI_NONE;
+    if (job == JOB_CLOSE_POLICY)
+        cli = native->close_resume ? TB_GDB_CLI_RESUME : TB_GDB_CLI_HALT;
+    else if (job == JOB_TARGET_FLUSH)
+        cli = TB_GDB_CLI_FLUSH_REGISTERS;
+    else if (job == JOB_TARGET)
+        cli = native->target_action == 2 ? TB_GDB_CLI_RESET_HALT : TB_GDB_CLI_HALT;
+    else if (job == JOB_RELEASE && strcmp(operation, "-interpreter-exec") == 0)
+        cli = TB_GDB_CLI_KILL;
+
+    native->waiting = cli != TB_GDB_CLI_NONE
+        ? tb_gdb_cli_request(native->gdb, (TbGdbCliCommand_t) {
+            .kind = cli
+        }, TB_GDB_SESSION, 1, 3000, NULL)
+        : tb_gdb_request(native->gdb, operation, args, count, TB_GDB_SESSION, 1, 3000, NULL);
     if (!native->waiting)
         diagnostic(native, "GDB request rejected; session may be closing.");
     if (!native->waiting && job == JOB_SETUP) {
@@ -1065,29 +1091,8 @@ bool tb_session_step(TbSession_t *native, TbStep_e step, bool instruction)
 }
 
 
-bool tb_session_console(TbSession_t *native, const char *command)
+static bool console_valid(TbSession_t *native, const char *command)
 {
-    if (setup_blocked(native, true))
-        return false;
-
-    if (register_read_pending(native))
-        return false;
-
-    if (tb_code_restoring(native->code)) {
-        diagnostic(native, "Wait for profile source settings to finish applying.");
-        return false;
-    }
-
-    if (tb_break_busy(native->breakpoints)) {
-        diagnostic(native, "Wait for the pending breakpoint operation.");
-        return false;
-    }
-
-    if (native->waiting || native->want_close || native->target_action || !native->configured) {
-        diagnostic(native, "Wait for the current operation and a ready session before sending a command.");
-        return false;
-    }
-
     if (command == NULL || !*command) {
         diagnostic(native, "Enter a GDB console command.");
         return false;
@@ -1105,11 +1110,55 @@ bool tb_session_console(TbSession_t *native, const char *command)
         return false;
     }
 
+    return true;
+}
+
+
+static bool console_ready(TbSession_t *native, const char *command)
+{
+    if (!native)
+        return false;
+    if (setup_blocked(native, true))
+        return false;
+
+    if (register_read_pending(native))
+        return false;
+
+    if (tb_code_restoring(native->code)) {
+        diagnostic(native, "Wait for profile source settings to finish applying.");
+        return false;
+    }
+
+    if (!tb_break_console_ready(native->breakpoints)) {
+        diagnostic(native, "Wait for the pending breakpoint operation.");
+        return false;
+    }
+
+    if (native->waiting || native->want_close || native->target_action || !native->configured) {
+        diagnostic(native, "Wait for the current operation and a ready session before sending a command.");
+        return false;
+    }
+
+    return console_valid(native, command);
+}
+
+
+static bool console_dispatch(TbSession_t *native)
+{
+    TbGdbConsoleView_t review = tb_gdb_console_view(native->gdb);
+    char               command[TB_GDB_MAX_COMMAND + 1];
+    if (review.state != TB_GDB_CONSOLE_AUTHORIZED || !console_ready(native, review.command))
+        return false;
+
+    memcpy(command, review.command, strlen(review.command) + 1);
     char safe[192];
     safe_text(safe, sizeof(safe), command, strlen(command));
     line(native, "[command] ", safe);
-    const char *const args[]   = {"console", command};
-    bool              accepted = issue(native, JOB_CONSOLE, "-interpreter-exec", args, 2);
+    native->job             = JOB_CONSOLE;
+    native->completed       = false;
+    bool accepted           = tb_gdb_console_send(native->gdb, review.identity, 1, 3000, NULL);
+    native->waiting         = accepted;
+    native->console_pending = false;
 
     if (accepted) {
         /* Request acceptance only queues bytes; transmission happens in the
@@ -1134,6 +1183,50 @@ bool tb_session_console(TbSession_t *native, const char *command)
         native->launch_requested = true;
 
     return accepted;
+}
+
+
+bool tb_session_console_review(TbSession_t *native, const char *command)
+{
+    return native && native->configured && !native->want_close && console_valid(native, command) &&
+           tb_gdb_console_review(native->gdb, command);
+}
+
+
+TbGdbConsoleView_t tb_session_console_view(const TbSession_t *native)
+{
+    return tb_gdb_console_view(native ? native->gdb : NULL);
+}
+
+
+bool tb_session_console_approve(TbSession_t *native, uint64_t identity)
+{
+    TbGdbConsoleView_t review = tb_session_console_view(native);
+    if (!native || !console_ready(native, review.command) || !tb_gdb_console_approve(native->gdb, identity))
+        return false;
+
+    review                  = tb_session_console_view(native);
+    native->console_pending = review.state == TB_GDB_CONSOLE_RETIRING;
+    return native->console_pending || console_dispatch(native);
+}
+
+
+void tb_session_console_cancel(TbSession_t *native)
+{
+    if (!native)
+        return;
+
+    native->console_pending = false;
+    tb_gdb_console_cancel(native->gdb);
+}
+
+
+bool tb_session_console(TbSession_t *native, const char *command)
+{
+    if (!tb_session_console_review(native, command))
+        return false;
+
+    return tb_session_console_approve(native, tb_session_console_view(native).identity);
 }
 
 
@@ -1413,6 +1506,7 @@ static void setup(TbSession_t *native)
         const char *const args[] = {pid};
         (void)issue(native, JOB_SETUP, "-target-attach", args, 1);
     } else {
+        tb_gdb_guard_configured(native->gdb);
         native->configured             = true;
         native->capabilities.connected = true;
         state_set(native, native->attach ? TB_SESSION_STOPPED : TB_SESSION_READY);
@@ -1863,6 +1957,15 @@ void tb_session_pump(TbSession_t *native, int wait_ms)
         if (*native->memory_message)
             diagnostic(native, native->memory_message);
     }
+    if (native->console_pending && !native->want_close) {
+        tb_gdb_console_advance(native->gdb);
+        TbGdbConsoleView_t review = tb_session_console_view(native);
+        if (review.state == TB_GDB_CONSOLE_AUTHORIZED)
+            (void)console_dispatch(native);
+        else if (review.state != TB_GDB_CONSOLE_RETIRING)
+            native->console_pending = false;
+    }
+
 }
 
 
@@ -2227,6 +2330,7 @@ static void remote_setup(TbSession_t *session)
             tb_session_close(session);
             return;
         }
+        tb_gdb_guard_configured(session->gdb);
         session->configured = true;
         TbGdbState_e state  = tb_gdb_state(session->gdb);
         state_set(session, !session->alive           ? TB_SESSION_READY
@@ -2244,4 +2348,63 @@ static void remote_setup(TbSession_t *session)
 TbStack_t *tb_session_stack(TbSession_t *session)
 {
     return session->stack;
+}
+
+
+static bool symbol_runtime_context(const TbSession_t *session, bool stopped_only,
+    TbSymbolRuntimeContext_t *context)
+{
+    if (!session || !context || session->want_close || !session->configured || !session->alive ||
+        !session->connection || !session->symbol_mappings || session->symbol_mappings == UINT64_MAX ||
+        session->target_uncertain)
+        return false;
+
+    bool stopped = session->state == TB_SESSION_STOPPED && tb_gdb_state(session->gdb) == TB_GDB_STOPPED;
+    if (!stopped && (stopped_only || session->state != TB_SESSION_RUNNING ||
+                     tb_gdb_state(session->gdb) != TB_GDB_RUNNING))
+        return false;
+
+    uint64_t image_revision = tb_code_image_revision(session->code);
+    if (image_revision > UINT64_MAX - session->symbol_mappings)
+        return false;
+
+    *context = (TbSymbolRuntimeContext_t) {
+        .generation        = tb_gdb_generation(session->gdb),
+        .process           = session->connection,
+        .mappings_revision = session->symbol_mappings + image_revision,
+        .target_revision   = session->mmio_configuration,
+        .stopped           = stopped
+    };
+
+    return true;
+}
+
+
+bool tb_session_symbol_runtime_context(const TbSession_t *session, TbSymbolRuntimeContext_t *context)
+{
+    return symbol_runtime_context(session, true, context);
+}
+
+
+bool tb_session_symbol_native_context(const TbSession_t *session, TbSymbolNativeContext_t *context)
+{
+    if (!session || !context || !session->capabilities.local_process ||
+        !session->capabilities.octet_addressing || session->capabilities.address_bits != 64 ||
+        session->capabilities.byte_order != TB_MEMORY_LITTLE ||
+        !strstr(session->capabilities.architecture, "x86-64"))
+        return false;
+
+    TbSymbolNativeContext_t candidate = {0};
+    if (!symbol_runtime_context(session, false, &candidate.current))
+        return false;
+    /* This producer owns its complete kernel mapping proof. Navigation-cache
+     * rebuilds neither change that proof nor supply its correspondence evidence.
+     * Process/configuration and loader events still revoke the mapping epoch. */
+    candidate.current.mappings_revision = session->symbol_mappings;
+    candidate.pid = tb_session_target_pid(session);
+    if (candidate.pid <= 1)
+        return false;
+    candidate.qualification = tb_gdb_guard_state(session->gdb);
+    *context = candidate;
+    return true;
 }
