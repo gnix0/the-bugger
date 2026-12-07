@@ -12110,5 +12110,20 @@ Focused fortified compilation and the corrected inspection test passed; repeated
 runs and build logs are retained under
 `build/inspect-cancellation-fix-20261207/`. Only the test and this evidence record
 changed after the original run; production code and its passing analysis evidence
-remain unchanged. A fresh complete host run remains pending for the corrected
-tree. No connected board is required for these offline checks.
+remain unchanged.
+
+The fresh fortified host run at `5418d6a` subsequently passed all 228 test
+commands, complete static analysis and fortified compilation of all test sources.
+The recorded command was:
+
+```sh
+python3 build/private-validation/run.py --run build/embedded-discovery-owner-20261207
+```
+
+The run retains separate stage logs, command exit records and input hashes under
+that directory. All three stage exits were zero, no individual command failed,
+and input hashes remained unchanged during the run and subsequent review. The
+maintainer reported PASS; inspection of the retained records confirmed it. This
+closes the host regression failure above without replacing its original evidence.
+No connected board was required for these offline checks. Hosted CI and release
+acceptance remain separate from this local result.
