@@ -516,6 +516,56 @@ static void release_interests(void)
 }
 
 
+static void build_registration(void)
+{
+    const TbSymbolOutcome_e outcomes[] = {TB_SYMBOL_SUCCESS, TB_SYMBOL_UNSUPPORTED, TB_SYMBOL_CANCELLED};
+    for (size_t mode = 0; mode < sizeof(outcomes) / sizeof(outcomes[0]); ++mode) {
+        TbSymbolHelperConfig_t config;
+        tb_symbol_helper_defaults(&config);
+        ReleaseObserver_t observer = {0};
+        TbSymbolHelper_t *helper = fake_helper(mode == 1 ? "build-fence-failure" : "build-fence",
+                                                &config, &observer.observer);
+        for (uint64_t request = 1; request <= 2; ++request) {
+            CHECK(submit(helper, identity(request, request), TB_SYMBOL_OPERATION_DISCOVERY_BUILD,
+                         TB_SYMBOL_CONSTRUCTION, true, NULL, 0) == TB_SYMBOL_ADMITTED);
+        }
+        CHECK(submit(helper, identity(3, 3), 990, TB_SYMBOL_INTERACTIVE, false, NULL, 0) ==
+              TB_SYMBOL_ADMITTED);
+
+        TbSymbolHelperTiming_t first = {0};
+        TbSymbolHelperTiming_t second = {0};
+        for (unsigned turn = 0; turn < 2000 && (!observer.observer.count || !first.serviced); ++turn) {
+            pump_owned(helper, &observer);
+            CHECK(tb_symbol_helper_timing(helper, 1, &first));
+        }
+        CHECK(observer.observer.count == 1 && observer.observer.identities[0].request == 3);
+        CHECK(first.serviced && !first.progress);
+        CHECK(tb_symbol_helper_timing(helper, 2, &second) && !second.serviced);
+
+        size_t replies = 3;
+        if (mode == 2) {
+            CHECK(tb_symbol_helper_cancel(helper, identity(1, 1)));
+        } else {
+            CHECK(submit(helper, identity(4, 4), 990, TB_SYMBOL_INTERACTIVE, false, NULL, 0) ==
+                  TB_SYMBOL_ADMITTED);
+            replies = 4;
+        }
+        for (unsigned turn = 0; turn < 2000 &&
+             (observer.observer.count != replies || observer.released != 2); ++turn) {
+            pump_owned(helper, &observer);
+        }
+        CHECK(observer.observer.count == replies && observer.released == 2);
+        for (size_t i = 0; i < observer.observer.count; ++i) {
+            CHECK(observer.observer.outcomes[i] ==
+                  (observer.observer.identities[i].request == 1 ? outcomes[mode] : TB_SYMBOL_SUCCESS));
+        }
+        CHECK(!tb_symbol_helper_jobs(helper) && tb_symbol_helper_state(helper) == TB_SYMBOL_HELPER_READY);
+        close_helper(helper, &observer.observer);
+        CHECK(!unsetenv("TB_TEST_SYMBOL_HELPER"));
+    }
+}
+
+
 static void deadline_failures(void)
 {
     fake_clock = true;
@@ -905,7 +955,11 @@ static int fake_peer(const char *mode)
         return 71;
     uint64_t generation = 0;
     PeerJob_t jobs[64] = {0};
-    bool ready_pending = false;
+    bool ready_pending        = false;
+    bool build_fence          = strncmp(mode, "build-fence", 11) == 0;
+    bool registration_allowed = false;
+    bool first_registered     = false;
+    bool second_admitted      = false;
     for (;;) {
         TbSymbolWireStatus_e status = tb_symbol_wire_pump(wire);
         if (status == TB_SYMBOL_WIRE_EOF) {
@@ -935,6 +989,13 @@ static int fake_peer(const char *mode)
                     return 65;
                 if (strcmp(mode, "crash") == 0 && message->request > 1)
                     _exit(42);
+                if (build_fence && message->request == 2) {
+                    if (!first_registered)
+                        return 74;
+                    second_admitted = true;
+                }
+                if (build_fence && message->request == 4)
+                    registration_allowed = true;
                 PeerJob_t *job = NULL;
                 for (size_t i = 0; i < 64; ++i) {
                     if (!jobs[i].used) {
@@ -991,6 +1052,8 @@ static int fake_peer(const char *mode)
                     tb_symbol_protocol_put(bytes, TB_SYMBOL_PROGRESS_START, 4);
                     job->phase = strcmp(mode, "crash") == 0 || strcmp(mode, "success") == 0 ||
                                  strncmp(mode, "settled-", 8) == 0 ? 2 : 3;
+                    if (build_fence)
+                        job->phase = captured.request <= 2 ? 3 : 2;
                     if (strncmp(mode, "offer-", 6) == 0 || !strcmp(mode, "diagnostic-offer-key"))
                         job->phase = 6;
                     else if (strncmp(mode, "diagnostic-", 11) == 0)
@@ -1002,7 +1065,17 @@ static int fake_peer(const char *mode)
                     tb_symbol_protocol_put(bytes,
                                            job->phase == 4 ? TB_SYMBOL_CANCELLED : TB_SYMBOL_SUCCESS, 4);
                     length = TB_SYMBOL_RESULT_BYTES;
-                    if (job->phase == 2) {
+                    bool registration_failed = build_fence && captured.request == 1 &&
+                                               strcmp(mode, "build-fence-failure") == 0;
+                    if (build_fence && captured.request == 1 && job->phase == 2 &&
+                        !registration_failed && !second_admitted) {
+                        continue;
+                    }
+                    if (registration_failed)
+                        tb_symbol_protocol_put(bytes, TB_SYMBOL_UNSUPPORTED, 4);
+                    if (build_fence && captured.request == 1)
+                        first_registered = true;
+                    if (job->phase == 2 && !registration_failed) {
                         memcpy(bytes + TB_SYMBOL_RESULT_BYTES, "kept", 4);
                         length += 4;
                     }
@@ -1010,7 +1083,8 @@ static int fake_peer(const char *mode)
                         kind = TB_SYMBOL_MESSAGE_SETTLED;
                         length = TB_SYMBOL_SETTLED_BYTES;
                         job->used = false;
-                    } else if (strncmp(mode, "settled-", 8) == 0) {
+                    } else if (strncmp(mode, "settled-", 8) == 0 ||
+                               (build_fence && captured.request <= 2)) {
                         job->phase = 5;
                     } else {
                         job->used = false;
@@ -1046,6 +1120,17 @@ static int fake_peer(const char *mode)
                     }
                     if (!strcmp(mode, "diagnostic-success"))
                         job->phase = 2;
+                } else if (build_fence) {
+                    if (captured.request == 1 && !registration_allowed)
+                        continue;
+                    if (captured.request == 1 && strcmp(mode, "build-fence-failure") == 0) {
+                        job->phase = 2;
+                        continue;
+                    }
+                    tb_symbol_protocol_put(bytes, TB_SYMBOL_PROGRESS_ADVANCE, 4);
+                    tb_symbol_protocol_put(bytes + 16, ++job->progress, 8);
+                    first_registered = true;
+                    job->phase = 2;
                 } else if (strcmp(mode, "heartbeat") == 0 || strcmp(mode, "progress") == 0 ||
                            strcmp(mode, "old-progress") == 0) {
                     tb_symbol_protocol_put(bytes, TB_SYMBOL_PROGRESS_ADVANCE, 4);
@@ -1120,6 +1205,7 @@ int main(int argc, char *argv[])
     progress_slice();
     reap_evidence();
     release_interests();
+    build_registration();
     resource_protocol_faults();
     real_worker();
     saturation();

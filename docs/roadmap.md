@@ -75,8 +75,10 @@ and physical [ARM/Cortex-M](validation.md#arm-cortex-m-regression--stm32-setup-2
 [Xtensa](validation.md#xtensa-regression--esp32-s3-setup-2026-12-06) and
 [RV32](validation.md#risc-v-rv32-regression--esp32-c6-setup-2026-12-06) regressions
 cover the applicable new and existing workflows. Capability-specific exclusions
-remain explicit. Release artifacts, current hosted CI, final visual review and
-maintainer release acceptance are separate requirements; preparation is not publication.
+remain explicit. A subsequently reproduced [concurrent registration defect](validation.md#concurrent-build-registration-correction--2026-12-07)
+has a focused-verified correction awaiting a fresh full host run and hosted CI.
+Release artifacts must be regenerated from that corrected tree. Final visual
+review and maintainer release acceptance remain separate; preparation is not publication.
 
 ## Implementation status
 

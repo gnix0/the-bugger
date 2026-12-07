@@ -651,7 +651,7 @@ static uint64_t pane_commit(Fixture_t *fixture, unsigned pane, TbSymbolMatchText
 }
 
 
-static void settle_panes(Fixture_t *fixture, const TbSymbolOutcome_e expected[32])
+static void settle_panes(Fixture_t *fixture, const TbSymbolOutcome_e expected[32], const char *phase)
 {
     TbSymbolOutcome_e outcomes[32] = {0};
     for (unsigned turn = 0; turn < 5000000; ++turn) {
@@ -662,8 +662,14 @@ static void settle_panes(Fixture_t *fixture, const TbSymbolOutcome_e expected[32
             pending |= outcomes[i] == TB_SYMBOL_PENDING;
         }
         if (!pending) {
-            for (unsigned i = 0; i < 32; ++i)
+            for (unsigned i = 0; i < 32; ++i) {
+                if (outcomes[i] != expected[i]) {
+                    fprintf(stderr, "%s pane %u: expected %u, got %u; helper state %u, jobs %zu: %s\n",
+                            phase, i, expected[i], outcomes[i], tb_symbol_helper_state(fixture->helper),
+                            tb_symbol_helper_jobs(fixture->helper), tb_symbol_helper_error(fixture->helper));
+                }
                 CHECK(outcomes[i] == expected[i]);
+            }
             return;
         }
     }
@@ -696,7 +702,7 @@ static void concurrent(Fixture_t *fixture)
         expected[i] = TB_SYMBOL_SUCCESS;
         (void)pane_commit(fixture, i, &recipes[i][0], "duplicate_counter", TB_SYMBOL_SUCCESS);
     }
-    settle_panes(fixture, expected);
+    settle_panes(fixture, expected, "initial publication");
     for (unsigned i = 0; i < 32; ++i) {
         TbSymbolMergedView_t current = pane_view(fixture, i);
         CHECK(current.total == 2);
@@ -715,7 +721,7 @@ static void concurrent(Fixture_t *fixture)
             expected[i] = TB_SYMBOL_CANCELLED;
         }
     }
-    settle_panes(fixture, expected);
+    settle_panes(fixture, expected, "replacement/cancellation");
     for (unsigned i = 0; i < 32; ++i) {
         TbSymbolMergedView_t current = pane_view(fixture, i);
         CHECK(current.total == 2 && current.query.request == (i % 2 ? replacement[i] : prior[i]));
@@ -725,7 +731,7 @@ static void concurrent(Fixture_t *fixture)
     /* A new shared construction runs beside all panes' navigation. Cancelling
      * its root and half the interests must neither stop survivors nor these panes. */
     saturated_and_shared(fixture);
-    settle_panes(fixture, expected);
+    settle_panes(fixture, expected, "shared construction/navigation");
     for (unsigned i = 0; i < 32; ++i)
         CHECK(pane_view(fixture, i).total == 2);
 
@@ -748,7 +754,7 @@ static void concurrent(Fixture_t *fixture)
                                            fixture->files[0].bytes));
     for (unsigned i = 0; i < 32; i += 2)
         (void)pane_commit(fixture, i, &recipes[i][0], "duplicate_counter", TB_SYMBOL_SUCCESS);
-    settle_panes(fixture, expected);
+    settle_panes(fixture, expected, "revised scope");
 
     /* Historical display owns no recipe/backing leases after bounded cleanup;
      * destroying the other consumers cannot retire a sibling's indexes. */
