@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - Explicit local Linux x86-64 main-executable binding through the supervised
@@ -44,6 +46,10 @@
   deletion canceled by other input, focus changes and terminal resizing.
 
 ### Fixed
+
+- Large embedded SDK symbol searches reuse bounded semantic construction storage
+  and coalesce helper progress reports, avoiding unnecessary memory exhaustion
+  and operation timeouts without increasing resource limits.
 
 - Oversized, completely valid Source catalog and disassembly replies now fail
   their correlated command without disconnecting GDB. Malformed, uncorrelated

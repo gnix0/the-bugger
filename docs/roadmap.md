@@ -69,12 +69,14 @@ Physical RISC-V validation was deferred for v0.1.3. Task2.1 now records real
 RISC-V RV32 checks using ESP32-C6FH4 as the test device. Acceptance adds no new
 physical results or waiver of later release regression.
 
-The next minor release is planned as **v0.3.0**, with the Native Symbol Engine
-in place. Before merging the subsystem and preparing that release, repeat the
-[physical/native regression matrix](testing.md#every-release-regression-matrix)
-across STM32/ARM, ESP32/Xtensa and ESP32/RISC-V. Apply the same standard to all
-three, covering both the new subsystem and existing debugger functionality.
-Earlier feature validation does not replace this fresh acceptance work.
+**v0.3.0 is in release preparation**, with the Native Symbol Engine in place.
+The fresh [host closeout](validation.md#elf-inspection-cancellation-regression--2026-12-07)
+and physical [ARM/Cortex-M](validation.md#arm-cortex-m-regression--stm32-setup-2026-12-06),
+[Xtensa](validation.md#xtensa-regression--esp32-s3-setup-2026-12-06) and
+[RV32](validation.md#risc-v-rv32-regression--esp32-c6-setup-2026-12-06) regressions
+cover the applicable new and existing workflows. Capability-specific exclusions
+remain explicit. Release artifacts, current hosted CI, final visual review and
+maintainer release acceptance are separate requirements; preparation is not publication.
 
 ## Implementation status
 
@@ -234,7 +236,7 @@ actions and F07 acceptance remain separate.
 | SE14 | Native Memory drafts | Implemented: inert pane-local drafts, reviewed exact transfers and guarded explicit Go through a qualified adapter. [Host verification complete](validation.md#se14-host-delivery-closeout--2026-12-02). Explicit local main-image binding is integrated below; other profiles remain unqualified. |
 | SE15 | Exact Source actions and guarded Console/DSO integration | Consumer implementation and host delivery accepted; [221 commands, full analysis and fortified test compilation passed](validation.md#se15-host-delivery-closeout--2026-12-03). Backend and F07 acceptance remain separate; current main-image integration is tracked below. |
 | SE16 | Inert native-intent setup compatibility | Accepted host scope: versioned definitions, bounded capture and explicit reassociation/apply; [full host validation](validation.md#se16-host-delivery-closeout--2026-12-03) passed. Live-profile/F07 and board qualification remain separate. |
-| F07 | Consumer and safety acceptance after applicable foundations | In progress: local main-image binding, complete Source preparation and real native consumers implemented; final host validation and physical acceptance pending. Other runtime profiles remain unsupported. |
+| F07 | Consumer and safety acceptance after applicable foundations | Implemented within the documented offline and local Linux x86-64 main-image profiles. Final host verification and the applicable three-architecture physical regressions are recorded in the [v0.3.0 preparation](validation.md#v030-release-preparation--2026-12-07). Final visual review and release acceptance remain separate; other runtime profiles remain unsupported. |
 
 The [detailed gate table](native-symbol-engine.md#implementation-gates-and-dependencies)
 defines objectives, prerequisites and failure/verification boundaries. Foundations

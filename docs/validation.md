@@ -12127,3 +12127,113 @@ maintainer reported PASS; inspection of the retained records confirmed it. This
 closes the host regression failure above without replacing its original evidence.
 No connected board was required for these offline checks. Hosted CI and release
 acceptance remain separate from this local result.
+
+## v0.3.0 release preparation — 2026-12-07
+
+This minor release prepares the Native Symbol Engine, its offline workspace and
+qualified native consumers, together with the responsive layout and keyboard
+interaction corrections accumulated since v0.2.0. The version header identifies
+0.3.0; the changelog describes the cumulative release. Preparation does not imply
+publication or final release acceptance.
+
+### Revisions and carried verification
+
+| Scope | Relevant revision / evidence |
+|---|---|
+| Native main-image consumer integration | `ea4040f`; the F07 integration record above covers exact binding, native byte consumers, Source sets and guarded Console transitions |
+| Hosted Source-toggle regression correction | `36465b0`; the earlier failure and corrected original-row association remain recorded above; subsequent hosted success was maintainer-reported |
+| Shared physical regression harness corrections | `765c835`; fresh ARM/Cortex-M, Xtensa and RV32 records above retain firmware identities, versions, commands, failures, recovery and cleanup |
+| Large SDK metadata construction and progress reporting | `6528f5a`; measured successful retained SDK searches and focused ownership/failure verification above |
+| Deterministic ELF inspection cancellation regression | `5418d6a`; complete fresh fortified host run passed 228 commands, full analysis and test-source compilation |
+| Host evidence closeout | `8ea5012`; confirms unchanged inputs and preserves the preceding failed baseline |
+
+The full baseline predates only subsequent evidence/release documentation and the
+0.3.0 version identifier. It is not represented as a full rerun of release
+metadata. Package-specific build, CLI and terminal checks are recorded separately.
+
+### Requirements and release boundaries
+
+The fresh host baseline covers the existing native launch/attach, MI/parser,
+execution, code/data breakpoint, register, memory, variable, frame/thread,
+profile/setup, logging, remote-server, OpenOCD ownership and terminal suites.
+The physical records exercise the same applicable core, editing, persistence,
+reset/reconnect, direct-terminal and tmux workflows on all three architectures.
+Offline SDK discovery was repeated after its resource failure was corrected.
+These supply regression evidence for FR-01–31 within their documented capability
+profiles; they do not upgrade unsupported operations or replace human review.
+
+NFR-01/04/06/07/08/12 are supported by the fresh strict fortified build,
+protocol/failure/access-policy tests, recorded architecture results and retained
+reproduction inputs. NFR-02 remains a measured operating envelope, not a universal
+latency guarantee: SDK search timings and owned allocation peaks are recorded
+above. NFR-03 has lifecycle/fault-injection and focused sanitizer evidence;
+NFR-09 retains the documented ownership and subsystem boundaries. Automated
+terminal coverage supports NFR-05/10/11, while final human visual, accessibility
+and interaction acceptance remains outstanding. No unperformed visual check is
+reported as manual PASS.
+
+Supported native runtime binding is limited to the documented local Linux x86-64
+main executable, frontend-configured all-stop GDB and qualified kernel/storage
+contract. Offline ELF/DWARF support is independent of live binding. DSO/repeated
+load targeting, remote/embedded native binding, companion runtime association,
+TLS runtime actions, general expression evaluation, compressed/split DWARF and
+other deferred format/runtime profiles remain unsupported. Existing embedded GDB
+workflows remain available. Hardware results do not establish physical bus width,
+transaction counts, automatic MMIO permission, RTOS awareness or universal target
+support. See the individual architecture records for exact exclusions.
+
+### Distribution and acceptance
+
+The distribution consists of three separately uploaded files:
+
+- `the-bugger-v0.3.0-linux-x86_64.tar.gz`
+- `the-bugger-v0.3.0-source.tar.gz`
+- `SHA256SUMS`
+
+Build and archive checks, host/library details and final checksums are retained
+under `build/v030-release-evidence/`; distribution output is
+`build/dist/v0.3.0/`. Packaging verification and its outcomes are recorded below.
+The source archive and binary metadata identify corresponding sources; prepared
+local files are not published assets. GitHub's automatic source ZIP/tar snapshots
+are additional downloads and do not contain the packaged host executable.
+
+Current hosted CI for the complete release branch, final human visual review,
+maintainer merge/release acceptance and publication remain separate gates. No
+remote branch, tag, release or published asset is changed by local preparation.
+
+### Release artifact verification
+
+`make release` passed with a separate optimized C17 build using PIE, strong stack
+protection, `_FORTIFY_SOURCE=3`, full RELRO and immediate binding. The recorded
+host is Linux 7.3.6-arch1-2 x86-64, glibc 2.44 and GCC 16.2.1. The executable's
+highest required GLIBC symbol version is 2.38; direct runtime dependencies are
+`libncursesw.so.6`, `libelf.so.1`, `libjson-c.so.5` and `libc.so.6`. This is a build
+host and ABI record, not a compatibility claim for every Linux distribution.
+
+Archive inspection passed checksums, exact corresponding source contents,
+matching GPLv3/third-party notices, all 21 tutorial pages and their local links,
+binary/source version agreement and the corresponding source hash embedded in
+`BUILD-INFO.txt`. Private instructions, local evidence and generated build files
+are excluded. ELF inspection confirmed x86-64 PIE, non-executable stack and
+RELRO/now. Invalid executable paths, mismatched executable versions and invalid
+archive epochs were rejected.
+
+The source archive was extracted outside the repository and built with `make
+-j1`, exit 0; its executable reports `the-bugger 0.3.0`. Existing CLI, terminal,
+workspace and isolated real-tmux tests passed against the extracted packaged
+executable. These include launcher and keyboard flows, responsive layouts,
+mouse/drag/split controls, color/monochrome fallback, resize and signal/exit
+terminal restoration. They are automated PTY assertions, not human visual review.
+An initial terminal invocation used an old harness compiled for version 0.2.0;
+recompilation for 0.3.0 passed. Initial external tmux invocations lacked the
+harness's `build/` capture-output directory and failed when saving the capture;
+creating that directory allowed the unchanged test to pass. The failed logs
+remain retained alongside the corrected runs.
+
+Final archive regeneration includes this evidence record. Source content and
+archive integrity are rechecked afterward; the clean source build and packaged
+terminal results apply to unchanged code, with only release documentation added.
+The normal development executable is also rebuilt for 0.3.0. Full checksums,
+archive inventories, command arguments, environment and results are retained in
+`build/v030-release-evidence/`. Final hosted CI and maintainer visual/release
+acceptance remain outstanding; no publication is claimed.
