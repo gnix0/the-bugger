@@ -2028,8 +2028,18 @@ but still pinned entries. It is independent of the 64-job admission boundary.
 Exhaustion fails explicitly, preserving existing entries rather than evicting one
 silently or reducing a result window.
 
-Handles increase without reuse within one helper process. QUERY and DROP also
-carry the captured helper process generation. An old request cannot bind to or
+Handles increase without reuse within one helper process. The parent preserves
+BUILD registration order across root requests: a later BUILD waits until earlier
+BUILDs have reported their first advancing step, completed, or retired without
+dispatch. That first advancing step follows header validation and cache-handle
+registration, before filesystem access. Start reports and unchanged progress do
+not release this ordering fence. Subsequent decoding, queries, cleanup and other
+operations retain the existing scheduling and cancellation rules; complete builds
+are not serialized. Failed or cancelled registration does not block later builds
+once its completion or undispatched retirement is established. No retry, resource
+increase or new metadata/action authority follows from this ordering rule.
+
+QUERY and DROP also carry the captured helper process generation. An old request cannot bind to or
 remove a replacement entry with the same numeric handle after restart. Dropping
 a handle blocks new lookups but does not revoke independently held evidence or
 interrupt a query already pinning its immutable index. Actual reclamation waits

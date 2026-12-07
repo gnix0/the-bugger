@@ -417,6 +417,26 @@ bool tb_symbol_helper_start(TbSymbolHelper_t *helper, const char *path)
 }
 
 
+static bool build_waiting(const HelperJob_t *job)
+{
+    if (job->operation != TB_SYMBOL_OPERATION_DISCOVERY_BUILD)
+        return false;
+
+    const TbSymbolHelper_t *helper = job->owner;
+    for (size_t i = 0; i < helper->config.max_jobs; ++i) {
+        const HelperJob_t *prior = &helper->jobs[i];
+        if (prior->used && prior->generation == job->generation &&
+            prior->operation == TB_SYMBOL_OPERATION_DISCOVERY_BUILD &&
+            prior->identity.request < job->identity.request && !prior->complete &&
+            !prior->remote_released && !prior->progress) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
 static TbSymbolWorkResult_t job_step(void *context, uint64_t deadline_ns,
                                     size_t max_bytes, unsigned max_steps)
 {
@@ -439,8 +459,10 @@ static TbSymbolWorkResult_t job_step(void *context, uint64_t deadline_ns,
     }
 
     TbSymbolHelper_t *helper = job->owner;
+    /* The first advancing BUILD report follows cache-handle registration. Keep
+     * that registration ordered without serializing the remaining construction. */
     if (!job->sent && helper->state == TB_SYMBOL_HELPER_READY &&
-        !tb_symbol_wire_sending(helper->wire)) {
+        !tb_symbol_wire_sending(helper->wire) && !build_waiting(job)) {
         TbSymbolMessage_t message = tb_symbol_protocol_message(TB_SYMBOL_MESSAGE_REQUEST, job->identity,
                                                                job->generation, job->buffer, job->length);
 

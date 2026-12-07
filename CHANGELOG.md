@@ -47,6 +47,10 @@
 
 ### Fixed
 
+- Concurrent symbol searches preserve cache-handle registration order, preventing
+  valid replacement queries from intermittently failing as stale while other
+  panes construct or retire results.
+
 - Large embedded SDK symbol searches reuse bounded semantic construction storage
   and coalesce helper progress reports, avoiding unnecessary memory exhaustion
   and operation timeouts without increasing resource limits.

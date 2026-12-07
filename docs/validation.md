@@ -12237,3 +12237,56 @@ The normal development executable is also rebuilt for 0.3.0. Full checksums,
 archive inventories, command arguments, environment and results are retained in
 `build/v030-release-evidence/`. Final hosted CI and maintainer visual/release
 acceptance remain outstanding; no publication is claimed.
+
+
+## Concurrent BUILD registration correction — 2026-12-07
+
+The maintainer supplied a failed Tests excerpt from the develop-to-main release
+PR after the earlier feature PR passed. `test-symbol-results-native` stopped at
+its 32-consumer outcome assertion. The local `develop` merge `01fde39` has the
+same tree as release preparation `bf95bad`; a source difference between those
+revisions does not explain the differing results. The supplied excerpt does not
+establish the complete hosted run's revision, environment or later test results.
+
+Repeated focused execution reproduced the failure locally. Added phase/pane
+correlation identified revised-scope pane 28 returning Stale instead of Success
+while the helper remained Ready. Private worker tracing then captured BUILD
+handle 81 registering before handle 80. The decoder correctly rejects reused or
+older handles; the parent had incorrectly allowed scheduling and transport timing
+to reorder two new registrations. This is a production dispatch defect, not a
+reason to accept stale results in the test.
+
+The parent now fences only the registration of successive root BUILD requests.
+A later BUILD waits for earlier builds' first advancing report, completed outcome,
+or confirmed retirement without dispatch. The first advancing BUILD step follows
+header validation and handle registration before filesystem access. Start-only
+reports do not release the fence. Remaining decoding can interleave, independent
+interactive operations remain runnable, and failure/cancellation cannot strand
+later registrations. Queue capacity, deadlines, process generation checks,
+nonreuse rules and publication validation remain unchanged. There is no retry.
+
+A maintained controlled-peer regression holds the first registration while an
+independent interactive operation completes, then requires the second build to
+start before the first successful build completes. Separate cases exercise a
+failed first registration and cancellation before progress. The regression fails
+against the previous helper and passes with the correction. The 32-pane test
+retains every assertion and adds phase, pane, actual/expected outcome and helper
+state diagnostics. Private traces, negative controls, focused builds, analyzer
+logs and scheduling repetitions are retained under
+`build/results-ci-fix-20261207/`.
+
+Focused fortified helper, native discovery and retained ELF inspection tests
+passed. The corrected native multi-consumer publication test passed twelve
+repetitions, six under normal scheduling and six restricted to one CPU; individual
+exits are retained in `fixed-repeats.json`. Focused clang-analyzer/bugprone checks passed for the changed
+production unit with CI LLVM 18.1.3 and local LLVM 23.1.5. Normal build and
+reference/diff checks accompany delivery. No physical target was accessed; the
+recorded architecture regression remains applicable to the unchanged target
+access and mutation paths.
+
+The earlier complete baseline and release-archive checks predate this production
+correction. A fresh full fortified baseline, complete analysis and test-source
+compilation remain required, followed by hosted CI. Previously prepared v0.3.0
+archives must be regenerated and checked from the corrected release tree before
+publication; their earlier checksums do not identify this fix. Final human visual
+and release acceptance remain separate gates.

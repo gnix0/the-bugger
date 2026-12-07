@@ -1813,7 +1813,9 @@ withdraw independent evidence. Cache handles also capture the process generation
 so restart cannot retarget old query/drop requests to a replacement entry.
 
 BUILD supports independently owned shared consumer interests through the existing
-scheduler. Other resource operations retain their ownership restrictions. Worker
+scheduler. Its initial cache-handle registrations follow root admission order;
+the [dispatch contract](native-symbol-engine.md#supervised-discovery-dispatch-se09-partial)
+defines that bounded ordering fence while preserving interleaved construction. Other resource operations retain their ownership restrictions. Worker
 cleanup yields between child ownership groups and sends release proof only after
 arguments, decoders and outgoing frames retire. The measured decoder/cache defaults
 are available without starting work or admitting an artifact. The

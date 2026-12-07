@@ -110,6 +110,9 @@ bool tb_symbol_helper_destroy(TbSymbolHelper_t *helper);
 /* Explicit start/restart only; NULL path selects the running executable. */
 bool tb_symbol_helper_start(TbSymbolHelper_t *helper, const char *path);
 void tb_symbol_helper_close(TbSymbolHelper_t *helper);
+/* BUILD registrations follow root admission order. A later BUILD waits until
+ * earlier builds advance past registration, finish or retire without dispatch;
+ * their remaining construction and independent operations still interleave. */
 TbSymbolAdmission_e tb_symbol_helper_submit(TbSymbolHelper_t *helper, const TbSymbolHelperRequest_t *request);
 /* Explicitly share an identical captured construction plan. Among resource
  * operations only DISCOVERY_BUILD supports sharing. Each interest has its own
