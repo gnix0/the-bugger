@@ -66,7 +66,7 @@ Use a TERM description supported by your terminal rather than forcing an unrelat
 
 ## Assign personal keys
 
-Open **Config → Keybinds**. All 30 actions are listed; at 112 columns or more, two tables appear side by side. Smaller terminals use a longer table with scrolling. Arrows, Tab/Shift+Tab and Home/End select bindings; Page keys, wheel and scrollbar move the viewport without changing the chosen action. Enter reveals and captures that action in one press.
+Open **Config → Keybinds**. All 34 actions are listed; at 112 columns or more, two tables appear side by side. Smaller terminals use a longer table with scrolling. Arrows, Tab/Shift+Tab and Home/End select bindings; Page keys, wheel and scrollbar move the viewport without changing the chosen action. Enter reveals and captures that action in one press.
 
 1. Click a **Key** cell or focus it and press Enter.
 2. Press the actual desired key, rather than typing its name.
@@ -78,7 +78,24 @@ During capture the value disappears and its border is orange. Edited cells retai
 
 Supported assignments are printable ASCII (case-sensitive), terminal-reported function keys F1–F24, Shift+F1–F12 equivalents and permitted Ctrl letters. Space and Ctrl+C/I/M/Q/S/Z are reserved. Ctrl+H/J/K/L can be assigned only to spatial content-pane transfers because their terminal encodings overlap editing characters. Duplicate assignments are rejected; clear an existing binding before reusing its key.
 
-Physical arrows, Ctrl+arrows, Tab/Shift+Tab, Escape and Ctrl+Q remain available. Additional Quit and traversal assignments supplement those fixed keys. Reset and additional movement/quit/traversal slots begin unbound except when optional Vim aliases populate them. Toolbar hints follow saved execution assignments. A Reset binding still requires supported OpenOCD context and confirmation.
+Physical arrows, Ctrl+arrows, Tab/Shift+Tab, Escape and Ctrl+Q remain available. Additional Quit and traversal assignments supplement those fixed keys. Reset and additional movement/quit/traversal slots begin unbound except when optional Vim aliases populate them. Toolbar hints follow saved execution assignments. F1 Help, F2 Content/controls, Shift+F10 Row actions and F4 Peek are configurable too. Existing thirty-entry settings retain their old keys, including None; a new default conflicting with a saved key starts unbound until explicitly assigned. Fixed Alt+1/2/3 peeks are not configurable keymap entries. A Reset binding still requires supported OpenOCD context and confirmation.
+
+Without a saved assignment, Ctrl+B/F/P/N act like Left/Right/Up/Down, including
+in menus and pane content. In ordinary text fields and Vim Insert, Ctrl+A/E move
+to the beginning/end, Ctrl+K deletes from the cursor through the end, and Meta+B/F
+move backward/forward by a word. Meta normally means Alt; your terminal must send
+the key through to the application. Word movement treats letters, digits and
+underscores as words and skips punctuation between them.
+
+Saved Ctrl assignments take precedence where that action is available. For
+example, assigning Ctrl+P to Next control makes it traverse controls rather than
+act as Up. Pane-transfer assignments apply in either workspace focus mode outside fields;
+ordinary field controls remain available while editing. Ctrl+P/N
+follow arrows; they do not provide Console command history.
+
+With tmux's default prefix, press Ctrl+B twice to send one Ctrl+B to The Bugger,
+or choose a different tmux prefix. Terminal or desktop shortcuts that intercept
+Alt+B/F must likewise be changed before those word motions can reach the field.
 
 ### Save, undo and discard
 
@@ -100,13 +117,27 @@ Every newly focused text field begins in **VIM NORMAL**. Cyan side borders/block
 | 0 / $, Home / End | First / last character. |
 | w / b / e | Next word / previous word / word end. |
 | x, Delete | Delete the character under the cursor. |
+| dd | Clear the whole field; remain in Normal. |
+| D | Delete from the cursor through the field's end; remain in Normal. |
 | j / k, Down / Up | Move to another visible control. |
 
-In Insert, printable characters are literal. Backspace/Delete, arrows, Home/End and Ctrl+U retain ordinary editing. Escape returns to Normal without discarding the text; another Escape leaves the field/screen. Tab changes focus and the next field starts Normal. Enter still invokes the field's existing submission action in either mode.
+In Insert, printable characters are literal. Backspace/Delete, arrows, Home/End,
+Ctrl+U and the terminal-style field controls above retain ordinary editing.
+Escape returns to Normal without discarding the text; another Escape leaves the
+field/screen. Tab changes focus and the next field starts Normal. Enter still
+invokes the field's existing submission action in either mode.
+
+The first `d` displays a pending-command hint without changing the text. Press
+`d` again to clear that field. Any other key cancels the pending deletion and
+performs its usual action; changing focus, pasting, clicking or resizing also
+cancels it. These deletions change only the draft: they do not send a Console
+command or request a memory read. There is no Vim undo or yank register.
 
 Example: focus a Console draft, press `A`, append text, Escape to Normal, `0` to reach its start, then `w` to move by a word. Enter sends only when you deliberately submit; changing mode does not send commands or read memory.
 
-This is a single-line convenience set, not full Vim. Counts, operators such as `dd`/`D`, registers, macros and multiline editing are not implemented. Do not infer shell/Emacs features such as Ctrl+K, Ctrl+P/N/F/B or Meta+F/B from this mode. Consult [controls](20-controls_and_glossary.md) for the current supported editing set.
+This is a single-line convenience set, not full Vim or Readline. Counts, general
+operators, registers, macros and multiline editing are not implemented. Consult
+[controls](20-controls_and_glossary.md) for the supported editing set.
 
 ## Preference files and compatibility
 

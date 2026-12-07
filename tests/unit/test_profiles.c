@@ -83,6 +83,44 @@ static void setup_checks(TbProfiles_t *store)
     CHECK(tb_profiles_save_setup(store, p->name, s, p, "/launch directory"));
     char *saved = read_file(tb_profiles_path(store)); CHECK(strstr(saved, "\"version\":3") || strstr(saved, "\"version\": 3"));
     CHECK(strstr(saved, "\"setups\"") && !strstr(before, "\"setups\"")); free(before);
+    TbSetup_t *oversized = malloc(sizeof(*oversized));
+    CHECK(oversized);
+    *oversized = *s;
+    oversized->native_count = TB_SETUP_NATIVE;
+    for (size_t i = 0; i < TB_SETUP_NATIVE; ++i) {
+        TbSetupNative_t *entry = &oversized->native[i];
+        *entry = (TbSetupNative_t) {
+            .id             = oversized->next_id++,
+            .kind           = TB_SETUP_NATIVE_WATCH,
+            .label          = "Oversized saved native provenance",
+            .artifact_bytes = 128,
+            .record = {
+                .kind    = 1,
+                .section = 2,
+                .offset  = i + 1
+            },
+            .location = {
+                .kind    = 2,
+                .section = 5,
+                .bytes   = 4
+            }
+        };
+        memset(entry->origin, 'x', sizeof(entry->origin) - 1);
+        entry->origin[0] = '/';
+        entry->origin[sizeof(entry->origin) - 1] = 0;
+        memset(entry->digest, 'a', 64);
+        entry->digest[64] = 0;
+    }
+    CHECK(tb_setup_valid(oversized));
+    CHECK(!tb_profiles_save_setup(store, p->name, oversized, p, "/launch directory"));
+    char *after_oversized = read_file(tb_profiles_path(store));
+    CHECK(!strcmp(saved, after_oversized));
+    free(after_oversized);
+    decoded = tb_profiles_setup(store, p->name);
+    CHECK(decoded && tb_setup_equal(s, decoded));
+    free(decoded);
+    free(oversized);
+
     TbProfiles_t *copy = tb_profiles_create(); CHECK(copy && tb_profiles_load(copy));
     char *unchanged_load = read_file(tb_profiles_path(store)); CHECK(strcmp(saved, unchanged_load) == 0); free(unchanged_load);
     decoded = tb_profiles_setup(copy, "profile-0"); CHECK(decoded && tb_setup_equal(s, decoded)); free(decoded);

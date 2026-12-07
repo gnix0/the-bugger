@@ -8,6 +8,7 @@ Source shows the program as written. Disassembly shows the instructions GDB deco
 
 - [Orient yourself at a stop](#orient-yourself-at-a-stop)
 - [Open source files without losing the current frame](#open-source-files-without-losing-the-current-frame)
+- [Offline Symbols and recorded Source](#offline-symbols-and-recorded-source)
 - [Repair source lookup](#repair-source-lookup)
 - [Read disassembly](#read-disassembly)
 - [Ordinary scrolling, explicit paging and raw inspection](#ordinary-scrolling-explicit-paging-and-raw-inspection)
@@ -40,6 +41,84 @@ For a native executable already Loaded, you can open GDB-known source before sta
 Use **Actions → Find in current file** for case-sensitive literal text in the active source, or **Go to line** for a line number. Find searches after the selected row and wraps through the file. For the code fixture, search for `CODE_FIND_MARKER` to locate the initialization used in the first exercise. These actions move browsing selection and leave the selected execution frame and PC unchanged.
 
 Scroll with the wheel, focused-body arrows/Page keys or scrollbars. Left/Right pans long source text while the line-number gutter stays fixed. Each pane can load up to 1 MiB and 32,768 lines of source; larger files show a limited preview.
+
+## Offline Symbols and recorded Source
+
+Choose **Offline artifacts** on the launcher to browse local files without
+starting GDB. In a debugging session or demo, choose a pane's **Symbols** tab;
+real artifact metadata remains separate from live or simulated debugger values.
+Each Symbols pane has its own draft, committed query, selection and result window.
+
+1. Open **Options → Artifacts → Open artifact...** and enter a complete absolute
+   path to a linked ELF. Paths containing spaces remain literal. Open freezes and
+   admits the bytes through the helper; changing tabs does not open files.
+2. Select the primary artifact in the artifact list. The default provider is
+   DWARF, with supported functions and nonlocal data definitions. Choose the
+   explicit ELF provider to search `.symtab` and `.dynsym` instead.
+3. Edit **Draft** and press Enter to commit Search. An empty query browses the
+   selected inventory. Options changes to matching, case, kind, declaration
+   inclusion, source-path filter, metadata origin or scope take effect on the
+   next Search. Applying a path filter alone does not search.
+4. Use **Previous/Next** for result windows of at most 256 physical records.
+   Duplicate names remain distinct; inspect content, section, unit and record
+   coordinates rather than choosing by name alone. **All Open** captures a fixed
+   set of currently admitted contexts at Search, not a directory scan.
+5. Open **Details for selected physical record**. Cycle **Section** for complete
+   ordinary/qualified/linkage names, descriptive signatures, separate Source
+   derivations, relationships, concrete inline references and captured coverage.
+   Text pages preserve full raw-byte lengths and escape nonprinting bytes.
+   Previous/Next item selects among derivations or references; text pages select
+   another portion of the same field. Inline coverage is confined to exact
+   references in the selected record's compilation unit.
+6. In **Source derivations**, select one exact derivation and choose **Browse this
+   exact recorded source**. If the recorded absolute path is unavailable, use
+   **Browse with explicitly reviewed local file mapping...**. This opens a
+   retained local file; it does not install a GDB substitution rule.
+
+Offline Source has its own viewport, selected line and horizontal scrolling. F2
+enters its content; Escape returns to controls. Existing row menus, keyboard,
+mouse and configurable bindings apply. **Source options** describes whether the
+complete retained bytes match the recorded DWARF MD5, mismatch it, or remain
+unverified. A recorded location without a checksum can still be browsed with
+that qualification. A checksum match is not runtime correspondence or permission
+for a live action. The preview retains up to 1 MiB and 32,768 lines; limited
+previews are labelled; a byte-limited snapshot cannot claim a complete-file
+checksum match. Tabs and
+nonprinting bytes use the same safe display rules as the existing Source view.
+**Close offline Source preview** restores the previous Source viewport. Native
+live actions require their separate supported profile; recorded-file browsing
+does not establish compiled-line or runtime correspondence. Global execution
+controls retain their existing session behavior.
+
+### Companions, cancellation and recovery
+
+Companion discovery is a deliberate artifact-list action. It checks the GNU
+locations beside the primary, its `.debug` directory, and debuglink mirrors or
+`.build-id` entries under `/usr/lib/debug`, plus an optional absolute root.
+It performs no recursive search, environment expansion, network access or
+`debuginfod` request. Manual attachment chooses either debuglink complete-file
+CRC validation or build-ID correspondence. Missing, mismatched or unaffordable
+companions leave a successfully opened primary available. Detach and attachment
+change inventory revisions; commit a new Search to include the new inventory.
+The default new DWARF query includes the selected primary and companion, with
+explicit origin narrowing available.
+
+Cancel affects the pane's pending work without replacing valid displayed
+results. Closing an artifact cancels its dependent work and makes retained valid
+results historical: old queries cannot advance, and reopening does not reactivate
+them. Invalid supporting metadata is withdrawn rather than presented as trusted
+history. Worker loss preserves independently valid snapshots; use **Explicitly
+restart failed helper**, then explicitly Search or reconstruct a still-valid
+captured window. Restart does not repeat the previous operation automatically.
+
+Artifact and Source cleanup remains charged until confirmed. The artifact menu
+provides explicit cleanup retry actions. If cleanup cannot be confirmed during
+exit, the terminal reports the retained private directory and the exit fails;
+do not interpret helper death as proof that files were removed. Existing live
+GDB workflows remain independent of helper or artifact-admission failure.
+Saved native selections and recorded Source intent reload as unreassociated
+metadata. [Match and apply explicitly](16-profiles_and_saved_setups.md#reassociate-native-intent);
+previous runtime bindings and verified source correspondence are not restored.
 
 ## Repair source lookup
 
@@ -123,3 +202,83 @@ Changed ELF identity, target/image lifecycle changes and accepted Console comman
 Stop the code fixture at `main`. Enable Mixed, choose Disassembly and step Into repeatedly. Observe that several instructions can belong to the same source line. Pan horizontally to inspect a long operand, then return left. Choose Source to resume line stepping. Finally browse another function and use **Return to Stop (this view)** to orient the assembly pane without changing other inspectors.
 
 For more room, use [Source fullscreen](02-interface_and_navigation.md#use-source-fullscreen). For a stop at a browsed line rather than just a visit to it, use [breakpoints or Run to Selected](08-breakpoints_and_watchpoints.md).
+
+## Keyboard row actions and stepping ownership
+
+The code tab controlling stepping carries `[step]`; this is distinct from `*`
+Content Focus and from PC/frame gutters. If the owner is hidden or too narrow,
+the session description supplies the stepping-mode fallback. Inspecting a
+non-code pane does not silently select another stepping mode.
+
+F2 enters code content. Shift+F10/right-click opens relevant location actions,
+including breakpoint, Run to Selected, Return to Stop and cached details; direct
+shortcuts are shown in that menu. A current selected instruction address can be
+copied to a Memory draft. Call Stack offers frame selection, cached details,
+explicit arguments and a frame-address Disassembly draft; arguments require
+selecting that inspection frame first. Disassembly draft submission requests code
+through the existing bounded path and never changes the program counter. Exact
+native Source/symbol actions use independently qualified profiles; their
+consumer implementation does not establish F07 acceptance.
+
+## Exact native code actions
+
+Symbols offers exact code breakpoint intent and selected-code Disassembly actions.
+Recorded Source options include an exact compiled breakpoint set and run-to.
+These actions never fall back to a bare symbol name or GDB Source lookup. Nearby
+compiled lines require explicit confirmation, and a compiled line can produce
+several managed locations with independent status and ignore counts.
+
+Breakpoints Options → Exact native breakpoint intent / installations exposes the
+retained selection, per-member installation outcomes, retirement and explicit
+reconciliation. Retiring a set preserves its logical intent; forgetting requires
+confirmed retirement or an unavailable, uninstalled selection. Generic condition
+and enable edits do not bypass native ownership checks. Native ignore-count
+changes reverify ownership and the disabled/configured installation before enabling.
+
+The local Linux x86-64 main executable supports
+[explicit binding](#bind-a-native-main-executable). Missing compiled-row or runtime
+proof remains visibly unavailable; an inert breakpoint selection performs no
+lookup, target read or installation. Existing GDB-backed Source/Disassembly
+workflows remain available. A qualified native Disassembly action reads one
+bounded code window without evaluating an expression or changing execution;
+further native reads require an explicit current selection. A native Disassembly
+listing does not authorize new row-level breakpoint/run-to locations; select exact
+code in Symbols or Source instead. See the
+[consumer contracts](../native-symbol-engine.md#native-sourceactions-and-console-implementation-se15).
+
+### Bind a native main executable
+
+For a local Linux x86-64 launch on a supported non-RC kernel 6.13 or later, use the ordinary
+Breakpoints action to add `main`,
+then **Continue** to stop there. An arbitrary Console command such as `start`
+disqualifies the guarded native profile for that GDB process; use a fresh session
+if Console authorization has already occurred.
+
+1. Explicitly open the same linked main ELF in Symbols and Search for a supported
+   data definition or standalone function.
+2. Select the exact physical record and choose **Options → Bind selected image to
+   stopped native process (no target access)**. Wait for the validation outcome.
+3. Transfer data to an unread native Watch or Memory draft. Use **Read** or **Go**
+   separately; Memory still requires its independent ordinary-range authorization.
+   Supported code selections can use the exact breakpoint or Disassembly actions.
+4. After stepping or continuing to another stop, Bind again before a new native
+   data/code operation. An unchanged image retains owned breakpoint installations.
+
+Binding validates retained bytes against the actual process executable and complete
+supported mappings through the helper. It never reads target bytes, grants general
+memory permission or discovers files. A mismatched artifact, unsupported location,
+expired process context or failed validation cannot fall back to its display name.
+This profile covers the main executable only; DSO, remote/embedded and companion
+runtime profiles remain separate qualification work. Recorded Source browsing is
+still independent of live compiled-line actions.
+
+To use an exact Source action, open the selected definition's recorded Source
+from Details, select a line and request a breakpoint or Run to Selected. The
+helper prepares the complete compiled-location set before any installation.
+If the selected line has no compiled location, review the proposed nearby line
+explicitly; declining installs nothing. Multiple locations form one managed set
+with individual outcomes. Toggling the original reviewed line retires that set.
+**Cancel pending Source work** cancels preparation and its pending action;
+closing the preview does the same. Source navigation and preparation never read
+target memory or execute the inferior. Run-to remains a separate deliberate
+execution action, and its temporary state is not saved.

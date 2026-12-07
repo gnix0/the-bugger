@@ -8,11 +8,13 @@
 static TbContext_t *context;
 static TbCode_t *code;
 static unsigned completions;
+static unsigned rejected;
 static void emit(void *unused, const TbGdbEvent_t *event)
 {
     (void)unused;
     if (!tb_code_event(code, event)) { (void)tb_context_event(context, event); }
     if (event->kind == TB_GDB_REPLY) { ++completions; }
+    if (event->kind == TB_GDB_REJECTED) { ++rejected; }
 }
 static void pump(TbGdb_t *gdb) { tb_gdb_pump(gdb, 5); tb_context_pump(context); tb_code_pump(code); }
 static void command(TbGdb_t *gdb, const char *operation)
@@ -266,6 +268,36 @@ static void run(const char *peer, const char *mode)
     uint64_t revision = view->assembly_revision;
     tb_code_mixed(code, 0, true); ready(gdb, revision);
     CHECK(view->mixed_available == (strcmp(mode, "context-code-fallback") != 0));
+    if (strcmp(mode, "context-code") == 0) {
+        const char *args[] = {"4"};
+        unsigned before = completions;
+        CHECK(tb_gdb_request(gdb, "-code-bad-reply", args, 1, TB_GDB_SESSION, 999, 1000, NULL));
+        until = tb_gdb_now_ms() + 1000;
+        while (completions == before && tb_gdb_now_ms() < until)
+            pump(gdb);
+        CHECK(completions > before);
+
+        TbCodeView_t *saved = malloc(sizeof(*saved));
+        CHECK(saved);
+        *saved = *view;
+        unsigned rejected_before = rejected;
+        uint64_t old_revision = view->assembly_revision;
+        CHECK(tb_code_address(code, 0, "0x6010"));
+        ready(gdb, old_revision);
+        CHECK(rejected == rejected_before + 1 && tb_gdb_state(gdb) == TB_GDB_STOPPED);
+        CHECK(strstr(view->assembly_error, "exceeded ordinary limits"));
+        CHECK(view->instruction_count == saved->instruction_count);
+        CHECK(memcmp(view->instructions, saved->instructions, sizeof(view->instructions)) == 0);
+        free(saved);
+
+        before = completions;
+        for (unsigned i = 0; i < 10; ++i)
+            pump(gdb);
+        CHECK(completions == before && !tb_gdb_pending(gdb));
+        old_revision = view->assembly_revision;
+        tb_code_return(code, 0);
+        ready(gdb, old_revision);
+    }
     if (strcmp(mode, "context-code-multifile") == 0) {
         unsigned before = completions;
         for (unsigned i = 0; i < 10; ++i) { pump(gdb); }

@@ -21,6 +21,13 @@ static void fresh(TbNative *native)
     uint64_t until = tb_gdb_now_ms() + 8000;
     while ((!s->ready || s->stale) && tb_gdb_now_ms() < until) { tb_native_pump(native, 5); }
     if (!s->ready || s->stale) { dump(native); CHECK(false); }
+
+    uint64_t revision = tb_session_revision(native);
+    TbSymbolRuntimeContext_t context;
+    CHECK(tb_session_symbol_runtime_context(native, &context));
+    CHECK(context.generation.session && context.generation.stop && context.process && context.stopped);
+    CHECK(context.mappings_revision && context.target_revision && !context.instance && !context.instance_revision);
+    CHECK(tb_session_revision(native) == revision);
 }
 static bool function(const TbContextSnapshot_t *snapshot, const char *name)
 {

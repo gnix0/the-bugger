@@ -164,7 +164,29 @@ extensions and their version targets are recorded in the roadmap:
 
 ## Interface constraints
 
-### Visual identity
+#### Keyboard interaction and contextual inspection
+
+Every implemented ordinary workflow remains reachable through controls with
+Tab/Shift+Tab, arrows, Enter and Escape. F2 enters/leaves a pane body; Ctrl+arrows
+moves between visible panes in either focus mode. Pane IDs/cycling reveal hidden
+columns. F1 exposes interaction help and Config retains the complete editable map.
+Shift+F10/right-click opens selected-row actions using the same dispatch and
+validation as pane controls. Local accelerators are shown only when applicable
+and do not intercept text editing. Temporarily unavailable actions remain
+explainable; unsupported operations stay unavailable.
+
+F4 and Alt+1/2/3 temporarily inspect minimized lower partners and restore layout
+and focus on dismissal, subject to explicit layout changes and normal model
+invalidation. Cached details and minimized state hints cause no target requests.
+Cross-pane transfers prepare reviewed destination drafts only; subsequent Go,
+Read, Add or Disassembly submission remains deliberate and independently validated.
+Memory Access opens existing exact-range review without granting permission or
+combining consent with a read. Symbol-bound transfers remain future F07 consumer
+work. Automatic native refresh, batch reading and reusable RAM consent are
+[post-Symbols investigations](roadmap.md#native-workflow-follow-up-after-symbols-explorer),
+not capabilities introduced by this interaction update.
+
+## Visual identity
 
 - The original v0.1.0 visual reference uses **Monokai Pro**. F19 adds selectable
   themes and makes **Catppuccin Macchiato** the default since v0.1.1 when no
@@ -213,20 +235,28 @@ Other characteristics already accepted:
 - **No layout presets or layout selection UI.** The six root groups above form the approved default workspace. In particular, do not implement "Source focus", "Memory focus", or alternate named layouts.
 - **Dynamic split** of any pane horizontally or vertically, so more than six views can be shown; six is the **default**, not a limit. Resizing, tabs, and splitting modify the current workspace; they do **not** select predefined layout modes.
 - The primary workspace and each pane group use tiled split trees. Lower groups
-  start minimized as three title bars above the footer. `^` expands a group below
+  start minimized as associated title bars above the footer, one per displayed column. `^` expands a group below
   its primary partner; `_` minimizes it. Each column has an independent vertical
   split and height grip. Persistent panes share space and never overlap; all
   visible headers, controls and bodies remain accessible. Heights and expansion
-  states last for the session and survive temporary size clamping. No detached
+  states last for the session and survive minor size clamping. Horizontal layout
+  admits three, two or one columns independently of vertical pairing. Compact
+  navigation uses equal, fully clickable primary-column selectors with centered,
+  numbered labels and a full-region active style derived from the selected pane.
+  Hidden columns remain accessible without duplicating lower panes in navigation.
+  A cumulative relative dimension change of at least 25% after manual resizing
+  redistributes the affected proportions equally; subsequent manual resizing
+  remains available. No detached
   debugging panes or layout presets. Transient menus and dialogs may overlay the
   workspace without resizing it.
 - When the terminal becomes too small, maintain a usable focused view with accessible tabs or a controlled compact mode. Never write outside the terminal, crash, or silently discard pane state.
 - The retired prototype used simulated example addresses, register contents, log entries and step behavior. The shipped debugger must clearly distinguish live data from demo/mock data.
-- A post-v0.1.0 workspace organization **decision gate** is planned for v0.2.1, before the v0.3.x view expansion. Evaluate pages and other navigation then; pages are an idea, not an approved layout or permission to redesign the current workspace now.
+- The F06 workspace organization **decision gate** is complete, accepted by the maintainer on November 10, 2026 against the released tiled workspace. Later views retain the six root groups, tabs, splits, resizing and compact-terminal navigation. Pages, presets and a separate workspace redesign are not part of this decision.
 
 - Source supports a temporary fullscreen rendering toggle while retaining the
   application toolbar/session header and status/help footer. Restore must retain
-  the tiled split tree, pane proportions and tabs across terminal resizing.
+  the tiled split tree and tabs; pane proportions follow the same minor-resize
+  preservation and significant-resize redistribution rules as the tiled workspace.
   Hidden panes cannot receive focus or divider hit tests. Existing visibility,
   stale-state and read-authorization rules still apply. This is not a layout preset.
 
@@ -283,12 +313,18 @@ dedicated simulator integration is planned.
 - Workspace arrow navigation follows visible control geometry: Left/Right stay
   in the visual row, Up/Down prefer aligned controls, and directions do not wrap.
   Tab/Shift+Tab traverse controls only. Enter activates focused tabs/buttons.
-  Content/scrollbar clicks explicitly acquire pane navigation; Escape/Tab or a
+  F2 or content/scrollbar clicks explicitly acquire pane navigation; Escape/Tab or a
   control/outside-pane click returns to controls. Content focus must be visible
   in color and monochrome, and hidden fullscreen controls are excluded.
-  While content is focused, Ctrl+arrows or optional Ctrl+h/j/k/l aliases transfer that focus to a
-  spatially neighboring visible pane, preserving viewports and stopping at edges.
-- Config → Keybinds offers Vim-like input, disabled by default and independent of connection profiles. Enabling supplies unassigned h/j/k/l and Ctrl+h/j/k/l navigation aliases without overwriting custom keys; conflicts prevent the toggle. Fields enter Normal mode on focus; i/a/I/A enter Insert, Escape returns to Normal, and distinct field edges plus a footer identify the mode. Normal supports h/l, 0/$, w/b/e and x; j/k navigate controls. Insert retains literal typing, Backspace and ordinary field editing. Enter submits and Tab changes focus in either mode. Undo, confirmed Restore Defaults/discard and Save cover this preference as well as mappings. No counts, operators, macros or full editor emulation are required.
+  In either focus mode, Ctrl+arrows or optional Ctrl+h/j/k/l aliases select a
+  spatially neighboring visible pane, preserving the focus mode and viewports and stopping at edges.
+- Config → Keybinds offers Vim-like input, disabled by default and independent of connection profiles. Enabling supplies unassigned h/j/k/l and Ctrl+h/j/k/l navigation aliases without overwriting custom keys; conflicts prevent the toggle. Fields enter Normal mode on focus; i/a/I/A enter Insert, Escape returns to Normal, and distinct field edges plus a footer identify the mode. Normal supports h/l, 0/$, w/b/e, x, dd to clear the field and D to delete through its end; j/k navigate controls. Pending d is canceled by other input, focus changes, paste and resize. Insert retains literal typing, Backspace and ordinary field editing. Enter submits and Tab changes focus in either mode. Undo, confirmed Restore Defaults/discard and Save cover this preference as well as mappings. No counts, general operators, macros or full editor emulation are required.
+- Ordinary and Vim Insert fields support Ctrl+A/E for line boundaries, Ctrl+K
+  for deletion through the end and Meta+B/F for word motion. Ctrl+B/F/P/N follow
+  Left/Right/Up/Down in fields, controls, lists and content without requiring Vim
+  mode. Applicable saved Ctrl assignments take precedence; content transfers
+  apply outside workspace text fields. This does not add Console history, a yank
+  buffer or full Readline compatibility.
 - Terminal/multiplexer constraints are real: test mouse click, scroll, drag/resize and function keys in tmux with mouse enabled; avoid assuming a browser-level right click or perfect function-key support in every terminal. Use explicit `...` menus if context clicks aren't reliably conveyed.
 - Do not overwrite user bindings for tmux. If tmux requires `set -g mouse on`, document it as an opt-in prerequisite.
 - Source focus selects source F10/F11; Disassembly focus selects instruction F10/F11. Clicking toolbar/inspection panes preserves the last code-pane mode, visibly indicated. Both execution highlights use GDB PC/frame/source mappings; one source line can remain highlighted over several instructions. Browsing never moves PC. Optimized/inlined/tail-call behavior and unavailable values follow GDB; do not reconstruct missing semantics or fabricate precision.
@@ -644,3 +680,79 @@ a completed backend error reply, but cannot clear an unresolved transport.
   completion rule and require the original destination for reconciliation.
 - Record native and physical ARM/Xtensa/RISC-V write/verify/restore evidence
   separately. Existing inspection results do not establish write behavior.
+
+
+## Planned native symbol discovery (F07)
+
+The accepted [Native Symbol Engine design](native-symbol-engine.md) establishes
+requirements for F07. The implemented SE11 [offline workflow](tutorial/07-source_and_disassembly.md#offline-symbols-and-recorded-source)
+provides explicit artifact/companion management, committed searches, exact-record
+details and independently retained Source previews. Its [complete host validation](validation.md#se11-host-delivery-closeout--2026-12-01)
+is recorded; human visual review and release qualification remain separate.
+The SE12 [runtime-preparation foundation](native-symbol-engine.md#runtime-preparation-foundation-se12)
+adds inert exact-location facts, revocable binding ownership and final dispatch
+guards. Its [host validation is complete](validation.md#se12-host-delivery-closeout--2026-12-02). Qualified backend proof producers, native
+live consumer qualification and F07 acceptance remain separate gates; SE16 supplies
+inert setup compatibility.
+SE13 implements [native Watch intent and scalar consumers](native-symbol-engine.md#native-watch-implementation-se13):
+transfer is inert, native definitions never enter expression evaluation, and
+Read/Edit requires an independently qualified adapter. The production integration
+supplies [explicit local main-image binding](native-symbol-engine.md#local-native-main-image-binding)
+for its supported Linux x86-64 profile. Other backend profiles and complete F07
+acceptance remain separate. [SE13 host verification is complete](validation.md#se13-host-delivery-closeout--2026-12-02). “Native” means
+project-owned C17 artifact decoding across supported target formats. GDB/MI
+continues supported live debugger operations; no replacement debugger, new
+runtime dependency or public SDK is introduced.
+
+SE14 implements [native Memory drafts](native-symbol-engine.md#native-memory-implementation-se14)
+and a separately guarded explicit Go path. Transfer retains pointer-object storage
+without evaluation or access; complete current mapping and ordinary-range consent
+remain prerequisites. Native Memory persistence, relative paging and native byte
+edits are not established by this consumer. Ordinary Memory behavior is preserved.
+
+SE15 implements the [exact Source/action and Console consumer boundary](native-symbol-engine.md#native-sourceactions-and-console-implementation-se15).
+Source compiled-location sets, native Disassembly and guarded installations
+require independently qualified producers; none is enabled by default. Console
+Send reviews permanent process disqualification before its first arbitrary
+transmission, even with no native installation. Confirmed owned retirement must
+precede transmission; no implicit running-target interrupt/resume is permitted.
+SE16 implements [versioned inert native setup intent](native-symbol-engine.md#inert-native-setup-compatibility-se16)
+with explicit reassociation and separate apply/install actions. Reload grants no
+runtime binding or access permission and performs no native discovery or target
+operation. F07 and live-profile acceptance remain separate gates.
+
+F07 shall discover supported functions and nonlocal data from explicitly admitted
+ELF/DWARF artifacts, preserving exact physical identities, provenance,
+relationships and unsupported coverage. DWARF is the default; ELF symbol-table
+search and declaration inclusion are explicit. Native line-table support and
+exact Source-action parity are required. The authoritative format envelope,
+semantic limits and deferred capabilities are in the
+[format contract](native-symbol-engine.md#formats-and-semantic-coverage).
+
+Opening Symbols or editing controls shall perform no discovery. Search/Enter
+commits a captured scope, including explicitly empty browse queries. Bounded
+windows shall preserve complete reachability and deterministic order; failure,
+cancellation or stale completion shall not publish unchecked partial results.
+Artifact admission, evidence and memory limits are governed by the engine's
+[resource policy](native-symbol-engine.md#resource-policy).
+
+Source, Disassembly, Watches, Memory and breakpoints shall retain exact selected
+identity. Transfer to Watches or Memory shall be inert. Target reads, writes and
+execution require current context, sufficient location/representation evidence,
+complete-footprint authorization and a separate explicit operation. Saved native
+intent shall require explicit reassociation without restoring live addresses,
+values or authority. See [consumer contracts](native-symbol-engine.md#consumer-integration-and-live-actions).
+
+Guarded native DSO breakpoints shall use proven installation ownership and the
+[Console 5A transition](native-symbol-engine.md#guarded-dso-breakpoints-and-console-5a).
+Review alone shall preserve qualification and pending work. Arbitrary Console
+transmission requires confirmed safe retirement and permanently disqualifies
+that GDB process, including when no guarded installation exists. Running-state
+retirement that cannot be proven safe shall refuse transmission without implicit
+interrupt or resume. Typed frontend-owned operations retain their distinct
+contracts at the centralized dispatch boundary.
+
+F07 completion requires its [acceptance matrix](native-symbol-engine.md#acceptance-matrix)
+and independently accepted foundations. Design approval or foundation success
+alone does not complete F07/F08 or establish a supported backend/physical profile.
+Existing FR/NFR obligations, access policies and release matrices remain in force.

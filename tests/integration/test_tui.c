@@ -138,10 +138,10 @@ int main(int argc, char *argv[])
 
     test_terminal_start(&term, binary, "xterm-256color", false);
     preview(&term, 0);
-    /* Seven tools + Session/Quit, then the first pane's two tabs and menu. */
-    for (int i = 0; i < 10; ++i) { test_terminal_send(&term, "\t"); }
+    /* Seven tools + Help/Session/Quit, then the first pane's two tabs and menu. */
+    for (int i = 0; i < 11; ++i) { test_terminal_send(&term, "\t"); }
     test_terminal_send(&term, "\r");
-    test_terminal_expect(&term, "NOT IMPLEMENTED");
+    test_terminal_expect(&term, "Draft: <empty browse>");
     test_terminal_send(&term, "\033OC\r");
     test_terminal_expect(&term, "main.c | Cortex-M4F sample");
     /* Focus follows the promoted Source tab; skip Symbols to reach its menu. */
@@ -181,8 +181,9 @@ int main(int argc, char *argv[])
     test_terminal_click(&term, "Peripherals");
     test_terminal_expect(&term, "NOT IMPLEMENTED");
     test_terminal_resize(&term, 24, 80);
-    test_terminal_expect(&term, "1 Source");
-    test_terminal_click(&term, "4 Mem");
+    test_terminal_expect(&term, "1. Watches");
+    test_terminal_click(&term, "1. Watches");
+    test_terminal_lower(&term, 0, true);
     test_terminal_expect(&term, "HEX bytes / ASCII");
     test_terminal_resize(&term, 5, 15);
     test_terminal_expect(&term, "Terminal too");
@@ -195,7 +196,7 @@ int main(int argc, char *argv[])
     test_terminal_resize(&term, 19, 80);
     test_terminal_expect(&term, "Current: 80x19");
     test_terminal_resize(&term, 20, 80);
-    test_terminal_expect(&term, "1 Source");
+    test_terminal_expect(&term, "1. Watches");
     CHECK(!test_terminal_find(&term, "Terminal too small", NULL, NULL));
     test_terminal_resize(&term, 44, 140);
     test_terminal_expect(&term, "Watches");

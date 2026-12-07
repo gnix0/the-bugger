@@ -4,10 +4,11 @@ Commands, results, revisions and acceptance records for The Bugger.
 
 ## Current evidence boundary
 
-Latest published release: **[v0.1.6](https://github.com/gnix0/the-bugger/releases/tag/v0.1.6)**,
-published November 4, 2026. It delivers the accepted F03–F05 editors. The uploaded
+Latest published release: **[v0.2.0](https://github.com/gnix0/the-bugger/releases/tag/v0.2.0)**,
+published November 10, 2026. It delivers the completed workflow/UI adjustments
+and numbered user guide. The uploaded
 binary archive, source archive and SHA256SUMS match the approved local artifacts;
-see [publication verification](#v016-publication).
+see [publication verification](#v020-publication--2026-11-10).
 
 F03/F04 physical validation across the supported architectures is maintainer-reported.
 Native and STM32 F05 results are recorded. ESP32-S3/Xtensa and ESP32-C6/RISC-V
@@ -17,11 +18,17 @@ supersedes earlier pending-acceptance statements. The maintainer has completed
 the v0.2.0 adjustment scope and reports all three physical architecture regressions
 completed on the final changes. That report is distinct from locally retained
 host logs; no new physical transcripts or tool versions were supplied. See the
-[v0.2.0 preparation record](#v020-release-preparation--2026-11-09) for the current
-release checks and publication boundary.
+[v0.2.0 preparation record](#v020-release-preparation--2026-11-09) and
+[publication closeout](#v020-publication--2026-11-10) for release evidence.
+F06's workspace organization review was accepted as complete by the maintainer
+on November 10; see its [decision closeout](#f06-workspace-organization-closeout--2026-11-10).
 
 Useful starting points:
 
+- [Exact black in direct-color terminals](#direct-color-black--2026-11-10).
+- [Terminal and Vim field bindings](#terminal-and-vim-field-bindings--2026-11-10).
+- [v0.2.0 publication and artifact verification](#v020-publication--2026-11-10).
+- [F06 workspace organization closeout](#f06-workspace-organization-closeout--2026-11-10).
 - [v0.2.0 release preparation](#v020-release-preparation--2026-11-09).
 - [v0.1.6 release preparation](#v016-release-preparation--2026-11-04).
 
@@ -71,6 +78,7 @@ and references below retain the results, including failures and unrun checks.
 | F02 | Stack inspection and inspection UX | accepted; shipped in v0.1.5 | [Published release verification](#v015-publication-verification--2026-11-04) |
 | F03–F04 | Variable and ordinary-RAM editing | accepted; shipped in v0.1.6 | [Owner acceptance](#f04-owner-acceptance) |
 | F05 | CPU-register editing | accepted; shipped in v0.1.6 | [Acceptance closeout](#f05-acceptance-closeout--2026-11-04) |
+| F06 | Workspace information organization | complete; maintainer accepted November 10, 2026 | [Decision closeout](#f06-workspace-organization-closeout--2026-11-10) |
 
 ### Full recorded commit identifiers
 
@@ -4927,3 +4935,7358 @@ checksums must be verified after release publication.
 
 Hosted PR checks, maintainer release acceptance and upload/publication verification
 remain outstanding. No commit, tag or publication is implied by these local files.
+
+## v0.2.0 publication — 2026-11-10
+
+The maintainer reported publication of
+[v0.2.0](https://github.com/gnix0/the-bugger/releases/tag/v0.2.0).
+GitHub records publication at **2026-11-10 12:45:08 UTC**, with neither draft nor
+prerelease status. The tag resolves to release merge commit
+`53044302291673d2174169d83e52cc8f434b87b1`.
+Preparation commit `dfa7fef1bc6c52e1e3cd5ad6b1690d0f3a486982` contains the final
+tutorial and screenshot changes.
+
+[Release PR #49](https://github.com/gnix0/the-bugger/pull/49) merged `develop`
+into `main`. Its release commit has successful hosted
+[Tests](https://github.com/gnix0/the-bugger/actions/runs/42817944409/job/129835738901)
+and [Static analysis](https://github.com/gnix0/the-bugger/actions/runs/42817944409/job/129835739420)
+checks. [Synchronization PR #50](https://github.com/gnix0/the-bugger/pull/50)
+merged `main` back into `develop` with merge commit
+`58aad37f51dea33b95609161636464d8af232c11`.
+
+The three uploaded files were downloaded and compared with the final local
+artifacts. All matched byte-for-byte, and the published SHA256SUMS verified both
+archives:
+
+| Uploaded file | SHA-256 |
+|---|---|
+| `the-bugger-v0.2.0-linux-x86_64.tar.gz` | `416651972c5160e6ccf49fc57fbf38c6d7f89eb59fd2597634007d8c09ab43c1` |
+| `the-bugger-v0.2.0-source.tar.gz` | `7e5817aebc55b878df124782cf5ede3225c3ea9badaf5cc135f18bec1c8b5be8` |
+| `SHA256SUMS` | `136e0983f741e3c3ae01ed7b5b78419bc4b9b513ac356f6f53050d9eb7d03f1c` |
+
+GitHub also exposes its two automatic source downloads, making five release
+assets in total. Both uploaded archives contain all **21 tutorial pages** and
+**16 theme screenshots**. These are the final repackaged distributions after the
+editorial, C++ and screenshot updates; earlier preparation inventories describe
+their original candidates.
+
+Release metadata, downloaded files, checksum comparisons and documentation
+inventories are retained in `build/v020-publication-verification/`. The tag
+commit and hosted checks are in `release-commit-checks.json`; branch synchronization
+is recorded in `build/v020-closeout/synchronization.json`.
+This closes the earlier pending publication, hosted-check and synchronization
+states. The physical-check provenance and limitations in the preparation record
+remain unchanged.
+
+The current-status documentation was not updated in the published source tree:
+the roadmap and evidence summary still identified v0.1.6 as latest, and the
+changelog used the November 9 preparation date. This documentation follow-up
+corrects the working tree to the verified November 10 publication. It changes
+no published tag, archive or checksum and does not claim those artifacts contain
+the correction.
+
+## F06 workspace organization closeout — 2026-11-10
+
+The maintainer explicitly accepted F06, the workspace information-organization
+decision gate, as complete on November 10, 2026. The released tiled workspace
+remains the baseline: six root groups, pane-local tabs, splits, resizing,
+keyboard/mouse access and compact-terminal navigation. No separate workspace
+redesign or prototype is required to complete this gate.
+
+The original v0.2.1 planning target is retained as historical scheduling context;
+it does not identify a published v0.2.1 release. This acceptance introduces no
+application changes or new test/hardware results. Later inspector gates remain
+planned, with F06's organization prerequisite satisfied.
+
+## Terminal and Vim field bindings — 2026-11-10
+
+The unreleased changes add Ctrl+B/F/P/N arrow navigation, Ctrl+K deletion through
+the end and Meta+B/F word movement without requiring Vim mode, plus Normal
+`dd`/`D`. Saved Ctrl assignments retain precedence, directional assignments use
+the corresponding arrows, and content-transfer bindings keep their content-focus
+scope. Pending `d` cannot cross other input, focus/page changes, paste or resize.
+The user guide and current release/F06 records accompany the implementation.
+Maintainer acceptance is pending.
+
+Focused editor and real-terminal checks passed directly and through an isolated
+tmux server. Coverage includes persisted field contents, modal submission,
+custom Ctrl assignments in ordinary and Vim fields, Console execution shortcuts,
+inline Memory drafts, cancellation and terminal cleanup. The isolated server
+retains tmux's default prefix; forwarding Ctrl+B requires the normal double prefix.
+
+The complete fresh fortified host baseline passed with exit 0:
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/bindings-ci-20261110T165107Z CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci
+```
+
+The run includes existing Enter/Backspace, frame/thread selection, native GDB,
+tmux, localhost remote and offline OpenOCD coverage. Its log, command, exit status,
+tracked-tree hashes, patch and environment are retained in that build directory.
+The host used GCC 16.2.1, GDB/gdbserver 18.1, tmux 3.8 and glibc 2.44.
+These are local Linux results, not a new hosted Ubuntu result or physical-board
+validation.
+
+Earlier focused failures are retained in `build/bindings-native.log` and
+`build/bindings-tmux.log`: the extended harness needed to reload preferences after
+temporary saves and forward tmux's Ctrl+B prefix explicitly. Existing application
+assertions remain. The interrupted run in `build/bindings-ci-20261110T164744Z/`
+was superseded by the complete run above after correcting directional remapping
+inside fields and adding its regression check; it is not a passing baseline.
+
+## Direct-color black — 2026-11-10
+
+Reproduced Ashen high-contrast's gray background with the normal binary, saved
+high-contrast preferences, `TERM=alacritty`, `COLORTERM=truecolor` and NO_COLOR
+absent. The installed direct-color description maps RGB index zero to ANSI
+`ESC[40m`; the reported Alacritty configuration defines ANSI black as `#121212`.
+The palette's `#000000` values were correct, but checking color-pair numbers alone
+did not establish the emitted background.
+
+The normal-binary capture contained 88 ANSI-black background sequences and no
+explicit RGB-black sequence before the correction. The corrected capture contains
+88 explicit `48;2;0;0;0` background sequences and no ANSI-black sequence while
+rendering. Shutdown restores terminal settings and emits the default-color reset.
+Captures are retained in `build/ashen-diagnosis/`.
+
+Startup now loads a private copy of affected direct-color descriptions with
+explicit RGB foreground/background capabilities. Installed capabilities and
+terminal palette slots are preserved; temporary TERMINFO is restored before
+debugger/server startup. Capability tests cover standard/extended values,
+extended keys and absent/empty/existing TERMINFO. The TUI regression checks
+launcher and pane-content black, theme switching and compact resizing directly
+and through tmux, alongside RGB-disabled and NO_COLOR fallbacks. The same explicit
+black assertion fails against the earlier binary; see `regression-before.log`.
+An initial compact check sampled the selected tab surface; the final check locates
+Source content instead. The earlier focused logs remain in the diagnosis directory.
+
+The combined bindings/color tree passed the complete fresh fortified host baseline
+with exit 0:
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/ashen-rgb-ci-20261110T172834Z CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci
+```
+
+The full log, command, exit status, environment, tracked-file hashes and patch are
+retained in that directory. This covers local native GDB, tmux, localhost remote
+and offline OpenOCD integration; it is not new hosted Ubuntu or physical-board
+evidence. Maintainer visual review and acceptance remain pending.
+
+## CI portability follow-up — 2026-11-10
+
+The reported hosted LLVM 18 failure identified interchangeable value/width
+parameters in terminal-entry serialization. Separate 16-bit and 32-bit writers
+remove that ambiguity without suppressing the diagnostic. Local LLVM 23.1.4
+reproduced the original warning; the complete `make analyze` check passes after
+the correction. Fortified compilation of all C test sources also passes.
+
+The reported hosted GDB 17.1 run failed in the tmux keybinding test while expecting
+`marker-exec`. The same failure was reproduced locally with Ubuntu's packaged
+tmux 3.6, while the original test passed with local tmux 3.8. Input tracing showed
+that tmux 3.6 passed the harness's SS3 End sequence through unchanged; the inner
+terminal decoded Escape and left the form. The harness now sends CSI `4~` for End
+through tmux, matching its advertised terminal, and retains SS3 End directly.
+The field-content assertions and application input handling are unchanged.
+The complete keybinding test passes with Ubuntu's tmux binary after the correction.
+
+Failure reproductions, input traces and focused results are retained under
+`build/terminal-analysis-fix/`. Analysis, fortified compilation, source-tree
+hashes, command and environment records are under
+`build/terminal-analysis-ci-20261110T181531Z/`. The fresh full host regression
+baseline passed with exit 0, using the extracted Ubuntu tmux binary first in PATH:
+
+```sh
+PATH="$PWD/build/terminal-analysis-fix/ubuntu-tmux36/usr/bin:$PATH" TERM=xterm-256color make BUILD_DIR=build/terminal-analysis-ci-20261110T181531Z/regression CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci
+```
+
+The run includes native GDB, direct and tmux keybindings, terminal restoration,
+color rendering, localhost remote sessions and offline OpenOCD. These checks use
+the local Linux host and GDB 18.1; using an Ubuntu-packaged tmux binary does not
+establish a passing hosted Ubuntu run. Hosted reruns and maintainer acceptance
+remain pending; no physical-target operations were performed.
+
+## Native Symbol Engine research and design — 2026-11-12
+
+### Evidence boundary and retained material
+
+The accepted planning direction is **1A / 2A / 3A / 4A / 5A / 6B / 7A**,
+including cancellable Console review, centralized command provenance, safe
+retirement while running and close-on-exec for received descriptors. The
+[design ledger](native-symbol-engine.md#decision-ledger) and detailed contracts
+record architectural acceptance. Production implementation, verification,
+physical validation and F07 acceptance remain pending. Acceptance of the current
+documentation delivery is a separate review gate.
+
+The studies below were retained before this documentation work under ignored
+`build/f07-research-20261111T110301Z/`. They were inspected, not rerun for this
+planning delivery. Paths below are relative to that evidence directory. They
+identify local raw evidence, not distributed fixtures or available test targets.
+These durable summaries preserve the conclusions if local build artifacts are
+later removed. Missing raw artifacts would prevent exact reproduction from this
+summary alone; no production result may be inferred from that gap.
+
+The execution study records Linux 7.2.14-arch1-1 x86-64, Intel i5-8265U, GCC
+16.2.1 (20260810), libdw 0.197 and heaptrack 1.5.0. The native Console/DSO studies
+record GDB 18.1. Acquisition probes record Python 3.14.9 on that kernel. Tool
+versions and limits belong to their individual studies, not every production
+configuration. Research use of Python/libdw/reference utilities adds no runtime
+dependency to the accepted project-native C17 design.
+
+### Discovery identity and MI bounds
+
+Duplicate-name studies include header statics, duplicate basenames, relocated
+sources, C++ and distinct/repeated DSO loads. In the retained native header-static
+case, GDB's symbol discovery returned one `counter` record at the header's source
+location, while explicit left/right CU expressions resolved different storage
+addresses (`0x404010` and `0x404020`). The duplicate-basename case returned separate
+file entries. A name/source summary therefore did not reliably enumerate every
+physical definition. Matching a linkage name or descriptive signature likewise
+cannot establish exact expression selection.
+
+`duplicates/native-header-statics.summary.json`,
+`native-minimal-duplicates.summary.json`, `native-dso-twice.summary.json` and
+corresponding `*.commands.mi`/output files preserve these cases. Cross-GDB
+ELF-backed studies are offline metadata evidence, not physical target access or
+universal GDB-version behavior.
+
+The parser probes retain `parser/bytes.log`, `nodes.log`, `depth.log`,
+`standalone-framing.log`, `controller-probe.c` and `peer.py`. The nodes probe
+reported a value-count limit error, closed the session, cancelled token 3 and
+rejected a subsequent request. This is evidence of current fail-closed behavior,
+not implementation of recoverable rejection. The separately accepted
+[D04 envelope](native-symbol-engine.md#d04-bounded-mi-rejection-recovery) requires
+complete non-tree validation and trustworthy correlation; its future tests must
+preserve fatal handling outside that envelope.
+
+### Execution and helper feasibility
+
+`execution-benchmark/run.py` records command vectors of the form
+`taskset -c 2,3 <bench> <inproc|helper> <artifact> <scenario> <rounds> <quantum>`.
+Benchmark processes used RLIMIT_AS 1 GiB, RLIMIT_CPU 30 seconds, core dumps
+disabled and seed 7107; both modes inherited the same two-core affinity.
+Corpora included native, STM32, Xtensa, RISC-V, larger native debug files and
+malformed variants. Fresh handles/processes were process-cold, not filesystem-cold;
+no global cache manipulation was performed.
+
+`execution-benchmark/environment.json`, `corpus.json`, `runs.jsonl`, `raw/` and
+`summary.json` retain versions, exact inputs, commands and observations. The
+summary records 200 zero exits and five signal-11 in-process crash runs; five
+synthetic worker-crash records show the helper parent survived, with five
+restart/no-op successes. Helper spawn measurements over 105 samples had median
+0.796123 ms and p95 1.083194 ms. Five hard-cancel/reap samples had median
+0.200808 ms and p95 0.220487 ms. These are prototype observations, not service
+guarantees or production supervision acceptance. Malformed-unit-length decoding
+also produced explicit first-scan errors; opening alone did not validate units.
+
+The experiment used reference decoding, simplified transport and bounded scan
+scenarios. It did not measure the final native decoder, production protocol,
+all acquisition stalls, index reconstruction, multi-pane contention or actual
+TUI responsiveness. These limitations motivate the helper boundary and later
+production measurement rather than selecting benchmark assumptions as limits.
+
+### Acquisition and transport primitives
+
+`acquisition-research/primitive-results.json` records an open descriptor retaining
+old bytes after path replacement while still allowing mutation of its inode.
+A controlled source transition `AA → BA → BB` produced copied bytes `AB`, which
+never existed as a whole source state. Stat checks detected this controlled
+mutation; this does not prove all concurrent mutations detectable. An unlinked
+private file remained reopenable writable through same-UID `/proc` access.
+Read-only transfer alone therefore does not prove all writers relinquished.
+
+Full-file reflink returned ENOTSUP on the examined ext4/tmpfs configurations;
+no reflink-capable filesystem was available. Sealed memfd rejected tested writes,
+resize and writable shared mapping, but memfd remains deferred. Lease probes
+observed break signaling and writer blocking until release, and rejected an
+existing writer/writable mapping or foreign ownership in the examined cases.
+Filesystem exhaustion and forced lease expiration were not tested. An initial
+redundant lease-removal cleanup error was corrected in the probe and preserved
+as `pilot_correction`; it is not production validation.
+
+`acquisition-research/copy-reference-results.json` retains complete copy/hash
+comparisons against input manifests for private ext4 and memfd. Reported hashes
+matched and source stats were unchanged; neither observation proves atomic
+source coherence. The accepted design distinguishes frozen bytes from coherent
+acquisition and requires project-owned streaming SHA-256 plus byte equality for
+backing sharing. No production hash implementation was tested here.
+
+`resource-research/ipc-primitive-results.json` records nonblocking socket probes:
+a 262,144-byte stream send transferred only 219,264 bytes with the examined
+212,992-byte send buffer; seqpacket rejected that size with EMSGSIZE. Short
+seqpacket receive truncated while stream receive did not. Descriptor transfer
+with close-on-exec succeeded in the probe. `ancillary-framing-probes.json` retains
+additional framing observations. These OS probes did not implement the accepted
+header/payload/descriptor-trailer state machine or establish its timing/cleanup
+correctness. Fragmentation, strict association and all received-FD hygiene remain
+production obligations.
+
+### Bounded representation study
+
+`representation-benchmark/validated-summary.json` records **2,709 validated
+cases**, with independent size/peak formula checks across three runs. The
+retained `validate-results.py` checks `results-1.jsonl` through `results-3.jsonl`
+and SHA-256-identified `inputs.json`/name streams. Allocation-site fault matrices
+reported clean failure, unchanged old windows, exact-peak success and rejection
+at peak-minus-one/zero budgets.
+
+The experiment assumed **128 opaque metadata bytes per row**; this is not an
+accepted production identity/evidence schema. It counted requested payload
+allocations but excluded instrumentation headers, allocator internals, retained
+fixture inputs and RSS. ELF reference names were raw names; source relationships
+and multiple-name/path scenarios were synthetic. Timing covered warm allocation,
+materialization, encoding, copying and decoding, not socket latency or the TUI
+loop. Whole sender/receiver payloads, helper staging and candidate overlap were
+included conservatively. The study supports bounded summaries and transactional
+publication; actual decoder/index/cache/evidence/schema sizing remains SE10.
+
+### Scalar metadata and bounded native traffic
+
+`metadata-contract-research/scalar-fixtures/build-results.json` records compiler
+argv, versions, input hashes and reference commands such as `readelf -h -A -SW`,
+`readelf -sW` and `readelf --debug-dump=info`. `build_study.py` used debug C17/C++17
+freestanding fixtures, DWARF 5, ordinary and short enums, and a big-endian ARM
+variant. `study-summary.json` records 16 ELF artifacts totaling 175,412 bytes,
+1,171 checks and zero failed checks. Profiles include native, ARM, STM32, Xtensa
+and RISC-V toolchains; cross-GDB projections were offline ELF-backed only.
+
+Native RSP traces compared explicit `-data-read-memory-bytes` requests with
+varobject projection. For example, the retained native-C command stream includes
+`-data-read-memory-bytes 0x403064 4` and a typed `-var-create` projection at that
+address. These are historical research requests, not an approved native Watch
+implementation path. The native-C operation trace counted 96 read packets/
+574 requested bytes and zero outside-object requests; baseline traffic was
+85 packets/13,082 bytes. Native C++ and short-enum operation traces likewise
+reported no outside-object requests. Baseline and operation traffic are distinct.
+
+Known initialized values were examined without runtime floating arithmetic or
+broad NaN-payload/signaling coverage. Arbitrary boolean patterns were unsigned
+char objects, never read as bool. Float layout evidence combined macros, emitted
+bytes and references, not size alone. There is no complete production native
+formatter, universal target representation proof, write-envelope validation,
+physical embedded access or real-loaded-image correspondence proof. MI/RSP
+request envelopes prove no bus width, transaction count or MMIO safety. Direct
+local scalar decoding, precision-specific edits and explicit verification still
+require their own implementation and acceptance.
+
+### DSO breakpoint lifecycle
+
+`dso-breakpoint-lifecycle-20261111T222941Z/final-summary.json` retains GDB 18.1,
+GCC 16.2.1, three compiled ELF artifacts, 56 completed fixture runs, 32
+production-configuration research cases and one pilot fixture run. The term
+“production configuration” identifies the examined debugger settings, not
+production subsystem acceptance. Default observations were async off, non-stop
+off, stop-on-solib-events zero and always-inserted off; the matrix also explicitly
+set async/all-stop and relevant insertion/event settings.
+
+`*.commands.mi`, `*.mi`, inferior output and `run*.py` preserve reload/address-reuse,
+symbolic/numeric and software/hardware cases. At reused addresses an original
+numeric hardware breakpoint could hit a replacement DSO. Some numeric software
+cases produced insertion warnings without a stop. Explicit event-stop retirement
+avoided the examined replacement hits; an unload catchpoint sufficed in examined
+hardware cases but not software cases. Ordinary symbolic behavior does not
+establish exact-address lifetime safety.
+
+Research retirement deliberately issued Disable then Continue. It does not
+select automatic production resume/reinstallation. Global library-event barriers
+introduce additional stops and need qualified supported-profile behavior. The
+pilot timeout and explicit thread-state query used to interpret warning/prompt
+behavior remain limitations. Only native Linux ptrace, a single-threaded loader,
+controlled DSOs and GDB 18.1 were tested. CPU debug-register tests prove no
+embedded probe/bus behavior. Other GDB versions, multithreaded loaders and remote
+profiles remain unverified.
+
+### Console requalification study and subsequent decision
+
+The original `console-requalification-20261112/summary.json` status is
+**“bounded research completed; fallback not approved”**. It records 12 bounded
+native Linux x86-64 GDB 18.1 MI3 async-on/all-stop sessions with owned,
+single-threaded fixture processes and no new ELF artifacts. All recorded GDB
+children reaped with zero status and owned inferiors exited without forced kill.
+`study.py`, `run_cli_hooks.py`, `results.json`, `cli-hook-extension/results.json`
+and command/output streams retain configuration and observations. Session bounds
+included 512 KiB captured output and 15 seconds per peer.
+
+The command stream set `-gdb-set mi-async on`, `-gdb-set non-stop off`,
+`-gdb-set auto-load off` and `-gdb-set stop-on-solib-events 1` before relevant
+operations. Retained callbacks could turn library-stop protection off during
+Continue and restore it at stops; preflight setting checks still reported one
+without `cmd-param-changed`. Examined software cases reproduced unloaded-address
+insertion failure and hardware cases hit replacement DSOs. Explicit Python
+callbacks were not listed as auto-loaded scripts; the examined registry exposed
+connect/disconnect without complete callback enumeration. Plain CLI hooks could
+resume past frontend stop barriers, including without a Python requirement.
+
+Present settings, auto-load checks, breakpoint listings and notification-only
+monitoring therefore did not establish generic same-process requalification.
+Clearing known hooks cannot prove absence of arbitrary retained execution and
+must not damage unrelated user state. Deferred Python threads/post-event behavior
+and breakpoint command lists were examined in documentation, not executed in this
+study. The hook fixture's auto-continue/hit counts differ from explicit wrong-hit
+stops in callback runs. A hook-stop program-not-running error at exit remains
+recorded. These are counterexamples to examined mechanisms, not a proof that
+every future GDB mechanism is impossible.
+
+Subsequent architectural approval selected **5A**: explicit cancellable review,
+proven-owned retirement before transmission, irreversible disqualification for
+arbitrary Console authorization even with zero installations, and a fresh
+frontend-configured GDB process for renewed eligibility. The final clarifications
+require shared provenance-aware command dispatch and confirmed safe running-state
+retirement or refusal without implicit target control. This later approval does
+not rewrite the study status or establish production implementation/qualification.
+Other GDB versions, cross-GDB live sessions, remote and physical targets were not
+tested by this Console study.
+
+### Remaining acceptance work
+
+The [implementation gates](native-symbol-engine.md#implementation-gates-and-dependencies)
+and [consumer/safety matrix](native-symbol-engine.md#acceptance-matrix) remain
+unrun for production code. Actual decoder/index/cache/schema measurements must
+set outstanding numeric limits, including replacement/construction peaks.
+Supported remote profiles and physical STM32/ARM, ESP32/Xtensa and
+ESP32/RISC-V evidence remain separate. No research result changes UNVERIFIED to
+PASS for those boundaries or completes F07.
+
+### Documentation delivery checks
+
+On `chore/subsystems_planning`, the planning working tree changes only
+`docs/native-symbol-engine.md`, `docs/native-subsystems.md`, `docs/roadmap.md`,
+`docs/requirements.md`, `docs/architecture.md`, `docs/testing.md` and this record.
+No production code, tracked tests, build configuration, dependency or prototype
+was added or changed.
+
+- `python3 build/native-symbol-planning-20261112/check_docs.py`: PASS. All 38
+  new/changed local links and anchors resolve; the seven-file scope, preserved
+  F IDs, D04/SE01–SE16/F07 gates, key accepted limits and existing Make targets
+  were checked. Research counts/status agree with retained JSON summaries.
+  Log: `build/native-symbol-planning-20261112/checks.log`.
+- `git diff --check`: PASS. New document whitespace was checked separately as
+  part of the documentation review because the documents are initially untracked.
+- `make`: PASS, exit 0; normal `build/the-bugger` rebuilt with the existing C17
+  strict-warning configuration. Log: `build/native-symbol-planning-20261112/make.log`.
+
+Contract review covered identity/ownership, cancellation, failure/invalidation,
+configurable policy units/enforcement/exhaustion, gate dependencies and the four
+final clarifications. Future subsystem candidates remain research/design tasks.
+No application test matrix, research rerun, hosted CI or physical check was
+performed for this documentation-only delivery. Production gates remain planned;
+documentation acceptance is pending maintainer review.
+
+### Resource-policy clarification and research retention — 2026-11-12
+
+Maintainer review accepted the architectural baseline without reopening the
+design, requesting a resource-configuration clarification and preservation of
+the raw research for future fixture work. The resource policy now distinguishes
+startup-configurable operational budgets, fixed representation maxima, per-pane
+operation invariants and limits awaiting SE10. Existing backing-admission
+configurability is retained; operational configuration cannot raise fixed
+representation maxima. No numerical limit or implementation scope changed.
+
+The original research remains under `build/f07-research-20261111T110301Z/`.
+A separate ignored local archive now preserves it outside normal build cleanup:
+`.research-archive/f07-research-20261111T110301Z.tar.gz`, with sibling
+`.manifest.json` and `.SHA256SUMS` files. All 2,219 regular files were verified
+against the source by length and SHA-256 while reading the completed archive.
+The archive is 15,981,139 bytes; its SHA-256 is
+`0b059e69feee664d679543bd5604f001ac19e0e91cb68f7d197add6899cd6ce5`.
+It is neither a distributed test fixture nor an off-device backup. Future
+implementation gates still require maintained fixtures and fresh evidence.
+
+The documentation checker and `git diff --check` passed again after clarification;
+normal `make` also passed. The seven-document delivery scope is unchanged. No
+research, application regression matrix or physical validation was rerun.
+
+## SE01 — bounded symbol primitives — 2026-11-19
+
+Implemented independent C17 checked readers, physical record coordinates and
+streaming SHA-256 under `src/symbol/`, with matching internal headers. The readers
+borrow immutable bounded input, decode explicit byte order and preserve cursor/
+outputs on failure. Record equality compares admitted content handles and exact
+kind/section/unit/record coordinates; shape validity is not metadata evidence.
+SHA-256 requires the expected complete byte count at finalization and prevents
+publication after input/length failure. These components allocate no heap storage
+and perform no file, helper or debugger I/O.
+
+`test-symbol-primitives` and `test-sha256` are included in `test`/`test-ci`.
+There is no artifact manager, helper, ELF/DWARF decoder, Symbols UI, runtime
+binding or live-action implementation in this gate. D04 and SE02 onward remain
+separate work; SE01 does not complete F07 or establish physical acceptance.
+
+### Configuration and focused evidence
+
+Host: Linux 7.3.4-arch1-2 x86-64, glibc 2.44, GCC 16.2.1 (20260810),
+Clang/clang-tidy 23.1.5, GDB/gdbserver 18.1, tmux 3.8 and OpenOCD
+0.12.0-01004-g9ea7f3d64-dirty. Library versions: ncursesw 6.6.20251230,
+libelf 0.197 and json-c 0.19. Logs, environment, source hashes and command
+records are under `build/se01-evidence-20261119/`.
+
+- `make BUILD_DIR=build/se01-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3
+  test-symbol-primitives test-sha256`: PASS, exit 0 (`focused-final.log`).
+  Covers checked arithmetic, integer widths/endianness/signed bounds, truncated
+  LEB128 prefixes, overflow, nonminimal values, bounded strings/slices, distinct
+  coordinates, SHA-256 vectors/fragmentation/padding and poisoned-stream failures.
+- `clang-tidy src/symbol/reader.c src/symbol/identity.c src/symbol/sha256.c
+  --checks='-*,clang-analyzer-*,bugprone-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling'
+  --warnings-as-errors='*' -- -Iinclude -std=c17 -Wall -Wextra -Wpedantic -Werror`:
+  PASS, exit 0 (`analysis-final.log`). The initial `analysis.log` retains unsigned
+  operand and multiplication-width diagnostics; explicit unsigned shifts/masks
+  and widened multiplication resolved them without suppressing checks.
+- `make CC=clang BUILD_DIR=build/se01-sanitize-20261119
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer'
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-primitives test-sha256`:
+  PASS outside the sandbox, exit 0 (`sanitize-final.log`). The earlier sandbox
+  attempt stopped at LeakSanitizer's process-inspection restriction
+  (`sanitize.log`); that failure is preserved, not counted as success.
+
+Object-reference inspection found only compiler stack protection and libc copying,
+with no allocator, file or debugger dependencies (`symbol-undefined-references.log`).
+Algorithm/vector references and reproducible focused commands are in
+[primitive testing](testing.md#symbol-engine-primitives-se01). The vectors are
+correctness evidence, not cryptographic certification. Source input lifetime,
+semantic validation, acquisition coherence, admitted handle allocation and
+runtime authority remain responsibilities of later layers.
+
+### Host regression and integration boundary
+
+The initial sandboxed fortified baseline in `build/se01-ci-20261119` stopped
+at `test-registers-native`: GDB reported fixture startup exit 127. Its full log
+and exit 2 are preserved as `test-ci.log` and `test-ci.exit`. The fresh unrestricted
+baseline in `build/se01-ci-unrestricted-20261119` then passed, exit 0
+(`test-ci-unrestricted.log`). It included actual native/attach, terminal/tmux,
+localhost remote and offline OpenOCD checks, without physical target access.
+
+Supplementary deterministic cross-checks (`check_reference.py`, `reference.log`,
+seed 7107) compared 20,512 signed/unsigned LEB128 decodes with an independent
+arbitrary-precision reference, and 1,025 binary SHA-256 messages with random
+fragmentation against Python `hashlib`: PASS. This local cross-check is additional
+evidence; the maintained C vectors and failure tests remain in the host baseline.
+
+The final reviewed source tree passed the complete baseline in another unused
+build directory:
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/se01-ci-final-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci
+```
+
+Result: PASS, exit 0 (`test-ci-final.log`, `test-ci-final.exit`).
+`final-tested-files.json` records source hashes and `baseline-final-command.json`
+records the invocation/environment. Production sources, test sources and Makefile
+were checked unchanged against that manifest after completion. This is local
+Linux host success, not hosted Ubuntu CI or physical ARM/Xtensa/RISC-V evidence.
+The earlier successful unrestricted run preceded final formatting/comment review;
+the final run covers the reviewed tree. Existing assertions remained intact.
+
+Documentation links, new-source whitespace/line limits and `git diff --check`
+passed. Normal `make` also passed and updated `build/the-bugger`
+(`normal-make.log`). SE01 is implemented and locally verified; integration review
+remains pending. Hosted checks and later subsystem/consumer/physical acceptance
+remain separate gates.
+
+## SE02 transport and scheduling components — 2026-11-19
+
+This partial SE02 implementation adds standalone IPC, allocation-accounting and
+cooperative-scheduling components. It does not yet connect them to the frontend,
+start a production helper, acquire artifacts or issue debugger operations.
+Supervision and integration remain pending; these observations do not establish
+SE02 completion or F07 acceptance.
+
+The local Linux x86-64 configuration used GCC 16, GDB 18.1, the installed ncurses,
+libelf and json-c development libraries, and `TERM=xterm-256color` for terminal
+regressions. Exact compiler/debugger versions and the kernel are retained in
+`build/se02-evidence-20261119/environment.txt`. Evidence artifacts remain ignored
+local files; maintained tests and reproduction commands are in the repository.
+
+### Component observations
+
+```sh
+make BUILD_DIR=build/se02-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-wire test-symbol-schedule
+```
+
+PASS, exit 0 (`components-focused.log`). Wire tests exercised one-byte transfer
+fragmentation, empty and maximum payloads, adjacent descriptor-bearing frames,
+borrowed/completed ownership, exact receive boundaries, close-on-exec, malformed
+ancillary data, descriptor rejection/cleanup, partial EOF, interrupted calls,
+allocation faults and aggregate exhaustion. Scheduler tests exercised separate
+consumer interests, stale attachments, cancellation at saturation, retained
+completions/backpressure, monotonic progress and construction service during
+sustained interactive arrivals. Exact/one-over account limits, `SIZE_MAX`,
+underflow and failed-allocation rollback passed. See
+[maintained coverage](testing.md#symbol-engine-transport-and-scheduling-se02-partial)
+for the boundary of these checks.
+
+```sh
+make CC=clang BUILD_DIR=build/se02-sanitize-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-wire test-symbol-schedule
+make analyze
+```
+
+Focused Clang AddressSanitizer/UndefinedBehaviorSanitizer checks passed, exit 0
+(`components-sanitize.log`). The full configured production static-analysis
+command passed, exit 0 (`full-analysis.log`, `full-analysis.exit`); focused
+analysis also passed (`components-analysis.log`). No existing test assertions or
+fixtures were changed.
+
+The earlier baseline log `full-ci.log` records an intentionally interrupted run
+(exit 143), stopped while finalizing allocation-failure coverage. It is not a
+passing baseline. The final source manifest is `tested-files.json`; process
+supervision developed subsequently is outside this component evidence.
+
+### Host regression and remaining integration
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/se02-ci-final-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci
+```
+
+PASS, exit 0 (`full-ci-final.log`, `full-ci-final.exit`). This included the new
+component suites, existing native GDB and attach checks, terminal/tmux tests,
+localhost remote integration and actual offline OpenOCD script/cleanup checks.
+It exercised no physical target. This is local host success, not hosted Ubuntu
+CI or ARM/Xtensa/RISC-V qualification.
+
+Final review changed only declaration alignment in the scheduler source/header;
+`final-alignment.json` records those differences against the tested source
+hashes. Focused fortified checks rebuilt those files and passed afterward.
+Normal `make` passed and updated `build/the-bugger` (`normal-make.log`).
+Documentation checks found 215 local references with no missing targets/anchors
+(`document-links.log`); new-source width/whitespace and `git diff --check` passed.
+
+Remaining SE02 work includes the production helper entry point, process
+supervisor, parent-enforced startup/queue/operation/progress deadlines,
+cancellation escalation, confirmed reaping and frontend event-loop integration.
+The standalone process work begun next is not covered by this baseline.
+No worker-failure, artifact or consumer acceptance is inferred from these tests.
+
+## SE02 supervised helper integration — 2026-11-19
+
+The execution foundation now connects the bounded transport and scheduler to a
+lazy frontend-owned supervisor and private early worker entry. It adds no artifact
+acquisition or native discovery; artifact/decoder operation IDs currently produce
+Unsupported. D04, acquisition, semantic validation, publication, live actions and
+F07 acceptance retain their independent gates.
+
+The local Linux x86-64 host used kernel 7.3.4, glibc 2.44, GCC 16.2.1 and GDB 18.1;
+exact compiler/debugger versions are in
+`build/se02-evidence-20261119/runtime-environment.txt`. The initial process profile
+requires Linux pidfd and `close_range` support, default SIGCHLD disposition and
+exclusive child reaping. Unsupported conditions disable helper eligibility while
+preserving ordinary GDB workflows. This evidence does not qualify other kernels,
+filesystems, remote servers or physical targets.
+
+### Focused process and protocol observations
+
+```sh
+make BUILD_DIR=build/se02-runtime-focused-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-wire test-symbol-schedule \
+  test-symbol-process test-symbol-helper test-symbol-helper-native
+```
+
+PASS, exit 0 (`runtime-focused-final.log`, `runtime-focused-final.exit`).
+Maintained [helper coverage](testing.md#supervised-symbol-engine-helper-se02)
+includes:
+
+- Descriptor isolation with inherited and closed standard descriptors;
+  asynchronous exec failure; parent ownership while exec is deliberately blocked.
+- Read-only/close-on-exec descriptor framing and complete cleanup; allocation-free
+  small control messages when the shared account has no free capacity.
+- Shared interests surviving creator cancellation, replacement queries, dispatch
+  order differing from admission order, saturation and independent publication.
+- Nested-account ceilings and rollback across frontend/IPC ownership; retained
+  capacities and worker/scheduler bookkeeping remain charged.
+- Deterministic startup, queue, ready/heavy absolute, no-progress and cancellation
+  boundaries. Heartbeats and buffered old progress cannot extend deadlines;
+  future timestamps and mismatched context/process generations are rejected.
+- TERM/KILL escalation, delayed acknowledgement/reap, unavailable ownership and
+  explicit restart; no replacement before confirmed reap.
+- Completed payload retention across helper death and allocation failure without
+  exposing a partial candidate.
+
+The worker is started through the actual application executable in the focused
+suite. Fault peers and the harness clock file exercise failure contracts; they
+are neither ELF/DWARF producers nor target emulators. No metadata semantics or
+artifact coherence is inferred from their payloads.
+
+The native isolation suite started actual GDB without an inferior, crashed a
+separately supervised helper, and confirmed that the same GDB process still
+answered `-list-features` through structured MI. Both processes were closed and
+reaped. This establishes the tested process boundary, not live symbol binding,
+remote traffic envelopes or physical bus behavior.
+
+### Analysis and failure-injection follow-up
+
+```sh
+make CC=clang BUILD_DIR=build/se02-runtime-sanitize-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-symbol-wire test-symbol-schedule test-symbol-process test-symbol-helper
+make analyze
+```
+
+Focused AddressSanitizer/UndefinedBehaviorSanitizer checks passed, exit 0
+(`runtime-sanitize-final.log`, `runtime-sanitize-final.exit`). Final configured
+production static analysis passed, exit 0 (`runtime-full-analysis-final.log`,
+`runtime-full-analysis-final.exit`).
+
+Initial full analysis diagnosed intentional pointer-size bookkeeping expressions;
+frontend ownership was grouped into one explicitly accounted struct instead
+(`runtime-full-analysis-initial.log`, exit 2). A transient identifier substitution
+error during that grouping was caught by compilation and corrected before the
+final focused run (`runtime-grouping-initial.log`, exit 2). Existing application
+assertions and fixtures were preserved.
+
+The transport quota fixture now uses a Request frame to keep its ordinary
+allocation-exhaustion assertion. Small Result/control payloads instead use their
+already-accounted inline capacity; separate tests prove those control messages
+remain available at exhaustion. No quota assertion was waived.
+
+The complete regression command, environment and source hashes are retained in
+`runtime-baseline-command.json` and `runtime-tested-files.json`. Final regression
+results and the normal build are recorded after completion below.
+
+### Complete host regression
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/se02-runtime-ci-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci
+```
+
+PASS, exit 0 (`runtime-test-ci.log`, `runtime-test-ci.exit`). This fresh build
+included existing native/attach, input/terminal/tmux, localhost remote and offline
+OpenOCD suites, plus the new helper/process and actual-GDB isolation checks.
+`runtime-tested-files.json` was checked after completion: no implementation,
+header, test or Makefile differed from the frozen manifest. This is local host
+success, not hosted Ubuntu CI or physical ARM/Xtensa/RISC-V evidence.
+
+Normal `make` passed and updated `build/the-bugger` (`runtime-normal-make.log`,
+`runtime-normal-make.exit`). Documentation links and source whitespace/width
+checks passed. The helper execution foundation is implemented and locally
+verified. Actual artifact operations, decoder behavior, production sizing,
+consumer workflows and F07 acceptance remain separate work.
+
+
+## Symbol Engine admission ledger — 2026-11-19
+
+The first SE03 component implements logical storage admission independently of
+filesystem acquisition. Its internal tickets represent reservations, open-context
+charges, cached backing and pending cleanup; they do not establish content
+identity, byte equality, metadata validity or runtime authority. Acquisition and
+helper cleanup integration remain separate work within SE03.
+
+The maintained suite exercises concurrent reservations, exact and one-over file
+and aggregate ceilings, independent charges for contexts sharing a backing,
+cache reactivation and delayed cleanup. Foreign-ledger and different-size sharing
+are rejected. Allocation failure at each ticket allocation and ancestor-budget
+exhaustion leave both logical and allocation accounts unchanged. Commit and
+cleanup need no new allocation. Zero-byte files still retain counted ownership
+and allocation charges; `UINT64_MAX` arithmetic does not wrap.
+
+```sh
+make BUILD_DIR=build/se03-ledger-focused-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-admission
+make CC=clang BUILD_DIR=build/se03-ledger-sanitize-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-admission
+make analyze
+```
+
+All passed, exit 0. Logs and exit records are retained under
+`build/se03-evidence-20261119/` as `ledger-focused`, `ledger-sanitize` and
+`ledger-analysis`; `ledger-environment.txt` records host/tool versions. Configured
+analysis covers the production sources including the ledger. These checks do
+not exercise acquisition, actual backing deduplication or debugger access.
+
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/se03-ledger-ci-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci
+make
+```
+
+The fresh fortified complete host baseline passed, exit 0 (`ledger-test-ci.log`,
+`ledger-test-ci.exit`), including existing native, input/terminal/tmux, localhost
+remote and offline OpenOCD coverage. The frozen ledger source manifest
+`ledger-tested-files.json` was checked after completion with no differences;
+`ledger-commands.json` records the baseline command and environment. The next
+acquisition component was developed separately and is not covered by this result.
+Normal `make` passed and updated `build/the-bugger` (`ledger-normal-make.log`,
+`ledger-normal-make.exit`). Local documentation references and whitespace checks
+passed. This is local host verification, not hosted CI, filesystem coherence
+qualification, physical validation, SE03 completion or F07 acceptance.
+
+
+## Symbol Engine byte acquisition component — 2026-11-19
+
+The next SE03 component implements bounded filesystem copying and complete
+frozen-byte hashing. It is independently testable and remains disconnected from
+the private worker dispatcher and TUI. The worker still returns Unsupported for
+artifact operations. This component produces raw retained bytes, with source
+coherence unproven; decoder validation and artifact admission remain subsequent
+work. Qualified full-file reflink, deduplication and helper cleanup evidence are
+not established here.
+
+The maintained local suite uses actual unnamed temporary files on the host's
+`/tmp` tmpfs. It verifies exact size grants, copies crossing buffer boundaries,
+short/interrupted transfers, source growth/truncation, path replacement,
+allocation/storage/read failures and per-stage cancellation. Instrumented reads
+check that no supported staging writer remains when frozen-byte hashing begins.
+Retained bytes remain unchanged after the source is written. Read-only,
+close-on-exec, owner-read protection, descriptor-number reuse after a close error,
+resource rollback and descriptor cleanup are checked. Failure while hashing
+cannot expose a prefix digest or modify the caller's result.
+
+```sh
+make BUILD_DIR=build/se03-acquire-focused-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-acquire test-symbol-admission
+make CC=clang BUILD_DIR=build/se03-acquire-sanitize-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-acquire test-symbol-admission
+make analyze
+```
+
+The focused and sanitizer runs passed, exit 0 (`acquire-focused-final`,
+`acquire-sanitize-final` logs/exit records in `build/se03-evidence-20261119/`).
+Configured full production analysis passed, exit 0 (`acquire-analysis-initial`).
+A preceding component analysis identified swappable parameters and signed flag
+operations; these were corrected before the frozen regression source manifest
+(`acquire-component-analysis-initial.log`, exit 1). Host/tool versions remain
+in `ledger-environment.txt` from this same session.
+
+Unsupported backing filesystem behavior is injected explicitly. Runtime checks
+recognize ext4, XFS, Btrfs and tmpfs; recognizing these types is not qualification
+of every filesystem/kernel configuration. The separate local feasibility check
+`storage-feasibility.json` observed unnamed read-only retention on the build
+filesystem and tmpfs. Neither result proves atomic source consistency, persistent
+storage durability, reflink behavior or production acquisition performance.
+
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/se03-acquire-ci-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci
+make
+```
+
+The fresh fortified complete host baseline passed, exit 0 (`acquire-test-ci.log`,
+`acquire-test-ci.exit`). The normal build passed and updated `build/the-bugger`
+(`acquire-normal-make.log`, `acquire-normal-make.exit`). The frozen implementation,
+header, test-code and Makefile hashes in `acquire-tested-files.json` remained
+unchanged. `tests/README.md` received its documentation update afterward; that
+non-code difference is recorded in `acquire-manifest-check.json`. Baseline command
+and environment are in `acquire-commands.json`. Local documentation references
+and whitespace checks passed.
+
+This is local host component/regression evidence, not hosted CI, XFS/Btrfs
+qualification, source-coherence proof, supervised acquisition acceptance,
+production sizing, physical validation, SE03 completion or F07 acceptance.
+
+
+## Symbol Engine backing equality component — 2026-11-19
+
+`test-symbol-equal` uses actual unnamed read-only backings to verify complete
+positive byte equality, distinct negative results, final-byte differences,
+changing service allowances, interrupted/short reads, scoped input failures and
+allocation rollback. Instrumentation covers both file reads and comparison work.
+A controlled backing-length change after both ranges arrive prevents equality
+publication. Cancellation retains the caller's descriptors and releases the
+component account. No digest or inode shortcut establishes positive equality.
+
+```sh
+make BUILD_DIR=build/se03-equal-focused-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-equal test-symbol-acquire test-symbol-admission
+make CC=clang BUILD_DIR=build/se03-equal-sanitize-20261119 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-equal
+```
+
+Focused and sanitizer checks passed, exit 0 (`equal-focused-final` and
+`equal-sanitize-final` logs/exit records under `build/se03-evidence-20261119/`).
+Initial component analysis diagnosed swappable parameters and comparison/flag
+expressions; final component analysis passed after correction. Full SE03 host
+regression remains pending integration; the preceding acquisition baseline does
+not cover this later component. Content ownership, actual deduplication, helper
+cleanup and F07 acceptance remain separate work.
+
+
+## Symbol Engine ownership integration — 2026-11-19
+
+### Helper ownership evidence for acquisition
+
+Separate process-generation and confirmed-reap markers now support pending
+acquisition cleanup. Focused helper tests passed, exit 0
+(`helper-reap-focused.log`, `helper-reap-focused.exit`), including cooperative
+shutdown/restart and a controlled loss of reap ownership after startup. The latter
+leaves confirmed-reap evidence unchanged and prevents another start. EOF and
+operation failure cannot substitute for owned reap. Frontend result/descriptor
+ownership remains independent of this evidence.
+
+The same helper suite passed with Clang AddressSanitizer/UndefinedBehaviorSanitizer
+(`helper-reap-sanitize` log/exit, 0); configured component analysis passed
+(`helper-reap-analysis`, 0). Commands use `build/se03-helper-focused-20261119` and
+`build/se03-helper-sanitize-20261119`, the fortified flags and sanitizer settings
+above, with `test-symbol-helper`. Healthy-worker cleanup acknowledgements and
+integrated artifact admission remain pending; these markers alone do not complete
+SE03 or authorize a charge release while frontend backing remains owned.
+
+
+### Bounded helper cleanup notifications
+
+A private cleanup acknowledgement now separates operation results from retirement
+of worker-owned state and frame descriptors. Notifications retain their job slots
+until consumed. Focused checks cover all job slots held by backpressured cleanup,
+unsent cancellation, result-before-cleanup delivery, missing acknowledgements and
+premature/wrong-context/wrong-revision acknowledgements. Completed result data
+survives later channel failure. Invalid or missing acknowledgements require owned
+reap before retirement; staged/retained filesystem objects still need their own
+cleanup proof and charge release.
+
+`helper-release-focused-final`, `helper-release-sanitize` and
+`helper-release-analysis` logs/exit records under `build/se03-evidence-20261119/`
+record PASS, exit 0. The focused target is `test-symbol-helper test-symbol-wire`
+in `build/se03-release-focused-20261119`; the sanitizer variant uses
+`build/se03-release-sanitize-20261119` and the fortified Clang ASan/UBSan flags
+above. Component analysis covers helper, worker and wire sources. Actual-GDB
+isolation passed, exit 0 (`helper-release-native`, target
+`test-symbol-helper-native`), with GDB remaining independently responsive.
+
+The reserved acquisition operation still returns Unsupported; it exercises this
+ownership protocol without producing synthetic artifact metadata. Actual helper
+acquisition, filesystem-object ownership, deduplication and the complete SE03
+regression gate remain pending.
+
+Normal `make` passed and updated `build/the-bugger`
+(`helper-release-normal-make`, exit 0). Local documentation references and
+whitespace checks passed. Full SE03 regression remains pending integration.
+
+
+### Retained filesystem namespace component
+
+Named retained storage now has an independently testable helper-side namespace
+owner. Local files stay linked until frontend references close, with deletion
+performed separately under supervision. Namespace/file identities are storage
+ownership guards; they do not replace content identity, byte equality or metadata
+validation. The anonymous byte-copy component and frontend admission integration
+remain separate work.
+
+`test-symbol-storage` verifies exclusive creation, protected permissions, reader
+identity/extent checks, reconstructing helper-local state, replacement refusal,
+nonempty-directory refusal, allocation rollback and per-stage cancellation.
+Destroying local metadata leaves filesystem cleanup explicit. The same local
+backing-type policy is shared with acquisition.
+
+Focused storage, acquisition, admission and equality suites passed, exit 0
+(`storage-focused.log`, `storage-focused.exit` under
+`build/se03-evidence-20261119/`). Storage/acquisition also passed the fortified
+Clang ASan/UBSan checks (`storage-sanitize`, exit 0). Component analysis passed
+(`storage-analysis`, exit 0). Commands use `build/se03-storage-focused-20261119`
+and `build/se03-storage-sanitize-20261119` with the flags above and targets
+`test-symbol-storage test-symbol-acquire`; focused checks additionally include
+`test-symbol-admission test-symbol-equal`.
+
+These are actual local filesystem observations, not source-coherence, universal
+filesystem, supervised admission or production-performance qualification. Full
+SE03 host regression and F07 acceptance remain pending integration.
+
+
+### Named acquisition and size commitment
+
+The copier now uses an owned named slot instead of anonymous staging. This
+integration keeps final potentially blocking deletion in the helper after
+frontend descriptors close. Earlier anonymous-file observations above remain
+historical component evidence. Acquisition destruction closes only its own
+descriptors; the caller retains named-slot ownership and cleanup obligations.
+
+Admission can preallocate unsized ownership before discovery. Such a ticket
+cannot commit until assigned the exact offer, including explicit zero. Assignment
+reserves the full logical charge without allocating; per-file or aggregate
+failure leaves the placeholder unchanged. The helper identifies an empty staging
+file before offering its size and writes no data before an exact grant. Reader
+identity is checked against that original file before complete frozen-byte hashing.
+
+Focused acquisition/admission/storage/equality checks passed, exit 0
+(`retained-acquire-focused` in `build/se03-evidence-20261119/`). They verify empty
+staging at the offer, storage identity in the completed result, explicit size
+assignment, unchanged quota failures, and unsized/cancelled commitment refusal.
+Existing binary-byte, mutation, short/EINTR, failure and descriptor checks remain.
+The storage filesystem-profile rejection is now checked at namespace qualification.
+Fortified Clang ASan/UBSan passed for acquisition/admission/storage
+(`retained-acquire-sanitize`, 0); component analysis passed
+(`retained-acquire-analysis`, 0). Build directories are
+`build/se03-retain-focused-20261119` and `build/se03-retain-sanitize-20261119`,
+using the flags and targets above.
+
+Supervised producer dispatch and the frontend ownership registry remain pending.
+This is locally verified component integration, not completed SE03 or F07 acceptance.
+
+
+### Artifact operation dispatcher component
+
+The helper-side dispatcher now composes namespace, byte-copy, equality and cleanup
+components through explicit bounded request schemas. It performs no filesystem
+work during creation and validates the complete argument layout before opening a
+namespace. Successful acquisition returns the complete extent, storage identity,
+digest and a borrowed read-only descriptor; failures expose no candidate payload.
+
+Focused operation/storage/acquisition/admission/equality checks passed, exit 0
+(`operation-focused-final` under `build/se03-evidence-20261119/`), using
+`build/se03-operation-focused-20261119` with `_FORTIFY_SOURCE=3`. The operation
+suite passed fortified Clang ASan/UBSan (`operation-sanitize-final`, 0), using
+`build/se03-operation-sanitize-20261119` and the flags above. Component analysis
+passed (`operation-analysis-final`, 0). The initial analysis found signed bitwise
+flag operations; these were corrected, and the original diagnostic log remains.
+Cancellation is checked at 180 acquisition positions, including before a storage
+key is available and after a completed descriptor is owned. Cleanup remains an
+explicit caller obligation; releasing operation state does not release that duty.
+
+These checks exercise actual local files without GDB or target access. Supervised
+producer dispatch, frontend admission integration, full SE03 host regression and
+F07 acceptance remain pending.
+
+
+### Supervised artifact operations
+
+The production helper now dispatches protected storage creation, frozen byte
+acquisition, complete backing comparison and explicit cleanup. Acquisition sends
+an identified empty-file offer, waits for the exact reserved-size grant, and
+reports meaningful bounded progress. Diagnostics preserve operation cause and
+storage ownership independently of a usable result. Serialization failure uses
+reserved failure framing; no partial candidate is published. All resource jobs
+retain cleanup notification ownership until consumed.
+
+Local verification passed, exit 0, with evidence under
+`build/se03-evidence-20261119/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused integration | `make BUILD_DIR=build/se03-dispatch-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-resource test-symbol-helper test-symbol-wire test-symbol-helper-native`; `dispatch-focused-complete-final.log/.exit`. Actual local files, production early helper entry and independent actual GDB. |
+| Sanitizers | Fortified Clang ASan/UBSan flags above; `build/se03-dispatch-sanitize-20261119/test-symbol-helper`, then `build/se03-dispatch-sanitize-20261119/test-symbol-resource /home/gnix/developer/the-bugger/build/se03-dispatch-sanitize-20261119/test-symbol-resource`; `dispatch-sanitize-build-final`, `dispatch-sanitize-helper-final`, `dispatch-sanitize-resource-final` log/exit records. The resource harness also executes a controlled worker allocation-failure case. |
+| Complete host baseline | `TERM=xterm-256color make BUILD_DIR=build/se03-dispatch-ci-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `dispatch-test-ci.log/.exit`. |
+| Static analysis/build | `make analyze` and normal `make`; `dispatch-full-analysis` and `dispatch-normal-make` log/exit records. |
+
+The resource suite checks full logical charges for independent acquisitions,
+sharing only after complete comparison and candidate cleanup, quota refusal
+without file growth, cancellation with retained cleanup ownership, retained bytes
+across worker restart, and staging cleanup after killing and reaping the owned
+worker. Publication allocation failure returns no payload or descriptor and keeps
+cleanup identity. Fault peers reject duplicate/wrong-context offers and diagnostics,
+inconsistent storage identities, and success following a failure diagnostic.
+
+`dispatch-baseline-files.json`, `dispatch-baseline.patch` and the separately
+captured new resource test identify the tested tree. The manifest comparison
+reported no changes; only this subsequent evidence entry follows those checks.
+`dispatch-environment.txt` records host/compiler/GDB versions. Local links and
+whitespace checks passed. These are local host results, not hosted Ubuntu CI or
+physical validation. Frontend registry/orchestration, complete SE03 acceptance,
+qualified reflink/coherence, decoder sizing and F07 consumers remain pending.
+
+
+### Frontend artifact identities, leases and sharing
+
+The frontend registry now composes admission charges with independently owned
+contexts, retained file descriptors and scoped backing comparisons. Identifier
+allocation belongs to the frontend across registry replacement; helper restart
+neither reissues identities nor invalidates independently retained bytes. Context
+closure, storage-capability withdrawal, lease retirement and physical cleanup are
+separate transitions. Sharing waits for complete equality and exact duplicate
+cleanup; construction/comparison failure cannot publish a candidate.
+
+Local checks passed, exit 0, with logs and exit records under
+`build/se03-evidence-20261119/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused integration | `make BUILD_DIR=build/se03-ownership-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-resource test-symbol-artifact test-symbol-operation test-symbol-helper test-symbol-helper-native`; `ownership-integrated-final`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se03-registry-ci-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `registry-test-ci`. |
+| Sanitizers | `make BUILD_DIR=build/se03-registry-sanitize-20261119 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-artifact test-symbol-operation build/se03-registry-sanitize-20261119/test-symbol-resource`, then that resource binary with its own absolute path as argument; `registry-sanitize` and `registry-sanitize-resource`. Both parent and separately executed harness worker are instrumented. |
+| Invalid budget, ordinary native debugging | `TB_SYMBOL_FILE_MIB=0 TERM=xterm-256color build/se03-registry-ci-20261119/test-native-tui /home/gnix/developer/the-bugger/build/se03-registry-ci-20261119/the-bugger /home/gnix/developer/the-bugger/build/se03-registry-ci-20261119/debug-fixture`; `registry-invalid-budget-native`. Actual GDB/TUI execution remained usable with the Symbol Engine unavailable. |
+| Analysis/build | `make analyze` and normal `make`; `registry-analysis` and `registry-normal-make`. |
+
+Coverage includes 1,024 independent contexts, index-allocation rollback, arbitrary
+closure order, registry replacement, identifier exhaustion, descriptor protection,
+inspection failure, aggregate refusal without staging growth, and allocation-free
+publication. Comparison tests distinguish consumer/request identity from context
+revision, retain backing through original-context closure, reject wrong-generation
+receipts, and handle cancellation/failure without sharing. Withdrawn storage
+correspondence invalidates existing leases and late evidence while preserving
+ownership and charges. The production-helper test retains an open artifact across
+restart, compares two independent acquisitions, reactivates cached backing only
+after duplicate deletion, and cleans the original slot after the last lease.
+
+A rejected storage-filesystem profile can now clean up its identified empty owned
+directory; wrong-identity and nonempty cleanup remain refused. Comparison extents
+outside the supported signed file-offset range fail as malformed requests.
+The original component-analysis diagnostic for an implicit `memcmp` result test
+remains in `ownership-analysis-shared`; the comparison was made explicit and the
+final complete analysis passed.
+
+`registry-tested-files.json`, `registry-tested.patch` and captured new source/header/
+test inputs identify the tested tree; `registry-environment.txt` records versions.
+The manifest found no source, test or build changes after the snapshot. Subsequent
+architecture/testing wording corrections and this evidence entry are documentation
+only. Link and whitespace checks passed. These results are local host evidence,
+not hosted Ubuntu CI, physical validation, coherent acquisition qualification or
+F07 acceptance. Qualified reflink/coherence profiles, explicit Open workflow,
+decoders, sizing and consumers remain unfinished.
+
+
+### Bounded reflink acquisition — 2026-11-19
+
+Acquisition now attempts a nonzero `FICLONERANGE` covering exactly the granted
+extent. Zero-length files bypass cloning. Unsupported cloning resets the owned
+staging file before a complete streaming copy; storage exhaustion and other
+operational errors fail explicitly. Clone success still requires exact-size and
+identity checks, source mutation checks, staging-writer closure and complete
+frozen-byte hashing. The retained bytes carry no stronger source-coherence claim.
+
+Local checks passed, exit 0. Logs and exit records are under
+`build/se03-evidence-20261119/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused components/integration | `make BUILD_DIR=build/se03-clone-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-acquire test-symbol-reflink test-symbol-operation test-symbol-artifact test-symbol-resource`; `clone-focused-final`. Helper scheduling and actual GDB isolation also passed in `clone-focused`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se03-clone-ci-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `clone-test-ci`. |
+| Sanitizers | `make BUILD_DIR=build/se03-clone-sanitize-20261119 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-acquire test-symbol-reflink test-symbol-operation test-symbol-artifact test-symbol-resource`; `clone-sanitize-final`. The resource binary also passed with its own absolute path as its worker argument, instrumenting the separate harness worker; `clone-sanitize-resource-final`. |
+| Analysis/build | `make analyze` and normal `make`; `clone-analysis` and `clone-normal-make`. |
+
+The maintained reflink fixture injects successful, short, interrupted and failed
+kernel outcomes, source growth, fallback-reset failure and cancellation. These
+emulations test control flow and ownership, not filesystem atomicity. The separate
+native probe reported cloning unavailable on this host; complete streaming bytes,
+hash and isolation from subsequent source writes passed. No positive reflink
+filesystem profile or coherent-source acquisition is qualified by this result.
+
+`clone-final-tested-files.json`, `clone-final-tested.patch` and the captured new
+test identify the checked tree; `clone-environment.txt` records tool versions.
+Documentation-only changes followed the final snapshot. Link checks covered 229
+local references without errors; whitespace checks passed. The preserved original
+F07 research archive still matched its recorded SHA-256 checksum.
+These are local host results, not hosted CI, physical target validation, SE03
+completion or F07 acceptance. Explicit Open workflow, acquisition-profile
+qualification, decoders, production sizing and consumers remain outstanding.
+
+
+### ELF fixed records and table layout — 2026-11-19
+
+The first SE04 component decodes fixed ELF32/64 header, section, program and
+symbol records independently of filesystem I/O and IPC. Layout checks resolve
+extended counts and section-name indexes without allocating an inventory.
+Malformed supported structure and unavailable formats remain distinct; failed
+calls leave output unchanged. Raw special-symbol fields confer no storage,
+code-location or runtime authority.
+
+Local checks passed, exit 0; logs and exit records are under
+`build/se04-evidence-20261119/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused records and native comparison | `make BUILD_DIR=build/se04-record-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-elf test-symbol-elf-native`; `records-focused-final-tree`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se04-record-ci-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `records-test-ci`. |
+| Sanitizers | `make BUILD_DIR=build/se04-record-sanitize-20261119 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-elf test-symbol-elf-native`; `records-sanitize`. |
+| Analysis/build | `make analyze` across 47 production source files and normal `make`; `records-analysis` and `records-normal-make`. |
+
+Authored fixtures cover both classes in both byte orders, every truncated record
+prefix, extended counts/indexes, overflow, stride changes, NOBITS/NULL behavior
+and address-width boundaries. The native comparison agreed with libelf on all
+decoded fields in three generated files: 39/37/31 sections, 15/15/11 program
+headers and 112/69/31 symbols respectively. The sanitizer executable's larger
+symbol table also passed comparison. These are host-file and format observations,
+not physical architecture or general compiler/ABI qualification.
+
+Initial strict-compilation and component-analysis diagnostics remain in
+`records-focused` and `records-component-analysis`. Test expectation signedness
+and extent-argument placement were corrected before the complete baseline;
+`records-component-analysis-final` passed as well.
+`records-tested-files.json`, `records-tested.patch`, captured new source/header/
+test inputs and `records-environment.txt` identify the tested tree and toolchain.
+Only documentation changed after that snapshot. Link checks covered 230 local
+references without errors; whitespace checks passed.
+
+These results are local host evidence, not hosted CI, physical target validation,
+SE04 completion or F07 acceptance. Complete inventories, string/section/symbol
+dependencies, extended symbol section-index resolution, helper integration,
+DWARF, sizing and consumer acceptance remain outstanding. Existing libelf image
+consumers and debugger operations are unchanged.
+
+
+### Retained-file reads and ELF composition — 2026-11-19
+
+A helper-side scratch reader now borrows exact frozen backing and reserves its
+complete owned state against a caller budget. Each step performs one bounded
+filesystem operation; partial/interrupted reads cannot expose a prefix. Descriptor
+and metadata checks bracket every complete view, retaining the original observed
+timestamps across later requests. Destruction releases only scratch ownership;
+the descriptor, content lease and physical cleanup remain with their owners.
+
+Local checks passed, exit 0, with logs and exit records under
+`build/se04-evidence-20261119/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused reader/ELF composition | `make BUILD_DIR=build/se04-file-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-file test-symbol-elf test-symbol-elf-native`; `file-focused-final`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se04-file-ci-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `file-test-ci`. |
+| Sanitizers | `make BUILD_DIR=build/se04-file-sanitize-20261119 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-file test-symbol-elf test-symbol-elf-native`; `file-sanitize`. |
+| Analysis/build | `make analyze` across 48 production source files and normal `make`; `file-analysis` and `file-normal-make`. |
+
+The reader tests cover exact/out-of-range requests, changing read allowances,
+allocation failure, partial/EINTR/EOF/error paths, descriptor protection, changed
+backing and cancellation. Mutation injection deliberately retains a writer;
+these checks do not prove coherence against arbitrary external writers.
+The native ELF comparison now obtains each input through logical admission and
+private acquisition, then decodes through the retained-file reader. All fields
+agreed with libelf for 39/37/31 sections, 15/15/11 program headers and 223/69/31
+symbols respectively. The sanitizer executable's 9,554-symbol table also passed.
+Reader retirement precedes descriptor close; exact unlink precedes logical
+capacity release. Construction accounting returns to baseline after cleanup.
+
+The original signed-bitwise diagnostics remain in `file-component-analysis`;
+explicit unsigned flag tests passed in `file-component-analysis-final` before
+the complete baseline. `file-tested-files.json`, `file-tested.patch`, captured
+new source/header/test inputs and `file-environment.txt` identify the tested tree.
+Only documentation changed after that snapshot. Checks covered 231 local links
+without errors, and whitespace checks passed.
+
+This is local host and harness-composition evidence, not hosted CI, production
+helper integration, coherent-source qualification, hardware validation or F07
+acceptance. Section/string/symbol dependency validation, DWARF, sizing and
+consumers remain pending. No new startup setting or production cache limit was
+introduced; the scratch span is separate from a Symbols result window.
+
+
+### Complete section directories and names — 2026-11-19
+
+Section-directory construction now validates the implemented section/name scope
+before exposing a view. Auxiliary heap sorting yields between bounded actions and
+preserves original section order. File-backed overlaps and supported malformed
+name dependencies fail explicitly; compressed-name coverage remains unavailable
+without interpreting payload bytes. Full name coordinates/lengths survive
+scratch boundaries, duplicate strings and substring references.
+
+Local checks passed, exit 0. Logs and exit records are under
+`build/se04-evidence-20261119/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused directory/reader/native composition | `make BUILD_DIR=build/se04-sections-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-sections test-symbol-file test-symbol-elf-native`; `sections-focused-final`. Fixed-record checks also passed in `sections-integrated`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se04-sections-ci-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `sections-test-ci`. |
+| Sanitizers | `make BUILD_DIR=build/se04-sections-sanitize-20261119 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-sections test-symbol-file test-symbol-elf test-symbol-elf-native`; `sections-sanitize`. |
+| Analysis/build | `make analyze` across 49 production source files and normal `make`; `sections-analysis` and `sections-normal-make`. |
+
+Authored fixtures cover both classes and byte orders, long names over 64 KiB,
+empty/absent/unsupported/malformed name tables, shuffled offsets, overlaps,
+allocation failures, interrupted/short/failed reads and cancellation. A sparse
+70,000-section file validates extended counts and complete traversal; a smaller
+caller budget refuses construction without a candidate prefix. The fixture's
+16 MiB allowance is test configuration, not a production index/cache default.
+Read and NUL-scan instrumentation checks each service allowance. Owned allocations
+return to baseline, and borrowed descriptors remain valid until owner cleanup.
+
+The admitted native-file comparison now also checks complete directory fields
+and full section-name bytes against libelf. Its three generated files contained
+39/37/31 sections, 15/15/11 program headers and 244/69/31 symbols; all comparisons
+passed. The sanitizer executable's 9,579-symbol table passed as well.
+`sections-tested-files.json`, `sections-tested.patch`, captured new source/header/
+test inputs and `sections-environment.txt` identify the tested tree. Only
+documentation changed after the snapshot. Link checks covered 232 local references
+without errors; whitespace checks passed.
+
+These are local host and harness-composition results, not hosted CI, physical
+architecture/producer qualification, production helper integration or F07
+acceptance. Program semantics, symbol/string dependencies, extended symbol indexes,
+other cross-section relationships, DWARF, sizing and consumers remain separate
+work. The helper directory owns no independent frontend publication guarantee.
+
+
+### Complete ELF symbol-table dependencies — 2026-11-20
+
+Selected SYMTAB/DYNSYM construction now checks its string/index dependencies,
+reserved null entry, local ordering and ordinary section references before
+exposing a complete view. Raw fields, special markers and full name coordinates
+remain separate from resolved ordinary section indexes. The directory carries
+its captured backing identity into the reader; no pathname is reopened.
+
+Local checks passed, exit 0. Logs and exit records are retained under
+`build/se04-evidence-20261120/`, except the earlier focused log noted below:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused symbols/directory/reader/records/native composition | `make BUILD_DIR=build/se04-symbols-focused-20261119 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-symbols test-symbol-sections test-symbol-file test-symbol-elf test-symbol-elf-native`; `build/se04-evidence-20261119/symbols-focused-final`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se04-symbols-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `symbols-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se04-symbols-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-symbols test-symbol-sections test-symbol-file test-symbol-elf test-symbol-elf-native`; `symbols-sanitize`. |
+| Analysis/build | `make analyze` across 50 production source files and normal `make`; `symbols-analysis` and `symbols-normal-make`. |
+
+Authored fixtures cover both classes and byte orders, distinct symbol-table
+provenance, empty/long/substring names, malformed dependency links and local/null
+ordering, unsupported compression, raw special records and missing/conflicting
+extended-index dependencies. A sparse 70,000-section file resolves an extended
+ordinary index of `0xfff1` without interpreting it as `SHN_ABS`. Allocation and
+budget refusal, cancellation, short/EINTR/EOF/error paths expose no candidate
+prefix or leaked ownership. Read/NUL-scan instrumentation checks service allowances.
+The 16 MiB fixture budget is not a production cache default.
+
+The native-file comparison checks complete selected inventories and full name
+bytes against libelf after admission/acquisition. Its three generated host files
+contained 39/37/31 sections, 15/15/11 program headers and 253/69/31 symbols; all
+comparisons passed. The sanitizer executable's 9,600 symbols also passed.
+The harness retires readers and directory views before closing the descriptor,
+then confirms exact backing cleanup and logical capacity release.
+
+Initial component analysis rejected duplicate branches; equivalent failure
+conditions were combined before the final checks. Earlier diagnostics remain in
+`build/se04-evidence-20261119/`; the corrected component analysis and complete
+analysis passed. `symbols-tested-files.json`,
+`symbols-tested.patch`, captured source/header/test inputs and
+`symbols-environment.txt` identify the tested tree. Only documentation changed
+after the snapshot. Link checks covered 233 local references without errors;
+whitespace checks passed.
+
+This is local host and harness-composition evidence, not hosted CI, universal
+producer/ABI qualification, physical validation, production helper integration or
+SE04/F07 acceptance. Remaining program/section semantics, physical record binding,
+DWARF, production sizing and consumer integration retain their separate gates.
+
+
+### Supervised ELF validation and receipt-time progress — 2026-11-20
+
+The helper now validates an explicitly selected retained ELF directory or symbol
+table. Complete summaries and dependency diagnostics cross the versioned private
+channel; the request acquires no new artifact or target data. Decoder construction
+uses a separate shared bounded account. Its production default remains deferred
+to SE10; ordinary configuration disables decoder requests before filesystem access.
+
+Local focused checks, sanitizers, static analysis and the complete fresh baseline
+passed, exit 0. Logs and exit records are under
+`build/se04-helper-evidence-20261120/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused dispatch/transport/helper/ownership | `make BUILD_DIR=build/se04-helper-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-inspect test-symbol-operation test-symbol-helper test-symbol-wire test-symbol-resource`; `focused-final-tree`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se04-helper-verified-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci-verified`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se04-helper-final-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-inspect test-symbol-operation test-symbol-wire test-symbol-helper test-symbol-resource`; `sanitize-final`. |
+| Analysis/build | `make analyze` across 50 production source files and normal `make`; `analysis-frozen` and `normal-make`. |
+
+Authored ELF32/64 files in both byte orders exercise directory and distinct
+SYMTAB/DYNSYM scopes, malformed headers/names, unsupported compression, selection
+bounds and exact backing mismatch. The origin changes after admission without
+retargeting frozen content. Cancellation occurs after decoder progress; confirmed
+reap permits explicit restart while a parent descriptor remains valid. An 80 KiB
+helper decoder allowance refuses combined construction, then admits directory-only
+validation after cleanup; 512 KiB exercises full selected scopes. Those allowances
+are harness configurations, not production sizing. Exact unlink precedes logical
+admission release.
+
+The first analysis rejected adjacent interchangeable budget pointers. A named
+budget bundle resolved that interface hazard; the original analysis log remains.
+The initial full baseline was stopped for that correction and replaced with the
+fresh final directory above. Initial saturation/admission assertions also failed
+intermittently; their logs remain, and diagnostic output preserves the helper
+state/reason on recurrence. Five helper and ten inspection repetitions passed
+before the subsequent timestamp correction; those repetitions alone do not prove
+those initial failures resolved.
+
+A controlled receive-time clock test then reproduced a definite protocol rejection:
+valid worker progress generated after the pump's initial sample was classified as
+future data. `receive-time-repro` records the pre-fix failure. The parent now samples
+time after receipt while retaining worker event timestamps for deadline semantics.
+The new regression passes alongside existing genuine-future, buffered-progress,
+heartbeat and absolute-deadline assertions. The earlier intermittent failures are
+consistent with this race, but their logs do not prove that causal attribution.
+Five further helper and inspection repetitions passed after the correction.
+
+The next baseline exposed an existing breakpoint-harness race at its stopped-state
+assertion. The fixture sends the result before the asynchronous stop; those records
+need not arrive in one controller pump. A delayed-stop fixture deterministically
+reproduced the failure in `breakpoints-stop-before`. The harness now waits within
+a bounded interval for the stop event, preserving the stopped-state assertions.
+`breakpoints-stop-after` records the focused pass; production breakpoint behavior
+is unchanged. The failed `test-ci-final` log remains; the new verified directory
+above supplies the replacement complete baseline. Instrumented breakpoint checks
+passed separately in `breakpoints-sanitize`, exit 0.
+
+`verified-tested-files.json`, `verified-tested.patch`, captured source/header/test
+inputs and `environment.txt` identify the tested tree. Earlier snapshots remain
+with their superseded checks. Only documentation changed afterward. Link checks
+covered 234 local references without errors; whitespace checks passed.
+
+This is local host evidence, not hosted CI, physical producer/architecture
+qualification, coherent-source proof, frontend evidence publication or F07
+acceptance. DWARF, production sizing, discovery and consumer integration remain
+separate gates.
+
+
+### Bounded DWARF unit-header decoding — 2026-11-20
+
+Initial-length and non-split DWARF 4–5 unit-header decoding now uses checked
+section-relative extents and fixed prefix bounds. Offset format remains separate
+from raw address size. DWARF 4 info headers retain compile-or-partial uncertainty;
+unit-body, abbreviation and reference evidence remains unavailable at this layer.
+
+Local focused checks, sanitizers, static analysis and the complete fresh host
+baseline passed, exit 0. Logs and exit records are under
+`build/se05-evidence-20261120/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused headers/readers | `make BUILD_DIR=build/se05-unit-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-dwarf test-symbol-primitives`; `units-focused`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se05-unit-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `units-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se05-unit-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-dwarf test-symbol-primitives`; `units-sanitize`. |
+| Analysis/build | `make analyze` across 51 production source files and normal `make`; `units-analysis` and `units-normal-make`. |
+
+Authored prefixes cover both byte orders and offset formats, raw address sizes
+1/2/3/4/8/16/255, supported info/type headers and mixed-format contributions.
+Every shorter supported-header prefix fails with unchanged outputs. Reserved
+length markers, exact and overflowing extents, shortened declarations despite
+available following bytes, absent bodies, invalid type offsets and unsupported
+versions/unit kinds exercise failure boundaries. A 40-byte stack prefix with an
+oversized supplied length passes under sanitizers without inspection beyond the
+fixed ceiling. Generic length framing remains distinct from supported unit
+validation, including empty or unsupported contributions.
+
+`units-tested-files.json`, `units-tested.patch`, captured source/header/test inputs
+and `units-environment.txt` identify the tested tree. Only documentation changed
+subsequently. Link checks covered 235 local references without errors; whitespace
+checks passed. The primary format references are DWARF 4 and 5, Section 7.5.1,
+linked in the architecture; downloaded copies and text extracts remain under
+ignored `build/se05-references-20261120/`.
+
+These are local host and authored-format results, not hosted CI, native/embedded
+producer qualification, complete unit/DIE validation or SE05/F07 acceptance.
+No helper request, discovery, runtime binding or target access was introduced.
+
+
+### Complete selected DWARF header inventories — 2026-11-20
+
+Selected info/type sections now produce a complete ordered header inventory only
+after framing/header checks and exact allocation succeed. A counting pass precedes
+reservation and reconstruction. Safely framed unsupported units retain explicit
+coverage entries; malformed late contributions expose no prefix. Empty selected
+sections still verify their backing descriptor. Unit bodies remain unvalidated.
+
+Local focused checks, sanitizers, static analysis and the complete fresh host
+baseline passed, exit 0. Evidence is under
+`build/se05-evidence-20261120/`:
+
+| Check | Command/configuration and evidence |
+|---|---|
+| Focused inventory/headers/native composition | `make BUILD_DIR=build/se05-inventory-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-units test-symbol-dwarf test-symbol-elf-native`; `inventory-composition-initial`. |
+| Complete fresh host baseline | `TERM=xterm-256color make BUILD_DIR=build/se05-inventory-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `inventory-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se05-inventory-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-units test-symbol-dwarf test-symbol-elf-native`; `inventory-sanitize`. |
+| Analysis/build | `make analyze` across 52 production source files and normal `make`; `inventory-analysis` and `inventory-normal-make`. |
+
+Authored ELF32/64 fixtures in both byte orders cover mixed formats, type headers,
+unsupported contributions, empty scopes, malformed framing/headers and compressed
+sections. A 70,000-byte contribution skips unvalidated body bytes while retaining
+exact next-unit coordinates. A 5,000-unit section exercises complete traversal and
+allocation. Fault injection covers all three allocations, budget refusal, cancellation
+through construction stages, short/EINTR/EOF/error reads and empty-scope descriptor
+replacement. Accounting returns to the retained directory's baseline; borrowed
+descriptors remain under their caller's ownership. Read instrumentation checks
+each service allowance. The fixture's 2 MiB allowance is not production sizing.
+
+Retained native files produced header inventories of 13/1/1 contributions, all
+supported in the tested configurations. ELF comparisons with libelf still passed
+for 39/37/31 sections, 15/15/11 program headers and 266/69/31 symbols. Instrumented
+composition also produced 13/1/1 units; the sanitizer executable's 9,630 symbols
+passed the separate ELF comparison. Unit inventory checks are composition evidence,
+not a libdw or independent DWARF grammar comparison.
+
+The initial authored fixture failed because its post-loop ELF width was 12;
+resetting it to 8 and bounding the byte writer corrected the fixture before the
+complete checks. The original failure and diagnostic log remain.
+`inventory-tested-files.json`, `inventory-tested.patch`, captured source/header/test
+inputs and `inventory-environment.txt` identify the tested tree. Only documentation
+changed subsequently. Link checks covered 236 local references without errors;
+whitespace checks passed. These are local host results, not hosted CI, arbitrary
+producer/hardware qualification, complete DIE/abbreviation/reference validation
+or SE05/F07 acceptance. No new helper opcode or UI consumer was added.
+
+
+## Selected DWARF abbreviation tables — 2026-11-20
+
+Selected retained abbreviation tables now validate declaration framing, standard
+DWARF 4/5 form identifiers and unique code lookup before exposing a complete
+view. Physical declaration/attribute order and exact encoded implicit-constant
+spans are preserved. Wide constants remain available as metadata coordinates;
+identifiers beyond the current 64-bit lookup profile are explicitly unsupported.
+DIE payloads and reference targets are outside this step.
+
+Local Linux x86-64 checks use the same host/toolchain configuration as the
+preceding SE05 records. Full logs, exit files, environment and captured inputs
+are under ignored `build/se05-evidence-20261120/`, with the `abbrev-` prefix.
+
+| Check | Command / evidence |
+|---|---|
+| Focused schemas, LEB and native composition | `make BUILD_DIR=build/se05-abbrev-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-abbrev test-symbol-leb test-symbol-elf-native`; `abbrev-focused-final`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se05-abbrev-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `abbrev-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se05-abbrev-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-abbrev test-symbol-leb test-symbol-elf-native`; `abbrev-sanitize-final`. |
+| Static analysis | `make analyze`, 54 production source files; `abbrev-analysis`. |
+
+Authored ELF32/64 fixtures in both byte orders cover selected offsets, versioned
+form identifiers, empty tables, code conflicts, malformed terminators and child
+markers, truncated fields, unsupported encodings and 513 shuffled declarations.
+A 70,000-byte padded signed constant decodes to -1; a constant beyond int64 keeps
+its complete span and exposes no truncated number. LEB framing independently
+checks fit, chunk boundaries, nonminimal padding and no following-field theft.
+
+Allocation failures at all five construction allocations, insufficient budgets,
+cancellation, short/EINTR/EOF/error reads and between-pass mutation preserve
+unavailable candidates and restore prior accounting. The mutation fixture retains
+a writer deliberately to violate the backing invariant; its detected mutation
+does not prove acquisition writer closure. Constructors perform no I/O, each read
+respects its allowance and destruction preserves borrowed descriptors.
+
+Native composition validated 15/1/1 units with 782/31/5 abbreviation declarations
+summed over the selected unit tables; shared tables may be counted repeatedly.
+Sanitizer composition validated 15/1/1 units with 624/18/5 declarations using Clang
+fixtures. Both runs had zero unsupported headers. Additional GCC fixtures built with
+`cc -std=c17 -Wall -Wextra -Wpedantic -Werror -g -gdwarf-4 -O0`, adding
+`-fPIC -shared` for the library, from `tests/fixtures/native/session.c` and
+`tests/fixtures/native/breakpoints_library.c`, passed the same native harness:
+1/1 units and 31/5 declarations (`abbrev-native-dwarf4`). These checks use native
+compiler output but no independent DWARF grammar oracle. Separate libelf ELF
+comparisons still passed. Production sizing, general producer/target support,
+complete DIE/reference validity and SE05/F07 acceptance remain unestablished.
+
+Initial component analysis rejected boolean bitwise updates and an unsuffixed
+shift count in LEB framing, then interchangeable comparator indices in lookup
+sorting. Logical updates, an unsigned count and physical-entry comparator
+parameters resolved those findings; original and corrected logs are retained.
+`abbrev-tested-files.json`, `abbrev-tested.patch`, captured inputs and
+`abbrev-environment.txt` identify the tested source scope. The new form-framing
+component is subsequent work and is not part of this abbreviation-table record.
+All checks in the table passed (exit 0); normal `make` also passed
+(`abbrev-normal-make`). The final link check covered 237 local references with no
+errors and whitespace checks passed. Compiled input hashes match the snapshot;
+subsequent changes within that manifest were documentation only. These are local
+host results, not hosted CI, physical validation or maintainer acceptance.
+
+
+## DWARF attribute-form framing — 2026-11-20
+
+The allocation-free form scanner frames standard DWARF 4/5 attribute payloads
+inside a caller-supplied remaining unit extent, independently of numeric fit.
+Every feed inspects at most 256 bytes and stops before the next field. Complete
+views retain encoded footprints, payload spans and optional raw 64-bit bits.
+Indirect forms follow the published DWARF 5 errata, including repeated selectors
+and implicit constants carried in the DIE. Direct implicit constants remain in
+the abbreviation schema. This establishes boundaries, not reference or location
+validity, a complete unit tree or frontend/runtime authority.
+
+Local Linux x86-64 logs, exit files, captured inputs and environment are under
+ignored `build/se05-evidence-20261120/`, using the `form-` prefix.
+
+| Check | Command / evidence |
+|---|---|
+| Focused framing and schema regression | `make BUILD_DIR=build/se05-form-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-form test-symbol-leb test-symbol-abbrev`; `form-focused`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se05-form-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `form-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se05-form-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-form test-symbol-leb test-symbol-abbrev`; `form-sanitize`. |
+| Static analysis | `make analyze`, 55 production source files; `form-analysis`. |
+
+Authored cases cover every standard form in its version, both byte orders,
+DWARF32/64 offset widths and raw address widths 1/2/3/4/8/16/255. Chunk sizes
+1/2/3/7/64/256/1024 check bounded consumption and following-field preservation.
+Nonuniform three-byte values check endianness. Tests distinguish no prefix from
+complete views, zero-footprint forms, unit-boundary truncation, premature EOF,
+unknown encodings/selectors and invalid API arguments. Large strings, blocks,
+70,000-byte scalar/length encodings and indirect chains retain exact footprints.
+Wide scalar representations expose no truncated number; zero-length blocks and
+indirect strings/constants/present flags terminate at their exact boundaries.
+
+`form-tested-files.json`, `form-tested.patch`, captured inputs and
+`form-environment.txt` identify the compiled scope. The subsequent DIE traversal
+component is excluded from this form-framing step. These tests do not establish
+reference targets, type/location semantics, producer/hardware qualification or
+SE05/F07 acceptance.
+
+All checks in the form-framing table passed (exit 0), as did normal `make`
+(`form-normal-make`). Frozen compiled-input hashes match. Link checks covered
+238 local references without errors and whitespace checks passed. These are local
+host observations, not hosted CI, physical validation or maintainer acceptance.
+
+
+## Complete selected DIE trees — 2026-11-20
+
+Selected supported units now compose complete retained header and abbreviation
+views into complete structural DIE trees. Exact section/unit/record/attribute
+coordinates, schema dependencies, parent indexes and raw payload spans survive
+without name or address-based merging. Root tags refine DWARF 4 compile/partial
+classification. Type offsets must identify DIE boundaries; no type semantics or
+reference targets follow. Unfinished or failed construction exposes no prefix.
+
+Local Linux x86-64 logs, exits, captured inputs and environment are under ignored
+`build/se05-evidence-20261120/`, with the `dies-` prefix.
+
+| Check | Command / evidence |
+|---|---|
+| Focused traversal, forms and native composition | `make BUILD_DIR=build/se05-dies-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-dies test-symbol-form test-symbol-elf-native`; `dies-focused-final`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se05-dies-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `dies-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se05-dies-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-dies test-symbol-form test-symbol-elf-native`; `dies-sanitize`. |
+| Static analysis | `make analyze`, 56 production source files; `dies-analysis`. |
+
+Authored protected ELF32/64 fixtures in both byte orders cover independent
+DWARF32/64 formats, DWARF 4/5 info/type/partial units and physical parent/attribute
+ranges. Two byte-identical units remain distinct and independently retained.
+A 70,000-byte string crosses scratch windows. Separate deep and broad trees each
+contain 10,001 records; parent-stack storage is explicitly charged. Direct
+implicit constants and present flags at the unit end preserve their zero-byte
+footprint and exact schema dependency.
+
+Malformed late records, absent abbreviation codes, missing roots/child terminators,
+multiple roots, truncated strings/references, unknown root profiles, wider code
+identifiers and type offsets into attribute bytes preserve unavailable views.
+All five allocation sites, budget refusal, 128 cancellation stages and
+short/EINTR/EOF/error reads restore prior accounting and preserve borrowed
+file descriptors. A deliberately retained writer changes backing between passes;
+reconstruction reports File Changed before publication. This fault injection
+validates detection, not the acquisition writer-closure invariant. Each service
+read stays within its allowance; EINTR alone does not advance progress.
+
+Native composition produced 17/1/1 units, 9,345/136/5 DIEs and 37,104/572/30
+attributes. Instrumented Clang composition produced 17/1/1 units, 7,689/88/5 DIEs
+and 25,208/257/26 attributes. All headers were supported in these configurations.
+The existing 2 MiB native-harness construction budget remained unchanged; the
+8 MiB authored stress-fixture budget is not a production default or measurement
+of total process memory. Separate ELF comparisons with libelf passed.
+
+The additional DWARF 4 fixtures from the preceding abbreviation record passed
+the extended native harness: 136/5 DIEs and 572/28 attributes
+(`dies-native-dwarf4`). Native composition is not an independent DWARF grammar
+oracle. Initial component analysis rejected a decrement in a compound condition;
+splitting the state update resolved that finding, with original and corrected
+logs retained. `dies-tested-files.json`, `dies-tested.patch`, captured inputs and
+`dies-environment.txt` identify the compiled scope. Reference/string/address-table
+validation, semantic type/location support, general producer/hardware
+qualification, production sizing and SE05/F07 acceptance remain outstanding.
+
+All checks in the DIE traversal table passed (exit 0), as did normal `make`
+(`dies-normal-make`). Frozen compiled-input hashes match; subsequent changes to
+that scope were documentation only. Link checks covered 239 local references
+without errors and whitespace checks passed. These are local host results, not
+hosted CI, physical validation or maintainer acceptance.
+
+
+## Physical DWARF reference targeting — 2026-11-20
+
+Reference attributes now retain exact source coordinates and their effective
+encoding class. Unit-relative forms require checked contribution bounds and exact
+DIE boundaries. Section-relative forms select an explicit same-backing info unit;
+signature lookup examines its complete captured scope before exposing a required
+target. Different physical matches conflict without semantic merging. Unsupported
+headers, missing types and unavailable target trees remain distinct outcomes.
+Supplementary reference semantics remain unsupported. These are raw physical
+lookup facts, not semantic relationships, relocation proof or live authority.
+
+Local Linux x86-64 logs, exit files, captured inputs and environment use the
+`references-` prefix under ignored `build/se05-evidence-20261120/`.
+
+| Check | Command / evidence |
+|---|---|
+| Focused coordinates, traversal and native composition | `make BUILD_DIR=build/se05-references-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-references test-symbol-dies test-symbol-elf-native`; `references-focused-complete`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se05-references-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `references-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se05-references-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-references test-symbol-dies test-symbol-elf-native`; `references-sanitize`. |
+| Static analysis | `make analyze`, 57 production source files; `references-analysis`. |
+
+Authored complete-view cases distinguish each unit-relative reference form from
+numeric constants, preserve duplicate attribute selections and handle indirect
+effective forms. Tests check header/end/overflow bounds, payload-interior offsets,
+wrong backing/section/unit selections, explicit cross-unit info selection and
+unchanged failure outputs. Signature cases distinguish repeated physical views,
+different units/sections, missing types, unsupported coverage and invalid scopes.
+A 100,001-record tree checks exact lookup boundaries; a 100,001-unit signature
+scope checks late conflict/coverage detection without exposing an early candidate.
+These view fixtures are distinct from retained-file parser/container fixtures.
+
+Native composition checked 8,708/124/3 unit-relative references in 18/1/1 units,
+containing 9,837/136/5 DIEs and 39,165/572/30 attributes. Instrumented Clang
+composition checked 5,724/73/2 references, 8,095/88/5 DIEs and 26,675/257/26
+attributes. Both configurations had zero other reference dependencies in these
+fixtures. Therefore the native runs do not qualify cross-unit/signature lookup;
+those paths have the authored-view coverage above. The existing 2 MiB retained-file
+harness budget remained unchanged. Separate ELF comparisons with libelf passed.
+
+Initial component analysis rejected adjacent interchangeable DIE/attribute index
+parameters. A named selection bundle resolved that interface hazard; original
+and corrected logs are retained. `references-tested-files.json`,
+`references-tested.patch`, captured inputs and `references-environment.txt`
+identify the compiled scope. Scoped dependency evidence, applicable relocation
+correspondence, semantic type/specification validation, broader native/embedded
+producer qualification, production sizing and SE05/F07 acceptance remain outstanding.
+
+The additional DWARF 4 executable/library fixtures passed with 124/3 unit-relative
+references (`references-native-dwarf4`). All checks in the reference table passed
+(exit 0), as did normal `make` (`references-normal-make`). Frozen compiled-input
+hashes match. Link checks covered 240 local references with no errors and whitespace
+checks passed. These are local host observations, not hosted CI, physical
+validation or maintainer acceptance.
+
+
+## Retained DWARF strings and offsets — 2026-11-20
+
+Bounded retained strings now expose exact terminated spans without allocating
+full text or converting bytes. Selected DWARF 5 string-offset entries require a
+base proven by walking contribution framing from the section start, a supported
+header and the CU's offset format. Indexed metadata then resolves through an
+explicit string section and its termination proof. No discovery, source/runtime
+correspondence or semantic name claim follows from these facts.
+
+Local Linux x86-64 logs, exit files, captured inputs and environment are under
+ignored `build/se05-evidence-20261120/`, using the `strings-` and
+`string-offsets-` prefixes.
+
+| Check | Command / evidence |
+|---|---|
+| Focused strings, contributions and native composition | `make BUILD_DIR=build/se05-strings-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-strings test-symbol-string-offsets test-symbol-elf-native`; `strings-focused-final-tree`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se05-strings-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `strings-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se05-strings-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-strings test-symbol-string-offsets test-symbol-elf-native`; `strings-sanitize`. |
+| Static analysis | `make analyze`, 59 production source files; `strings-analysis`. |
+
+Protected ELF32/64 fixtures in both byte orders check empty/substrings, raw
+non-UTF-8 bytes, exact exclusive bounds and a 70,000-byte string. Mixed-format
+offset contributions check exact bases/entries, empty tables, format mismatches,
+nonzero padding, unknown versions, malformed framing, truncated headers and
+invalid indexes. A forged base inside entries has a preceding valid-looking
+header and value; walking actual contribution boundaries rejects it. A
+1,001-contribution scope checks bounded traversal to the selected table.
+Earlier unrelated versions receive framing examination only, preserving the
+selected-scope boundary rather than claiming whole-section semantic validation.
+
+Both constructors perform no I/O. Every allocation site, budget refusal,
+cancellation stages and short/EINTR/EOF/error paths preserve unavailable candidates
+and restore prior accounting. String descriptor replacement also fails without a
+usable span. Read instrumentation checks one read per step, service allowances
+and selected section/scan bounds. Read windows follow the service allowance;
+no entire string is allocated. Raw spans do not qualify UTF-8 or all invariants
+of an ELF string table.
+
+GCC composition validated 4,932/89/6 direct or inline string attributes in 20/1/1
+units. Clang sanitizer composition validated 4,797/26/6 strings, all indexed,
+thereby exercising native CU-base/contribution/index/string association. GCC
+produced no indexed strings in these fixtures. The paths are separate recorded
+producer configurations, not universal producer qualification. Existing 2 MiB
+retained-file and authored-fixture construction allowances remained unchanged;
+they do not establish production cache/index limits or RSS. Separate ELF/libelf
+comparisons and unit-relative reference checks still passed.
+
+Initial offset-component analysis rejected adjacent convertible size/phase
+parameters. A structured range argument resolved that interface hazard; original
+and corrected logs remain. `strings-tested-files.json`, `strings-tested.patch`,
+captured inputs and `strings-environment.txt` identify the compiled scope.
+Semantic names/types, complete dependency evidence, broader producer/target
+qualification, production sizing and SE05/F07 acceptance remain outstanding.
+
+The additional DWARF 4 executable/library fixtures passed with 89/6 validated
+strings (`strings-native-dwarf4`). All checks in the string table passed (exit 0),
+as did normal `make` (`strings-normal-make`). Frozen compiled-input hashes match.
+Link checks covered 241 local references with no errors and whitespace checks
+passed. These are local host results, not hosted CI, physical validation or
+maintainer acceptance.
+
+
+## Selected text attributes — 2026-11-20
+
+Complete-scope unique-field selection now composes retained string dependencies
+without interpreting semantic names or inheriting attributes. Missing fields,
+equal-value duplicates, empty strings, unavailable sections/bases and unsupported
+forms retain distinct outcomes. A completed result preserves exact source DIE,
+attribute and abbreviation coordinates; indexed results also preserve the CU
+base and selected table-entry provenance. Failure exposes no partial text view.
+
+Local Linux x86-64 evidence is retained under ignored
+`build/se05-evidence-20261120/` with the `text-` and `attributes-` prefixes.
+
+| Check | Command / evidence |
+|---|---|
+| Focused field/text/native composition | `make BUILD_DIR=build/se05-text-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-attributes test-symbol-text test-symbol-elf-native`; `text-final-focused`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se05-text-final-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `text-final-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se05-text-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-attributes test-symbol-text test-symbol-elf-native`; `text-final-sanitize`. |
+| Static analysis | `make analyze`, 61 production source files; `text-analysis`. |
+
+Authored complete-tree cases check selected-DIE isolation, exact first/second
+physical diagnostics and a late duplicate in a 100,001-attribute scope. Retained
+ELF32/64 text fixtures in both byte orders use authored unit/tree views to check
+DWARF32/64 and version 4–5 source contexts. They cover direct, inline, indirect,
+line and all standard indexed forms; missing/duplicate bases and fields; wrong
+base forms; malformed values/spans/strings; absent sections and unsupported
+forms. These authored views are distinct from independent producer-generated
+composition. Every allocation site, budget refusal, cancellation stage and
+short/EINTR/EOF/error path preserves unavailable candidates and restores the
+original account. Constructors perform no I/O and service steps obey read and
+inspection allowances. EINTR without bounded advancement does not count as
+meaningful progress.
+
+GCC composition resolved 5,530/89/6 text attributes in 22/1/1 units; these fixtures
+had no indexed strings. Clang ASan/UBSan composition resolved 5,375/26/6 text
+attributes, all indexed. Native composition now uses the production text resolver
+rather than manually composing its children, and checks both source and indexed
+dependency provenance. Separate ELF/libelf comparisons and reference-coordinate
+checks remain. Additional DWARF 4 executable/library fixtures passed with 89/6
+strings (`text-final-native-dwarf4`). The existing 2 MiB retained-file harness allowance
+remained unchanged; it does not establish production cache/index sizing or RSS.
+
+`text-final-tested-files.json`, `text-final-tested.patch`, captured inputs and
+`text-final-environment.txt` identify the compiled scope. Semantic naming,
+inheritance, validated semantic relationships, shared frontend evidence ownership, broader
+producer/target qualification, production sizing and F07 acceptance remain
+outstanding. Local automated checks do not establish hosted CI, physical
+validation or maintainer acceptance.
+
+
+All checks in the table passed (exit 0). Initial and final full host runs are
+retained separately. Final component analysis (`text-final-component-analysis`)
+and normal `make` (`text-final-normal-make`) also passed. All 261 final compiled
+input hashes match; local link checks covered 244 references with no errors and
+whitespace checks passed. No hosted CI or physical result is claimed.
+
+
+## Direct DWARF entry facts — 2026-11-20
+
+Direct entry inspection now retains selected unique attributes and physical
+coordinates from a complete DIE. Declaration, external and artificial flags
+receive class/value validation; all byte values other than zero mean true.
+Physical absence and explicit false remain distinct. Subprogram, variable and
+inline-instance tags remain separate, without proving emitted code, storage,
+nonlocality, inherited names or runtime authority.
+
+The maintainer reported that hosted CI passed for the preceding text-attribute
+commit before this step resumed. This is a reported hosted result, separate from
+the local checks and pending integration/feature acceptance below.
+
+Local Linux x86-64 evidence is retained under ignored
+`build/se06-evidence-20261120/` using the `entities-` prefix.
+
+| Check | Command / evidence |
+|---|---|
+| Focused entry facts and native composition | `make BUILD_DIR=build/se06-entities-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-entities test-symbol-elf-native`; `entities-focused-final`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-entities-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `entities-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-entities-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-entities test-symbol-elf-native`; `entities-sanitize`. |
+| Static analysis | `make analyze`, 62 production source files; `entities-analysis`. |
+
+Authored complete-tree views check every possible flag byte, effective indirect
+implicit flags, missing/false distinctions, invalid forms/values and duplicate
+fields with equal values. Diagnostics retain exact first/second physical
+occurrences. Selected-DIE isolation and a 100,001-attribute scope check full-scope
+uniqueness, late conflicts, bounded stepping and unavailable partial views.
+Failed initialization leaves prior state intact. The allocation/I/O-free cursor
+can be discarded at any stage without retaining resource ownership.
+
+Native composition checks each selected field against independently decoded
+source coordinates and raw forms. GCC composition inspected 12,853/136/5/13 DIEs
+in the harness/C executable/DSO/C++ executable respectively; Clang sanitizer
+composition inspected 10,472/88/5/13. The C++ fixture had three subprogram and
+three variable records and one true declaration flag in both configurations.
+These are tag/flag observations, not counts of validated definitions or storage
+locations. Existing reference, string and separate ELF/libelf checks remain.
+The native retained-file construction allowance remains 2 MiB; this is not a
+production index/cache measurement or RSS bound.
+
+`entities-tested-files.json`, `entities-tested.patch`, captured inputs and
+`entities-environment.txt` identify the compiled scope. Validated relationships,
+qualified names, the supported signature grammar, semantic inline interpretation,
+frontend evidence ownership, production sizing and SE06/F07 acceptance remain
+outstanding. These local configurations do not qualify other producers, remote
+backends or physical targets.
+
+
+All checks above passed (exit 0), as did normal `make`
+(`entities-normal-make`). All 269 captured compiled inputs remained unchanged.
+Local link checks covered 246 references with no errors; whitespace checks
+passed. These are local host results for this step. The preceding commit's
+reported hosted result does not establish hosted CI for these new changes,
+physical validation or maintainer acceptance of SE06/F07.
+
+
+## Scoped DWARF relationship links — 2026-11-20
+
+Direct relationship preparation now keeps a unique raw specification, origin or
+namespace extension reference separate from target-unit selection and exact DIE
+binding. Completed links retain independent source/target identities, unit kinds
+and versions, source attributes, abbreviation coordinates and target parent
+provenance. Missing fields/dependencies, conflicting fields, malformed classes,
+range errors, unsupported profiles, tag mismatches and self-cycles remain distinct.
+This does not establish graph acyclicity, inheritance, language equivalence,
+relocation correspondence or live authority.
+
+Local Linux x86-64 evidence is under ignored `build/se06-evidence-20261120/`,
+using the `relations-` prefix. Compiler/tool versions, the 276 captured inputs and
+the checked patch are retained with the environment, input hashes and input copies.
+
+| Check | Command / evidence |
+|---|---|
+| Focused sources, dependencies and native composition | `make BUILD_DIR=build/se06-relations-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-relations test-symbol-elf-native`; `relations-final-focused`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-relations-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `relations-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-relations-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-relations test-symbol-elf-native`; `relations-sanitize`. |
+| Static analysis | `make analyze`, 63 production source files; `relations-analysis`. |
+
+Authored scoped views cover each unit-relative reference form, indirect effective
+forms, section-relative cross-unit selection, missing and duplicate fields,
+empty versus unavailable inventories, unavailable or mismatched trees, malformed
+classes/operands, exact boundaries, mismatched tags and self-cycles. They preserve
+failed outputs and prior state on invalid initialization. A 100,001-attribute
+scope has a late duplicate. A two-record cycle remains two separate direct links;
+these cases explicitly leave whole-path acyclicity to the subsequent traversal.
+The allocation/I/O-free primitive borrows its complete scopes and outer-job
+accounting, cancellation and revisions.
+
+The maintained C++ fixture has out-of-line methods, static data, inline calls,
+overloads, duplicate file statics and duplicate source basenames. Both binaries
+run successfully before native inspection. Each DWARF version has three units,
+82 DIEs, ten specification links and sixteen standard origin links, with zero
+unresolved relationship dependencies in the tested GCC configurations. DWARF 4
+has one variable-to-member specification inside an aggregate; DWARF 5 uses a
+variable-tag declaration. Cross-version authored cases establish that the target's
+version, not the source's version, selects the member exception.
+
+The first native relationship check failed on a GNU call-site record in the
+DWARF 4 fixture (`relations-focused`, exit 2). The original log is retained.
+The standard inline-origin tag rule had been applied to an extension that uses
+that attribute for call-origin metadata. GNU's [emission rules](https://gnu.googlesource.com/gcc/+/refs/heads/master/gcc/dwarf2out.cc)
+and the retained `readelf --debug-dump=info` outputs identify this reuse.
+The corrected profile preserves the raw reference and reports unsupported
+semantics. Missing dependencies and unsupported coverage have separate counters;
+fixture assertions permit only the specifically identified older GNU call-site
+records as unsupported. Four such records occur in the DWARF 4 fixture, and none
+in the DWARF 5 fixture. Standard-link target assertions remain enforced.
+
+GCC harness composition additionally bound 2,497 standard origin links;
+Clang sanitizer harness composition bound 389. Namespace extension links have
+authored-view coverage but zero emitted native examples in these fixtures.
+Separate ELF/libelf, physical-reference and string checks remain. The native
+retained-file account remains 2 MiB; it is not production index/cache sizing or
+an RSS limit. Broader producer/target qualification, inheritance and cycle
+traversal, qualified names/signatures, frontend evidence/publication, SE06/F07
+acceptance and physical validation remain outstanding.
+
+All checks above passed (exit 0), followed by normal `make`
+(`relations-normal-make`). All 276 captured compiled inputs remained unchanged.
+Local link checks covered 248 references with no errors; whitespace checks
+passed. These are local host results, not hosted CI, physical qualification or
+maintainer acceptance of SE06/F07.
+
+
+## Bounded DWARF relationship traversal — 2026-11-20
+
+Reachable specification, origin and namespace-extension traversal now validates
+all selected direct fields and links before exposing a graph. Iterative visits
+distinguish active-path cycles from completed shared targets and retain every
+physical record and direct edge. Source dependencies are explicit; changed
+versions, abbreviation context or parent provenance cannot silently replace a
+captured target. Failures retain available raw source/field diagnostics without
+a successful graph prefix. This does not yet select inherited fields or names.
+
+Local Linux x86-64 evidence is under ignored `build/se06-evidence-20261120/`,
+using the `graph-` prefix. The captured environment, patch, input copies and
+`graph-tested-files.json` identify 279 compiled inputs.
+
+| Check | Command / evidence |
+|---|---|
+| Focused traversal and native composition | `make BUILD_DIR=build/se06-graph-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-graph test-symbol-elf-native`; `graph-final-focused`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-graph-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `graph-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-graph-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-graph test-symbol-elf-native`; `graph-sanitize`. |
+| Static analysis | `make analyze`, 64 production source files; `graph-analysis`. |
+
+Authored scoped views exercise shared diamonds, mixed-link cycles of one through
+eight records, a cycle after a completed sibling, namespace chains, exact
+workspace exhaustion and rejected partial views. Cross-unit source/target
+supplies distinguish unavailable dependencies from invalid requests, preserving
+pending state when source context disagrees. Unsupported vendor tags, malformed
+reference classes and missing target boundaries retain distinct diagnostics.
+A 1,001-record chain advances in single-action slices without recursion. A
+1,001-attribute scope rejects a late duplicate before requesting any target.
+
+Native composition uses actual retained-file/unit/abbreviation/form outputs.
+The maintained DWARF 4 C++ fixture produced 38 rooted graphs with 62 node visits;
+DWARF 5 produced 39 with 63. All these scopes completed without missing
+dependencies or unsupported relationship semantics. The DWARF 4 member-tag
+static declaration participates when reached by its defining variable; it is not
+an independent data-tag root. GCC harness composition produced 2,321 rooted
+graphs with 3,347 node visits; Clang sanitizer composition produced 1,705 with
+1,928. Visits across independent rooted graphs are not distinct-record totals.
+Separate direct-link, text and ELF/libelf checks remain enforced.
+
+The harness accounts its 64-node workspace within the unchanged 2 MiB
+retained-file construction allowance and releases that reservation. This is a
+test configuration, not a production capacity or RSS bound. Linear visited-node
+lookup can require quadratic total work; bounded slices do not establish end-to-end
+latency. SE10 measurements must include actual graph state, unused capacity,
+contention, cancellation and responsiveness. Production sizing, attribute
+inheritance, qualified names/signatures, type/lexical graph validation,
+relocation correspondence, frontend evidence/publication, SE06/F07 acceptance
+and physical target qualification remain outstanding.
+
+All checks above passed (exit 0), as did normal `make` (`graph-normal-make`).
+All 279 captured compiled inputs remained unchanged. Local link checks covered
+252 references with no errors; whitespace checks passed. These are local host
+results for this step, not hosted CI, physical validation or maintainer
+acceptance of SE06/F07.
+
+
+## Inherited DWARF attribute owners — 2026-11-20
+
+Bounded owner selection now walks a completed relationship graph for the six
+supported descriptive fields. It keeps direct-field precedence separate from
+attribute interpretation, follows every required missing-field path, and retains
+the actual owner unit and field coordinates. Shared paths yield one physical
+owner; distinct owners remain multiple even if their raw values agree. Missing
+dependencies and conflicts expose no completed candidate prefix. Flags, runtime
+locations, semantic value agreement and qualified names remain separate work.
+
+Local Linux x86-64 evidence is retained under ignored
+`build/se06-evidence-20261120/`, using the `inherit-` prefix. Authored scoped views
+construct completed graphs before selecting fields. They cover shared diamonds,
+multiple equal-valued owners, direct-field precedence, absence, duplicate fields,
+namespace extensions, unchanged invalid requests and missing dependencies after
+a candidate. A 513-record chain advances in single-action slices without
+recursion. Cross-unit declaration-file selection retains the owner unit rather
+than reusing the selected root's file-number context. All other selected fields
+remain unsupported; raw value classes are intentionally not interpreted here.
+
+The first native composition run failed on a DWARF 4 info contribution
+(`inherit-native-focused`, exit 2). Its header cannot distinguish compilation
+from partial units before root decoding. The selector had incorrectly required
+an exact header/root kind match. The corrected profile permits that specific
+DWARF 4 refinement; authored compilation/partial cases and both actual C++
+fixtures pass. Mismatched DWARF 5 and type-unit kinds remain rejected. The
+original failure log is retained, and existing native assertions remain enforced.
+
+Initial full static analysis also failed (`inherit-analysis`, exit 2), reporting
+a potential out-of-bounds edge index in private traversal state. The normal
+end-of-edges equality check did not establish the full array bound. Explicit
+edge and scan range guards now reject invalid indices; fault cases inject
+one-over and maximum edge indices and a one-over scan index. No analyzer warning
+is suppressed. The original compiled scope and logs are retained separately
+from the corrected tree's verification.
+
+Native composition selects all six fields over every completed graph, checks
+each owner against the exact decoded attribute and resolves selected name/linkage
+fields through the retained-text provider. The maintained DWARF 4 fixture has
+228 queries, 212 owner selections and 96 selections owned by another record;
+DWARF 5 has 234, 218 and 97 respectively. These are selection observations, not
+distinct-record totals, runtime indirections or proof of equivalent names.
+Namespace extensions have authored coverage but no emitted examples in these
+native fixtures. Earlier graph, direct-link, reference, text and ELF/libelf
+checks remain enforced.
+
+The harness accounts and releases its 64-slot inherited workspace alongside the
+64-node graph workspace within the unchanged 2 MiB construction allowance.
+Those capacities are test-specific; they establish neither production sizing
+nor RSS limits. Queue and edge lookup can require quadratic total work, despite
+bounded slices. SE10 must measure the actual construction, dependency and
+publication peaks and responsiveness. Semantic field agreement, definition roles,
+qualified names/signatures, inline interpretation, native line tables,
+relocation correspondence, independent frontend evidence/publication, SE06/F07
+acceptance and physical qualification remain outstanding.
+
+The original fresh fortified baseline passed with all 282 captured inputs
+unchanged (`inherit-test-ci`, exit 0). Its sanitizer run also passed
+(`inherit-sanitize`, exit 0), while the static-analysis failure above remained
+unresolved in that tree. The corrected source changes only `inherit.c` and its
+unit test within that captured compiled scope. The final environment, patch,
+input copies and `inherit-final-tested-files.json` identify the corrected
+282-input tree independently.
+
+| Corrected-tree check | Command / evidence |
+|---|---|
+| Focused owner selection and native composition | `make BUILD_DIR=build/se06-inherit-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-inherit test-symbol-elf-native`; `inherit-fixed-focused`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-inherit-final-ci-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `inherit-final-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-inherit-final-sanitize-20261120 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-inherit test-symbol-elf-native`; `inherit-final-sanitize`. |
+| Static analysis | `make analyze`, 65 production source files; `inherit-final-analysis`. |
+
+All corrected-tree checks above passed (exit 0), as did normal `make`
+(`inherit-final-normal-make`). All 282 final captured compiled inputs remained
+unchanged. Local link checks covered 255 references with no errors; whitespace
+checks passed. These are local host results for this step, not hosted CI,
+physical validation or maintainer acceptance of SE06/F07.
+
+
+## Inherited DWARF text agreement — 2026-11-21
+
+Implemented the [composed inherited-text provider](architecture.md#inherited-dwarf-text-agreement-se06-partial)
+and bounded retained-string byte ordering. The provider keeps all physical owners
+when their full selected name/linkage values agree. It preserves source-unit,
+root, attribute, string and indexed-table dependencies in parent-owned local
+facts while the original captured scopes remain pinned. No canonical identity,
+qualified context or independent frontend evidence follows from byte agreement.
+
+Authored composition covers both byte orders, DWARF 4/5 and 32/64 formats,
+equal-valued distinct owners, disagreement, empty/absent attributes, duplicate
+fields, unsupported supplementary values, invalid supplies, missing dependencies
+and allocation failures throughout nested construction. A DWARF32 definition's
+cross-unit indexed name resolves through a DWARF64 owner's distinct base and
+contribution; its retained provenance identifies that owner rather than the
+selected root. Destruction at each successive interruption point returns the
+construction account to its baseline. Missing dependencies after an earlier
+candidate expose no completed prefix.
+
+String ordering checks complete values beyond presentation limits, including
+100,001-byte shared prefixes, high bytes, empty strings and alternating slices.
+Wrapped comparisons enforce the combined 64 KiB inspection checkpoint. Read
+faults cover EINTR, short transfers, EOF and EIO; descriptor checks reject O_PATH
+and missing close-on-exec without taking ownership. Allocation and exact-budget
+failures release all parent/reader storage. Prior foundational assertions remain.
+
+The first native run failed at an existing text-provider assertion
+(`names-native-composition`, exit 2). Added diagnostics confirmed resource
+exhaustion (`names-native-diagnostic`, exit 2): the self-inspected harness retained
+2,069,256 bytes of its 2,097,152-byte allowance before another text-reader
+allocation. Its linked decoder metadata grew with the new components. The
+explicit test-only allowance is now 4 MiB; production ceilings are unchanged,
+exact-budget unit tests remain, and every operation still releases its charges.
+Native composition then passed (`names-complete-focused`, exit 0), retaining the
+original assertions and both maintained C++ fixtures. This is harness capacity,
+not SE10 production sizing or an RSS guarantee.
+
+Verification artifacts are retained under `build/se06-evidence-20261121/`.
+The original frozen tree passed the fresh fortified baseline (`names-test-ci`),
+focused ASan/UBSan (`names-sanitize`) and complete static analysis
+(`names-analysis`, 67 production files), all exit 0. All 303 captured inputs in
+`names-tested-files.json` remained unchanged; `names-inputs/` retains their bytes.
+Development logs are also preserved under `build/se06-evidence-20261120/names-*`.
+
+During review, an added descriptor regression exposed a failure-classification
+defect: direct-string or indexed-table reader rejection could be reported as
+unsupported metadata (`names-reader-regression`, exit 1). The composed provider
+now distinguishes that operational failure from unsupported DWARF constructs.
+The corrected O_PATH and missing-close-on-exec cases preserve raw nested
+reader diagnostics and borrowed ownership. Partial-unit composition now also
+covers the DWARF 4 ambiguous-header refinement and DWARF 5 explicit partial kind.
+
+The final focused checks passed (`names-final-focused`, exit 0). The corrected
+303-input tree is captured independently in `names-final-tested-files.json` and
+`names-final-inputs/`, with environment and patch alongside. All final-tree
+checks below passed (exit 0), and all 303 captured inputs remained unchanged.
+
+| Final-tree check | Command / evidence |
+|---|---|
+| Focused components and native composition | `make BUILD_DIR=build/se06-names-focused-20261120 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-graph test-symbol-inherit test-symbol-string-order test-symbol-inherited-text test-symbol-elf-native`; `names-final-focused`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-names-final-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `names-final-test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-names-final-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-graph test-symbol-inherit test-symbol-string-order test-symbol-inherited-text test-symbol-elf-native`; `names-final-sanitize`. |
+| Static analysis | `make analyze`, 67 production source files; `names-final-analysis`. |
+
+Normal `make` also passed (`names-final-normal-make`, exit 0). Final local link
+checks covered 209 internal references with no errors, and whitespace checks
+passed. These are local host results; hosted CI and physical qualification of
+this step have not been performed.
+
+The scope remains partial SE06: definition roles, qualified contexts/names,
+signatures, inline interpretation,
+frontend evidence/publication, production sizing and SE06/F07 acceptance remain
+outstanding. Local host checks do not establish hosted CI or physical validation.
+
+
+## Declaration-context anchors — 2026-11-21
+
+Implemented the [declaration-context cursor](architecture.md#declaration-context-anchors-se06-partial)
+with separate physical anchors for each terminal specification/origin/namespace
+path. Direct name ownership does not select declaration context. Parent and
+unit-root coordinates, unit format/version and abbreviation context remain
+explicit; shared terminals are reused without merging distinct records.
+
+Authored cases cover out-of-line method/specification context, inline callee
+versus caller scope, namespace extensions, distinct terminals sharing a parent,
+shared diamonds, unit boundaries, cross-unit DWARF32/DWARF64 provenance and a
+512-record graph with 256 anchors in single-action slices. Negative cases retain
+invalid requests, reject incomplete graphs/unknown relation bits, bound progress
+and expose no result after a missing source dependency following an earlier
+anchor. A lexical parent returning to an earlier relation record remains visible:
+recursive mixed-cycle validation belongs to qualified-context construction.
+
+Native composition checks every completed graph's anchors against actual decoded
+DIE parents and unit roots, retaining prior name/reference/ELF assertions and
+both maintained DWARF 4/5 C++ fixtures. Cursor and 64-slot workspace storage are
+reserved and released within the unchanged 4 MiB test allowance. No production
+sizing or runtime eligibility is established.
+
+Preflight static analysis identified adjacent convertible integer parameters and
+a signed shift-count operand. The parent-context helper now takes its unit
+explicitly, and mask construction uses unsigned operands. The diagnostics remain
+in `preflight-analysis` and `typed-analysis`; corrected `unsigned-analysis`
+passed (exit 0), without new suppressions. Focused component/native composition
+passed (`verified-focused`, exit 0).
+
+Evidence is under `build/se06-context-evidence-20261121/`. The environment,
+`tested-files.json`, retained `inputs/` and patch identify 306 frozen
+source/header/test/build inputs. All 306 remained unchanged throughout the
+complete fortified baseline, sanitizer and production-analysis checks below;
+all passed (exit 0). Final review wrapped one expression; preprocessed tokens and
+the resulting debug-stripped object match the actual fortified baseline object
+(`format-equivalence`). Post-review focused component/native checks also passed.
+`final-files.json` identifies that final source tree.
+
+| Check | Command / evidence |
+|---|---|
+| Focused component and native composition | `make BUILD_DIR=build/se06-context-focused-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-context test-symbol-elf-native`; `verified-focused` and `post-review-focused`. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-context-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci`. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-context-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-context test-symbol-elf-native`; `sanitize`. |
+| Static analysis | `make analyze`, 68 production source files; `analysis`. |
+
+Normal `make` passed (`normal-make`, exit 0); final checks covered 212 internal
+references with no errors, and whitespace checks passed. These host results are
+separate from hosted CI, physical validation and SE06/F07 acceptance.
+
+The planned v0.3.0 merge/release gate now requires the same fresh, applicable
+functional validation on STM32/ARM, ESP32/Xtensa and ESP32/RISC-V, including
+previously validated functionality and native regression. This records the
+maintainer's acceptance requirement, not performed hardware evidence. Physical
+results, subsystem/consumer acceptance, merge and release remain pending.
+
+
+## Recursive declaration-context graph — 2026-11-21
+
+Implemented the [recursive context dependency graph](architecture.md#recursive-declaration-context-graph-se06-partial).
+It composes retained successful relationship and anchor views, rejects mixed
+relationship/lexical cycles and conflicting captures, and reuses completed
+physical parents. Each terminal derivation remains present. Unit boundaries are
+explicit; failure exposes no completed graph prefix.
+
+Authored cases cover shared parents, direct and multi-hop mixed cycles,
+cross-unit DWARF32/DWARF64 cycles, missing dependencies, arena exhaustion,
+invalid supplies and a 512-parent chain in single-action slices. False unit
+boundaries, inconsistent root coordinates, missing headers and abbreviation
+contradictions are rejected. Native composition checks every completed graph's
+recursive parent edges and typed boundaries within the unchanged 4 MiB harness
+allowance, retaining all earlier inheritance/text/reference/ELF assertions.
+
+Stronger anchor validation changed an early conflict fixture's outcome: its
+internally contradictory abbreviation capture is now rejected before shared-node
+lookup (`anchor-validation`, exit 2). The corrected conflict fixture supplies two
+internally consistent captures of a shared parent's ancestry; the disagreement
+is detected during reuse. An intermediate fixture used a namespace tag for a
+function reference target and failed the existing relationship assertion
+(`anchor-corrections`, exit 2). The corrected fixture and added invalid-anchor
+cases passed together with native composition (`anchor-corrections-final`, exit 0).
+No assertion or production validation was removed.
+
+Evidence is under `build/se06-scope-evidence-20261121/`. The initial 309-input
+snapshot passed the complete fortified baseline, sanitizers and 69-file analysis;
+all inputs remained unchanged during those checks. Subsequent review found that
+a rejected later anchor could report the first anchor's position. The isolated
+`diagnostic-regression` failed on that coordinate assertion (exit 1), while the
+corrected draft passed (`diagnostic-corrected`, exit 0). Rejection itself remained
+fail-closed. Final source now reports the rejected terminal and anchor ordinal;
+unrelated failure coordinates use an explicit unavailable sentinel.
+
+`final/` retains a new environment, `inputs/`, `tested-files.json`, patch and logs
+for the corrected 309-input tree. All final-tree checks below passed (exit 0),
+and all 309 frozen inputs remained unchanged throughout. The initial baseline is
+not substituted for these corrected-tree checks.
+
+| Check | Command / evidence |
+|---|---|
+| Focused component and native composition | `make BUILD_DIR=build/se06-scope-focused-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-scope-graph test-symbol-elf-native`; `final-focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-scope-final-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `final/test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-scope-final-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-scope-graph test-symbol-elf-native`; `final/sanitize`, exit 0. |
+| Static analysis | `make analyze`, 69 production source files; `final/analysis`, exit 0. |
+
+Normal `make` passed (`final/normal-make`, exit 0). Final documentation checks
+covered 215 internal references without errors; whitespace checks passed.
+
+These are local host checks, separate from hosted CI, physical qualification and
+SE06/F07 acceptance. Qualified-name construction/agreement, definition roles,
+signatures, inline interpretation, frontend evidence/publication and production
+sizing remain unfinished. No debugger operation is added by this component.
+
+
+## Language and inline constants — 2026-11-21
+
+Implemented [direct constant interpretation](architecture.md#language-and-inline-constants-se06-partial)
+for unit-root language and subprogram inline attributes. Complete uniqueness
+precedes value interpretation. Fixed-width/LEB and direct/indirect implicit
+constants retain their original provenance, while missing fields, equal
+duplicates, malformed classes, unresolved schemas and wider unsupported values
+remain distinct outcomes. Language-family and inline-code helpers do not
+establish full qualified names, definition roles or emitted locations.
+
+The initial native composition rejected a compiler-generated direct implicit
+constant (`focused` and `diagnosed-focused`, exit 2). Its DIE correctly had no
+inline numeric payload; the value belonged to the abbreviation table. The new
+interpreter now requests the exact retained table and validates the owning code,
+tag, children flag and attribute position before adopting the separate value.
+The structural decoder and its zero-footprint representation were preserved.
+Corrected focused/native checks passed (`schema-focused`,
+`schema-negative-focused`, `indirect-focused` and `final-focused`, exit 0).
+
+Maintained cases cover endian/DWARF 4/5 framing, integer boundaries and signedness,
+wrong classes, missing/unknown values, late duplicates, direct schema ownership,
+wrong-table request preservation, explicit missing dependencies, negative/wider
+implicit constants and single-action traversal of 512 abbreviation entries.
+Zero-footprint duplicates sharing a byte offset remain distinct physical
+attributes. An indirect implicit operand is validated through the form decoder
+and remains separate from a direct schema value.
+
+Native composition checks every unit root's language and every subprogram's
+inline field against the actual decoded records and retained abbreviation table,
+including both DWARF 4/5 C++ fixtures. New cursor state uses the unchanged 4 MiB
+harness construction allowance; existing decoded arrays remain charged once.
+All earlier entry/reference/text/context/ELF assertions remain enforced.
+
+Language-code recognition was checked against the official
+[DWARF language registry](https://dwarfstd.org/languages.html) on November 21,
+2026; the inline interpretation follows
+[DWARF 5, sections 3.3.8 and 7.16](https://dwarfstd.org/doc/DWARF5.pdf).
+These identify a bounded interpretation profile, not general C++ semantics or
+universal producer/runtime compatibility.
+
+Evidence is under `build/se06-constants-evidence-20261121/`. Environment,
+`tested-files.json`, retained `inputs/`, patch and complete logs identify 312
+frozen source/header/test/build inputs. Sanitizers and production analysis passed
+(exit 0). The first complete baseline stopped at the existing tmux keybinding
+assertion in `tests/integration/test_keybinds_tui.c:70` (`test-ci`, exit 2): an
+expected action label was absent from the current terminal snapshot. Direct
+keybinding coverage had passed earlier in that run. The unchanged focused tmux
+suite passed in isolation (`keybinds-reproduction`, exit 0), as did an isolated
+copy adding diagnostics (`keybinds-diagnostic`, exit 0). The original failure is
+retained; its cause has not been established. Three further diagnostic runs also
+passed (`keybinds-observation-1..3`, exit 0), retaining the original assertion and
+adding observation only. No tracked test or application code changed during this
+investigation. The subsequent fresh complete baseline passed on the same frozen
+tree (`final-test-ci`, exit 0); all 312 inputs remained unchanged. The earlier
+intermittent failure remains an unresolved observation, not a diagnosed or fixed
+defect. Isolated passes did not substitute for the full rerun.
+
+| Check | Command / evidence |
+|---|---|
+| Focused components and native composition | `make BUILD_DIR=build/se06-constants-focused-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-constants test-symbol-elf-native`; `final-focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-constants-final-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `final-test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-constants-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-constants test-symbol-elf-native`; `sanitize`, exit 0. |
+| Static analysis | `make analyze`, 70 production source files; `analysis`, exit 0. |
+
+Normal `make` passed (`normal-make`, exit 0), and final checks covered 217
+internal references without errors. Whitespace checks passed.
+
+No target/debugger operation is added. These host checks do not establish hosted
+CI, physical qualification, production sizing or SE06/F07 acceptance. Full
+qualified naming, definition roles, signatures, inline-instance interpretation
+and consumer integration remain unfinished.
+
+
+## Name sequence comparison — 2026-11-21
+
+Implemented [name sequence comparison](architecture.md#name-sequence-comparison-se06-partial)
+over complete retained string spans. Ordering considers the entire joined byte
+value rather than component boundaries. All component geometry and the derived
+length are examined before a result. Physical records, contexts and validation
+provenance remain separate from byte equality.
+
+Protected ELF fixtures use the actual section/string readers, retaining their
+completed spans before retiring child scratch. Tests cover differently segmented
+equal names, embedded separators, template/conversion spellings, empty values,
+prefixes, case, high bytes, distinct Unicode byte sequences and names crossing
+64 KiB windows. Thirty-two deterministic reference cases compare independently
+assembled strings and flattened equivalents. Instrumentation bounds comparison
+and reads; repeated EINTR does not advance the progress counter.
+
+Allocation fault injection, one-under budgets and replacement peaks preserve
+older valid results and restore owned charges. Discard at successive step
+boundaries preserves borrowed descriptors. Invalid later components prevent
+early-difference publication. EOF, short reads, I/O/resource errors, O_PATH and
+missing close-on-exec remain explicit. Synthetic geometry tests derived-length
+overflow before file access; no enormous backing file was created or decoded.
+Read resource failures retain their resource class; derived overflow does not
+mislabel valid source metadata as malformed.
+
+The keybinding TUI lookup that previously failed intermittently now emits the
+action label, selection, dimensions and screen when its original predicate is
+false. It uses the same lookup and failure condition, with no added wait or
+input/settling change. The earlier observation remains
+[unresolved](#language-and-inline-constants--2026-11-21); diagnostic context is not
+a claimed root-cause fix.
+
+Focused comparator/keybinding checks passed (`verified-focused`, exit 0).
+Evidence is under `build/se06-name-order-evidence-20261121/`: environment,
+`tested-files.json`, retained `inputs/`, patch and full logs identify 315 frozen
+source/header/test/build inputs. All checks below passed (exit 0), and all 315
+frozen inputs remained unchanged throughout.
+
+| Check | Command / evidence |
+|---|---|
+| Focused components and TUI | `make BUILD_DIR=build/se06-name-order-focused-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-name-order test-keybinds`; `verified-focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-name-order-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-name-order-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-name-order`; `sanitize`, exit 0. |
+| Static analysis | `make analyze`, 71 production source files; `analysis`, exit 0. |
+
+Normal `make` passed (`normal-make`, exit 0). Documentation checks covered 221
+internal references without errors, and whitespace checks passed.
+
+These are local host checks, separate from hosted CI and physical qualification.
+The component introduces no debugger/target access. It does not establish a
+complete language-specific qualified name, signature, definition role, runtime
+binding or SE06/F07 acceptance.
+
+## Qualified metadata recipes — 2026-11-21
+
+Implemented the [bounded qualified-metadata coordinator](architecture.md#qualified-metadata-recipes-se06-partial)
+over complete declaration-context graphs, inherited-text proofs and direct
+language constants. Every name owner, context derivation and language fact remains
+retained. Different component boundaries can establish equal complete bytes;
+physical records remain distinct. Supported C unit boundaries and named C++
+namespace/class/struct/union contexts yield metadata recipes. Unnamed records,
+unknown languages and unsupported/local contexts remain explicit outcomes.
+No canonical C++ expression, definition/nonlocal classification or runtime claim
+follows from a successful recipe.
+
+Protected ELF/string fixtures and authored completed scope proofs cover nested
+names, equal/different prefixes, shared parents, multiple inherited owners,
+selected/owner-unit differences, empty names and unsupported profiles. Fault
+injection covers constructor and transient comparator allocations, replacement
+peaks, wrong source identities, invalid later owner facts, typed child failures,
+EOF and I/O/resource errors. Thirty-two interrupted reads preserve the progress
+counter while stalled. Discard at every successive step through completion
+returns owned charges without closing the borrowed descriptor. A 512-level chain
+completes iteratively; each step performs at most one read and each byte comparison
+inspects at most 32 KiB per operand.
+
+The native harness composes the actual context, inherited-text and language
+interpreters over retained compiler-produced metadata, preserving every original
+source through discard. Completed owner facts are adopted before child scratch
+is retired. The existing 4 MiB construction allowance is unchanged. The focused
+GCC build reported 2,056 ready recipes, no unnamed selections and 1,402 unavailable
+profiles; the Clang sanitizer build reported 1,171 ready, 374 unnamed and 1,107
+unavailable. The harness inspects its own compiler-produced metadata as well as
+fixtures, so these are observations of different inputs, not equivalent-corpus
+comparisons or production sizing measurements. Both require successful recipes
+and reject malformed, resource or operational outcomes.
+
+Evidence is retained under `build/se06-qualified-evidence-20261121/`, including
+environment and preliminary checks. A header-alignment correction followed the
+initial passing baseline; `final/` retains the final complete logs/exit statuses,
+input patch, copied compiled inputs and their SHA-256 manifest. Each snapshot
+contains 318 files: Makefile and all source, header and test inputs. Final checks
+use the unchanged final snapshot.
+
+| Check | Command and recorded result |
+|---|---|
+| Focused components/native composition | `make BUILD_DIR=build/se06-qualified-final-focused-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-qualified test-symbol-elf-native`; `focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-qualified-final-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-qualified-final-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-qualified test-symbol-elf-native`; `sanitize`, exit 0. |
+| Static analysis | `make analyze`, 72 production source files; `analysis`, exit 0. |
+| Fortified test compilation | All `tests/unit/*.c`, `tests/integration/*.c` and `tests/support/*.c` object targets with `BUILD_DIR=build/se06-qualified-final-static-tests-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3`; `test-compilation`, exit 0. |
+
+Normal `make` passed (`normal-make`, exit 0). Documentation checks covered 223
+internal references without errors; whitespace checks passed. All 318 frozen
+compiled inputs remained unchanged through the final checks.
+
+These are local host results, distinct from hosted CI, physical qualification,
+maintainer acceptance and production sizing. The prior intermittent keybinding
+snapshot failure remains [unresolved historical evidence](#language-and-inline-constants--2026-11-21);
+subsequent passing runs do not establish its cause or a fix. Definition roles,
+signatures, inline interpretation, frontend evidence/publication and the remaining
+consumer gates are still required before SE06/F07 acceptance. Fresh comparable
+STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional validation remains required
+before the subsystem merge and planned v0.3.0 release.
+
+## Physical inline ancestry — 2026-11-21
+
+Implemented the [physical inline-ancestry cursor](architecture.md#physical-inline-ancestry-se06-partial)
+over complete retained unit/tree views. It records the nearest physical abstract
+root and concrete-inline marker independently, retaining every examined
+subprogram's direct selection and constant/abbreviation provenance. Nonzero
+standard inline codes, including `declared_not_inlined`, establish abstract roots;
+zero or absence does not reset an enclosing root. Specification/origin references
+do not replace physical ancestry. These are metadata claims, without executable
+ranges, concrete runtime existence, definition/nonlocal roles or action authority.
+
+Authored completed views cover standard/unknown codes, nested roots and markers,
+absent/zero values, a sibling abstract-origin reference, a 512-level parent chain,
+DWARF 4 compilation/partial root-kind compatibility, malformed/duplicate constants,
+missing/wrong schemas, capacity exhaustion, invalid parents and checked count
+boundaries. Invalid initialization/step/schema requests preserve existing state.
+Failure diagnostics retain exact physical selection and any validated numeric
+value without treating an unknown integer as a supported inline code. Failed or
+pending operations expose no successful view.
+
+The native harness compares every result with an independent walk of decoded
+parent links, attributes and abbreviation values. Existing assertions and its
+4 MiB construction allowance remain unchanged. Focused GCC composition checked
+21,777 records: 1,155 selections had an abstract root and 5,973 had a concrete-inline
+marker. Clang sanitizer composition checked 18,859 records, with 661 and 730
+respectively. These are per-query observations, not unique instance counts or
+comparisons of equivalent corpora: the harness also inspects its own different
+compiler-produced metadata. They do not select production limits or qualify a
+runtime backend.
+
+Evidence is retained under `build/se06-inline-evidence-20261121/`, including
+environment, logs/exit statuses, input patch, copied inputs and their SHA-256
+manifest. The final snapshot contains 321 compiled inputs: Makefile and all
+source, header and test files.
+
+| Check | Command and recorded result |
+|---|---|
+| Focused components/native composition | `make BUILD_DIR=build/se06-inline-focused-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-inline-scope test-symbol-elf-native`; `final-focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-inline-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-inline-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-inline-scope test-symbol-elf-native`; `sanitize`, exit 0. |
+| Static analysis | `make analyze`, 73 production source files; `analysis`, exit 0. |
+| Fortified test compilation | All `tests/unit/*.c`, `tests/integration/*.c` and `tests/support/*.c` object targets with `BUILD_DIR=build/se06-inline-static-tests-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3`; `test-compilation`, exit 0. |
+
+Normal `make` passed (`normal-make-final`, exit 0). Documentation checks covered
+225 internal references without errors; whitespace checks passed. All 321 frozen
+compiled inputs remained unchanged through the final checks. The first normal-build
+log completed linking, but its shell status recorder used a read-only shell name;
+the repeated normal build and corrected status recording passed.
+
+These are local host checks, separate from hosted CI, physical qualification,
+maintainer acceptance and production sizing. Direct roles, logical scope
+classification, signatures and concrete-inline detail enumeration remain SE06
+work. Source/range evidence, frontend publication and consumer safety retain
+separate gates. The earlier intermittent keybinding snapshot failure remains
+[unresolved historical evidence](#language-and-inline-constants--2026-11-21).
+Fresh comparable validation on STM32/ARM, ESP32/Xtensa and ESP32/RISC-V remains
+required before the subsystem merge and planned v0.3.0 release.
+
+
+## Direct roles and logical locality — 2026-11-21
+
+Implemented [direct declaration roles and logical locality](architecture.md#direct-roles-and-logical-locality-se06-partial)
+as independent metadata interpretations. The selected function/data record's own
+validated declaration flag determines its role; specification/origin references
+do not inherit that flag. Concrete-inline and other records remain separate.
+Definitions do not establish emitted code or storage.
+
+The locality cursor consumes complete retained context graphs, propagates named
+or anonymous namespace/class/structure/union scopes, and stops interpretation at
+known local function/inline/lexical/try/catch barriers. Unsupported outer scopes
+do not erase a proven local barrier. Required alternative contexts must agree;
+all physical graph paths remain available independently of the resulting value.
+There is no allocation, I/O, recursion, runtime resolution or target access.
+Caller-owned state and full slot capacity require accounting; production sizing
+remains an independent gate.
+
+Authored completed views cover every supported parent kind, local classes,
+anonymous scopes, shared-parent diamonds, conflicting alternatives, cycles,
+wrong identities/anchors/tags, missing completed nodes, count/capacity overflow,
+invalid requests and a 512-level chain. Restarting at every successive step
+preserves borrowed source records. Progress exhaustion before workspace
+initialization produces safe failure diagnostics. Role cases retain direct flags
+and references, including absent/explicit-false declarations, malformed values,
+duplicates, inline instances and other tags.
+
+Native composition uses actual relationship/context decoders and an independent
+fixed-point locality calculation. Focused GCC inspection reported 2,180 nonlocal
+and 1,491 local selections; Clang sanitizer inspection reported 1,652 nonlocal
+and 1,198 local selections. Neither reported unsupported parents in these inputs.
+The harness also inspects its own different compiler-produced metadata; these
+are per-query observations of different inputs, not equivalent-corpus comparisons
+or production sizing. Original assertions and the 4 MiB construction allowance
+remain unchanged.
+
+Evidence under `build/se06-locality-evidence-20261121/` retains environment,
+logs/statuses and preliminary checks. After an alignment-only correction,
+`final/` retains the repeated checks, tested patch, copied inputs and SHA-256
+manifest. The final snapshot contains 325 compiled inputs: Makefile and all source/header/test files.
+
+| Check | Command and recorded result |
+|---|---|
+| Focused components/native composition | `make BUILD_DIR=build/se06-locality-final-focused-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-roles test-symbol-locality test-symbol-entities test-symbol-elf-native`; `focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-locality-final-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-locality-final-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-roles test-symbol-locality test-symbol-entities test-symbol-elf-native`; `sanitize`, exit 0. |
+| Static analysis | `make analyze`, 74 production source files; `analysis`, exit 0. |
+| Fortified test compilation | All `tests/unit/*.c`, `tests/integration/*.c` and `tests/support/*.c` object targets with `BUILD_DIR=build/se06-locality-final-static-tests-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3`; `test-compilation`, exit 0. |
+
+Normal `make` passed (`normal-make`, exit 0). Documentation checks covered 227
+internal references without errors; whitespace checks passed. All 325 final
+compiled inputs remained unchanged through the final checks.
+
+These are local host results, separate from hosted CI, physical qualification,
+maintainer acceptance and production sizing. Signatures, concrete-inline detail
+enumeration and composed acceptance remain SE06 work. Source/ranges, frontend
+publication and consumer safety retain separate gates. The earlier intermittent
+keybinding snapshot failure remains [unresolved historical evidence](#language-and-inline-constants--2026-11-21).
+Fresh comparable STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional validation
+remains required before the subsystem merge and planned v0.3.0 release.
+
+
+## Ordered direct parameters — 2026-11-21
+
+Implemented the [direct parameter inventory](architecture.md#ordered-direct-parameters-se06-partial)
+over complete retained trees. It preserves each immediate formal or unspecified
+parameter's physical identity, order and direct field provenance, while excluding
+nested parameters. Interspersed unrelated entries do not end the scan. A completed
+direct scope is distinct from inherited signature completeness and known C
+prototype status. No allocation, I/O, recursion or target access is introduced.
+
+Authored tree views cover all supported callable tags, interspersed/nested
+entries, empty and zero-capacity scopes, repeated unspecified markers, direct
+type/reference facts, duplicate fields, malformed flags and invalid ancestry.
+Boundary cases include count/capacity arithmetic, invalid requests preserving
+state, failure getters preserving unavailable output and progress exhaustion
+without an active child. A 512-level nested scope scans iteratively. Restart at
+each successive step exposes a result only after complete scope capture.
+
+The native harness independently scans complete trees by immediate parent and
+checks every returned record's order, coordinates, kind and raw selections.
+Full cursor/arena charges are reserved and released within its unchanged 4 MiB
+construction allowance. Focused GCC composition reported 2,192 callable queries,
+4,505 formal records and 17 unspecified markers; Clang sanitizer composition
+reported 1,224 queries, 2,438 formal records and eight unspecified markers. These
+are per-query observations of different compiler-produced metadata, including
+the self-inspected harness, not equivalent-corpus comparisons or production sizing.
+
+Evidence under `build/se06-parameters-evidence-20261121/` retains environment,
+logs/statuses, input patch, copied compiled inputs and their SHA-256 manifest.
+The final snapshot contains 328 files: Makefile and all source/header/test inputs.
+
+| Check | Command and recorded result |
+|---|---|
+| Focused components/native composition | `make BUILD_DIR=build/se06-parameters-focused-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-parameters test-symbol-elf-native`; `focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-parameters-ci-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-parameters-sanitize-20261121 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-parameters test-symbol-elf-native`; `sanitize`, exit 0. |
+| Static analysis | `make analyze`, 75 production source files; `analysis`, exit 0. |
+| Fortified test compilation | All `tests/unit/*.c`, `tests/integration/*.c` and `tests/support/*.c` object targets with `BUILD_DIR=build/se06-parameters-static-tests-20261121 CPPFLAGS=-D_FORTIFY_SOURCE=3`; `test-compilation`, exit 0. |
+
+Normal `make` passed (`normal-make`, exit 0). Documentation checks covered 229
+internal references without errors; whitespace checks passed. All 328 frozen
+compiled inputs remained unchanged through the final checks.
+
+These are local host checks, separate from hosted CI, physical qualification,
+maintainer acceptance and production sizing. Inherited parameter reconciliation,
+callable/type interpretation, supported complete/partial signatures and bounded
+concrete-inline details remain SE06 work. Source/ranges, frontend publication
+and consumers retain independent gates. The earlier intermittent keybinding
+snapshot failure remains [unresolved historical evidence](#language-and-inline-constants--2026-11-21).
+Fresh comparable STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional validation
+remains required before the subsystem merge and planned v0.3.0 release.
+
+
+## Inherited flag presence — 2026-11-22
+
+Implemented the [semantic flag traversal](architecture.md#inherited-dwarf-flag-presence-se06-partial)
+for artificial, prototyped and lvalue/rvalue-reference attributes over completed
+relationship graphs. Missing fields and physical zero flags continue inheritance;
+nonzero flags retain each physical owner. Duplicate or malformed fields and
+inconsistent dependencies expose typed failure without a result prefix. The
+existing physical attribute-owner selector is unchanged.
+
+An earlier uncommitted draft incorrectly treated zero as a false override. It was
+rejected after checking DWARF 5 Section 7.5.4, and the corrected tests explicitly
+require zero-to-true inheritance. The rejected draft and finding remain under
+`build/se06-inherited-flag-draft/rejected-physical-zero-override/`; its earlier
+passing expectations are not evidence for the corrected implementation.
+
+Maintained tests cover missing/zero distinction, multiple owners, shared ancestry,
+all four fields, invalid effective forms, duplicates, incomplete graphs and
+inconsistent target coordinates. Wrong supplied context preserves the source
+request. Capacity/arithmetic rejection preserves prior state; progress exhaustion
+fails explicitly. A 512-node zero chain and restart at successive steps exercise
+bounded traversal. Native composition independently scans decoded attributes and
+relationships, including formal parameters, within its unchanged 4 MiB allowance.
+A supplementary sanitizer probe exercised a zero flag inheriting a nonzero
+foreign-unit owner; this case is now also included in the maintained unit target.
+
+Evidence directory: `build/se06-inherited-flag-evidence-20261122/`. It retains
+commands, environment, full logs/statuses, input patch, copied compiled inputs
+and SHA-256 manifest for 331 files. The initial analyzer run rejected a signed
+bitwise operand in the graph-mask check; explicit unsigned operands corrected it.
+The original snapshot and failed log are retained outside `final/`. Focused,
+sanitizer, analyzer and test-compilation checks passed on the corrected snapshot.
+
+The corrected full baseline stopped at the existing tmux keybinding assertion
+`tests/integration/test_keybinds_tui.c:619` (`final/test-ci`, exit 2). The retained
+preferences assign Ctrl+N to Quit (index 27), while Next control (index 28) is
+unset. `keybind-investigation/` contains that file, the unchanged focused rerun,
+and an isolated diagnostic copy retaining every assertion while recording the
+requested action and screens. Both reruns passed (exit 0); the diagnostic run
+clicked the expected Next control row and saved Next control=-14, Quit=0. The
+cause of the original failure remains unestablished. No tracked application or
+keybinding test changed, no assertion was relaxed, and isolated passes do not
+substitute for a complete baseline. The fresh complete rerun passed on the same
+331 frozen inputs (`final/verified-test-ci`, exit 0), including the unchanged tmux
+keybinding suite. This does not establish a cause or fix for the earlier failure.
+
+| Check | Command and recorded result |
+|---|---|
+| Focused components/native composition | `make BUILD_DIR=build/se06-inherited-flag-final-focused-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-inherit test-symbol-inherited-flag test-symbol-elf-native`; `final/focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-inherited-flag-verified-ci-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `final/verified-test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 make BUILD_DIR=build/se06-inherited-flag-final-sanitize-20261122 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-inherited-flag test-symbol-elf-native`; `final/sanitize`, exit 0. |
+| Static analysis | `make analyze`, 76 production sources; `final/analysis`, exit 0. |
+| Fortified test compilation | All `tests/unit/*.c`, `tests/integration/*.c` and `tests/support/*.c` object targets with `BUILD_DIR=build/se06-inherited-flag-final-static-tests-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3`; `final/test-compilation`, exit 0. |
+
+GCC native composition reported 34,652 flag queries, 2,680 found, 31,972 absent
+and 1,649 indirect owners; Clang sanitizer composition reported 22,328 queries,
+1,266 found, 21,062 absent and 245 indirect owners. These are observations of
+different compiler-produced metadata, including the self-inspected harness,
+not equivalent-corpus comparisons or production sizing.
+
+Normal `make` passed (`final/normal-make`, exit 0). Documentation checks covered
+232 internal references without errors; whitespace checks passed. All 331 frozen
+compiled inputs remained unchanged through the final checks.
+
+These checks do not establish language/tag applicability, implicit-object
+handling, method qualification, complete signatures, production sizing or
+SE06/F07 acceptance. Hosted CI and physical target validation remain separate.
+Inherited parameter reconciliation, supported signature recipes and bounded
+concrete-inline details remain SE06 work. The earlier intermittent keybinding
+snapshot failure remains [unresolved historical evidence](#language-and-inline-constants--2026-11-21).
+Fresh comparable STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional validation
+remains required before the subsystem merge and planned v0.3.0 release.
+
+
+## Inherited reference targets — 2026-11-22
+
+Implemented [type/object-pointer target resolution](architecture.md#inherited-dwarf-reference-targets-se06-partial)
+from exact physical owners. Each fact retains its owner selection, raw attribute,
+reference operand and physical target. Equal targets do not merge distinct owners;
+completed absence retains the captured graph and examined slots. Type equivalence,
+implicit-object semantics and complete signatures remain separate work.
+
+Authored views cover relative/absolute/type-signature references, indirect forms,
+foreign owner units, equal and distinct targets, missing dependencies, malformed
+classes, unsupported supplementary references and duplicate fields. A later
+ambiguous signature withholds the entire result after an earlier target resolved.
+Wrong target context or changed raw source preserves the pending request.
+Rejected replacement initialization preserves the completed state and both full
+arenas. Arithmetic/progress boundaries and restart at successive steps remain
+explicit. These models complement encoded decoder fixtures; they do not replace them.
+
+Native composition independently scans decoded attributes and relationships and
+checks all returned owner/target identities. It includes formal-parameter graphs
+as well as callable/data graphs. Fixture object pointers target formal children
+of their exact physical owners. Earlier ELF, context, qualified-name, locality,
+inline and flag assertions remain enabled. No target access is introduced.
+
+The first GCC native run exhausted the unchanged 4 MiB construction allowance in
+the test harness (`build/se06-inherited-reference-preflight-20261122/focused`, exit 2).
+A diagnostic run (`scope-diagnostic`, exit 2) recorded 4,100,208 bytes already
+charged, a further 114,264-byte scope buffer requested and nine retained inputs.
+Each input unnecessarily retained full 64-entry graph and anchor arenas.
+The harness now builds with those same capacities, then copies every completed
+record into fully charged compact ownership. Scratch and retained copies remain
+charged concurrently until transfer completes; cleanup releases the compact
+charge only after freeing its allocations. No fixture, assertion or ceiling was
+relaxed. The earlier fixed-buffer source remains in the ignored reference draft;
+the failure logs retain the observed allocation boundary.
+
+Focused composition passed after compaction (`compact-scopes` and
+`parameter-composition`, exit 0). The observed retained-scope peak was 20,336 owned
+bytes for the GCC corpus and 18,960 for the Clang sanitizer corpus, each with up to
+ten retained inputs. These are harness observations of different compiler-produced
+metadata, including self-inspection, not equivalent-corpus comparisons, RSS
+measurements or production sizing. Clang ASan/UBSan also passed with
+`ASAN_OPTIONS=detect_stack_use_after_return=1` (`sanitize`, exit 0).
+The preflight logs and statuses are under
+`build/se06-inherited-reference-preflight-20261122/`.
+
+Final evidence is under `build/se06-inherited-reference-evidence-20261122/`, with
+environment, complete logs/statuses, input patch, copied compiled inputs and a
+SHA-256 manifest for 334 files. All final checks below passed on that frozen set.
+
+| Check | Command and recorded result |
+|---|---|
+| Focused components/native composition | `make BUILD_DIR=build/se06-inherited-reference-final-focused-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-inherit test-symbol-inherited-reference test-symbol-inherited-flag test-symbol-elf-native`; `focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-inherited-reference-ci-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 make BUILD_DIR=build/se06-inherited-reference-sanitize-20261122 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-inherit test-symbol-inherited-reference test-symbol-inherited-flag test-symbol-elf-native`; `sanitize`, exit 0. |
+| Static analysis | `make analyze`, 77 production sources; `analysis`, exit 0. |
+| Fortified test compilation | All `tests/unit/*.c`, `tests/integration/*.c` and `tests/support/*.c` object targets with `BUILD_DIR=build/se06-inherited-reference-static-tests-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3`; `test-compilation`, exit 0. |
+
+Normal `make` passed (`normal-make`, exit 0). Documentation checks covered 233
+internal references without errors; whitespace checks passed. All 334 compiled
+inputs remained unchanged through the final checks.
+
+These are local host results, separate from hosted CI, physical validation,
+production sizing and maintainer acceptance. Supported type recipes, source
+parameter-list reconciliation, implicit-object/qualifier handling,
+bounded concrete-inline details and composed acceptance remain SE06 work. D04,
+frontend evidence/publication, runtime bindings and consumer acceptance retain
+independent gates. The earlier keybinding failures remain unresolved observations;
+passing reruns do not establish their cause. Fresh comparable STM32/ARM,
+ESP32/Xtensa and ESP32/RISC-V validation remains required before subsystem merge
+and the planned v0.3.0 release.
+
+
+## Bounded metadata type recipes — 2026-11-22
+
+Implemented the [descriptive type profile](native-symbol-engine.md#descriptive-type-recipes-se06-partial)
+over exact relationship, qualified-name and inherited-reference facts.
+The constructor chain preserves modifier order and physical dependencies, ending
+at a validated opaque name or an explicit partial terminal. Named aliases and
+records do not imply underlying-type or layout validation. No GDB expression,
+canonical type, runtime binding or access permission follows from completeness.
+
+Authored completed-child views exercise 512 iterative nodes, cycle rejection,
+missing/unsupported constructors, alternative physical targets, stale child
+context and exhausted capacity. Wrong context preserves the pending request;
+rejected replacement initialization preserves the completed state and arena.
+Explicit discard ends the borrowed result lifetime without changing caller-owned
+storage. Coordinator models complement actual encoded metadata validation.
+
+Native composition follows actual type references and constructs the required
+relationship and qualified-name evidence. It verifies the recipe while every
+child view remains alive, then discards it before releasing name/scope evidence.
+All earlier native assertions remain active under the unchanged 4 MiB harness
+allowance. GCC preflight reported 8,681 queries, 8,479 complete recipes and 202
+explicit partials, with depth up to four. Clang prototype composition reported
+5,795 queries, 5,107 complete and 688 partial, also with depth up to four. These
+are observations of different self-inspected compiler corpora, not equivalent
+corpus comparisons or production sizing.
+
+The ignored C++17 edge study at `build/se06-signature-edge-study-20261122/`
+retains source, compiler versions, build/run commands and readelf dumps for GCC
+and Clang, DWARF 4/5 and O0/O2. All eight binaries built and ran. Adding them to
+the Clang type-recipe probe passed: 6,157 queries, 5,413 complete and 744 partial
+(`build/se06-type-recipe-draft/native-edge-preflight`, exit 0). Observed GNU
+formal-parameter packs remain a separate callable-signature coverage obligation;
+a direct empty parameter inventory cannot silently describe such a pack as empty.
+These compiler studies are development evidence, not maintained fixture coverage
+or physical qualification. Prototype source/logs remain in the ignored draft.
+
+The initial full source snapshot passed focused checks, sanitizers, static analysis,
+test compilation and the fortified baseline. A subsequent negative regression
+found that a type reference landing on a known non-type DIE was incorrectly
+classified as an unsupported partial constructor (`non-type-target`, exit 1).
+The corrected classifier rejects recognized non-type targets as malformed and
+retains unknown/deferred constructors as partial. Version-5 tag meanings are not
+assumed for version-4 extensions. Tests cover initial and later offending targets,
+exact failure coordinates and no successful prefix. The corrected regression and
+native sanitizer probe passed (`non-type-target-fixed`, `non-type-candidate` and
+`non-type-native`, exit 0). These logs are under the preflight directory. The
+initial complete snapshot/logs remain retained.
+
+The corrected frozen snapshot passed every final check listed below. Evidence is
+under `build/se06-type-recipe-evidence-20261122/final/`: complete logs/statuses,
+environment, input patch, copied compiled inputs and verified SHA-256 hashes for
+337 files. These checks preceded the later formatting-only source changes; they
+are evidence for that recorded snapshot rather than a fresh full run of the
+subsequent tree.
+
+| Check | Command and recorded result |
+|---|---|
+| Focused components/native composition | `make BUILD_DIR=build/se06-type-recipe-verified-focused-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-type-recipe test-symbol-elf-native`; `focused`, exit 0. |
+| Fresh fortified host baseline | `TERM=xterm-256color make BUILD_DIR=build/se06-type-recipe-final-ci-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3 test-ci`; `test-ci`, exit 0. |
+| Sanitizers | `UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 make BUILD_DIR=build/se06-type-recipe-final-sanitize-20261122 CC=clang CPPFLAGS=-D_FORTIFY_SOURCE=3 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS='-fsanitize=address,undefined' test-symbol-type-recipe test-symbol-elf-native`; `sanitize`, exit 0. |
+| Static analysis | `make analyze`, 78 production sources; `analysis`, exit 0. |
+| Fortified test compilation | All `tests/unit/*.c`, `tests/integration/*.c` and `tests/support/*.c` object targets with `BUILD_DIR=build/se06-type-recipe-final-static-tests-20261122 CPPFLAGS=-D_FORTIFY_SOURCE=3`; `test-compilation`, exit 0. |
+
+The subsequent source formatting preserved all C tokens, comments and literals;
+normal `make` passed (`build/private-format-20261122/make.log`, exit 0).
+No full baseline or static-analysis rerun was performed for formatting alone.
+Local host results do not establish hosted CI, physical qualification, production
+sizing or SE06/F07 acceptance. Callable parameter reconciliation,
+implicit-object/qualifier rules, return interpretation, bounded concrete-inline
+details and composed acceptance remain SE06 work. Frontend evidence/publication,
+D04, runtime bindings and consumers retain separate gates. Fresh comparable
+STM32/ARM, ESP32/Xtensa and ESP32/RISC-V validation remains required before
+subsystem merge and the planned v0.3.0 release.
+
+
+## Non-split type-unit callable fixture — 2026-11-22
+
+Added `tests/fixtures/native/symbols/type_units.cpp` to the maintained native
+metadata target. It builds with DWARF 4, `-fdebug-types-section`, optimization
+and `-fno-inline`, then runs before metadata inspection. The class has two
+ref-qualified instance methods and one static method, each with an explicit
+parameter. Exact specification references, rather than names, connect the
+three definitions to their declarations in the type-signature container.
+
+The GCC fixture contains three reduced declarations without formal children or
+object-pointer attributes. Their definitions retain parameter children, and the
+two instance definitions retain object pointers. The Clang fixture retains
+formal children in all three declarations instead. Both forms were observed
+with the same source. The maintained checks require the three exact links,
+type units and definition parameter/object facts while recording the number
+of reduced declarations separately. Compiler-specific child omission is not a
+universal requirement. No earlier assertion or resource ceiling was relaxed.
+
+The complete focused native metadata target passed with the new fixture:
+
+```sh
+make BUILD_DIR=build/se06-type-recipe-verified-focused-20261122 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-elf-native
+```
+
+Its final log/status are under
+`build/se06-type-unit-fixture-evidence-20261122/` (`focused`, exit 0), with copied
+changed inputs, their hashes and tool/environment information. Earlier GCC
+composition and the separate Clang build/readelf/native probe are retained in
+`build/se06-type-unit-signature-study-20261122/`. The Clang probe used
+`clang++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -g -gdwarf-4 -O2 -fno-inline -fdebug-types-section`
+and the maintained harness's `--type-units-dwarf4` mode; build and native probe
+both exited 0. GCC reported three reduced declarations; Clang reported zero.
+Both reported three exact specification-linked parameter definitions and two
+with object pointers. This extends maintained coverage of the earlier
+[development study](#bounded-metadata-type-recipes--2026-11-22); it does not
+establish callable source selection or complete signature semantics.
+
+Normal `make` passed (`normal-make`, exit 0); whitespace checks and 237 internal
+document references passed. The fresh full fortified baseline, complete static
+analysis and fortified compilation of all test sources remain pending for this
+committed batch.
+These local focused observations are separate from hosted CI, production
+sizing, SE06/F07 acceptance and physical target qualification.
+
+The subsequent owner-run local verification passed on a clean committed tree:
+144 individual test commands returned zero, all 78 production sources completed
+static analysis without actionable diagnostics, and all 136 C test sources have
+recorded fortified compilation commands. The 396 recorded input hashes remained
+unchanged. Complete logs, command records and the aggregate summary are retained
+under `build/se06-type-recipes-owner-20261122/`. This closes the pending host
+verification for that batch; it does not resolve historical intermittent
+keybinding failures or establish hosted CI, physical qualification or SE06
+acceptance.
+
+
+## Exact parameter correspondence — 2026-11-22
+
+Implemented [physical parameter links](architecture.md#exact-parameter-correspondence-se06-partial)
+while retaining each callable's independent ordered inventory. Authored models
+and native composition initially passed. A negative model then demonstrated that
+membership in the captured callable set did not establish a path from the source
+callable to the referenced parameter's owner (`parent-path-negative`, nonzero).
+The coordinator now validates that path with caller-owned bounded reachability
+workspace. It rejects contradictory correspondence within each inventory pair
+without publishing a prefix. The initial negative log remains preserved under
+`build/se06-parameter-links-20261122/`.
+
+The corrected focused unit and native checks passed (`paths-unit` and
+`paths-native`, exit 0). Native composition reported 2,611 queries, 2,932 exact
+links and 106 empty inventories. Clang ASan/UBSan unit checks also passed
+(`sanitize`, exit 0). These observations precede later whitespace and boundary-test
+additions; final focused checks for the completed step are recorded separately.
+They are development evidence, not production sizing or a complete signature
+claim. No type equality, name matching or positional correspondence is inferred.
+
+Final focused evidence is retained under
+`build/se06-parameter-links-evidence-20261122/`, with copied changed compiled
+inputs, hashes, tool versions and full logs/statuses:
+
+- `focused`: fortified `test-symbol-parameter-links test-symbol-elf-native`, exit 0.
+- `clang-type-units`: the native harness with the retained Clang type-unit fixture,
+  exit 0; 46 correspondence queries, eight links and 11 empty inventories.
+- `sanitize`: Clang ASan/UBSan unit and native targets, including stack-use-after-return
+  detection, exit 0; native composition reported 1,441 queries, 426 links and 63
+  empty inventories. This is a different compiler/self-inspection corpus.
+
+These runs cover the copied `inputs/` snapshot. The subsequent
+`reviewed/inputs/` snapshot clarifies unavailable graph-cursor diagnostics and
+passes parent checks by reference, avoiding whole graph-node copies. Its fortified
+unit target passed (`reviewed/unit`, exit 0), and normal `make` passed
+(`reviewed/normal-make`, exit 0). Whitespace checks and 239 internal document
+references passed. No source-list choice or type comparison was introduced by
+those changes. The final full baseline and complete static analysis remain
+pending for the committed tree.
+
+Source-list selection and coverage, implicit-object and method-qualifier rules,
+return interpretation, complete callable recipes, bounded concrete-inline
+details and composed SE06 acceptance remain open. Full host verification for
+this step remains pending after its commit; no full baseline or complete static
+analysis has been rerun during its development.
+
+
+## Keybinding navigation completion — 2026-11-22
+
+The owner-run full verification of the parameter-correspondence batch
+(`8a48ece4a56c0c6b5fb3ffc56887cc05651a0f4c`) recorded one failure among
+145 individual test commands: the real-tmux keybinding harness could not find
+Next control (action 28) in its current 60×112 screen. All other test commands,
+static analysis of 79 production sources and fortified test-source compilation
+completed successfully. The clean-tree record, 399 input hashes and complete
+logs remain under `build/se06-parameter-links-owner-20261122/`. The private
+aggregate summary correctly identifies the failed command despite the test
+stage's zero Make exit status. This run is failed, not an accepted baseline.
+
+The harness sent Home and up to 28 Tabs, then waited 100 ms before locating a
+row for its next mouse click. The retained failed screen still showed the first
+viewport. An unchanged diagnostic copy passed in isolation; that pass does not
+explain away the failure. A controlled probe removing the navigation settle
+interval observed missing rows for actions 9, 10 and 14 become visible after
+pumping output alone, without additional input. That probe later failed another
+capture expectation and remains failed evidence, not a passing regression run.
+These observations demonstrate the stale-screen risk; they do not establish the
+cause of every historical intermittent keybinding failure.
+
+Navigation now sends Enter after the key burst, waits for capture, verifies the
+exact requested row's existing capture-border assertions, then cancels capture
+before using its coordinates. Input ordering and an observable response replace
+the fixed-delay assumption. No application behavior or assertion was relaxed.
+A separate negative copy deliberately omitted the last Tab for Next control;
+it failed the exact-row capture assertion as expected (exit 1).
+
+Focused fortified compilation and complete actual-GDB keybinding workflows
+passed directly and through isolated tmux (`fixed-direct` and `fixed-tmux`, exit
+0). Both used the frontend and fixture from the owner-run fortified build:
+
+```sh
+make BUILD_DIR=build/se06-parameter-links-owner-20261122/build \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  build/se06-parameter-links-owner-20261122/build/test-keybinds-tui
+build/se06-parameter-links-owner-20261122/build/test-keybinds-tui \
+  "$PWD/build/se06-parameter-links-owner-20261122/build/the-bugger" \
+  "$PWD/build/se06-parameter-links-owner-20261122/build/debug-fixture"
+TB_KEYBINDS_TEST_TMUX=1 \
+  build/se06-parameter-links-owner-20261122/build/test-keybinds-tui \
+  "$PWD/build/se06-parameter-links-owner-20261122/build/the-bugger" \
+  "$PWD/build/se06-parameter-links-owner-20261122/build/debug-fixture"
+```
+
+Logs, statuses, diagnostic copies, changed test input, supporting input hashes
+and tool versions are retained under `build/keybind-navigation-fix-20261122/`.
+Normal `make` and whitespace checks passed. A subsequent fresh full baseline,
+static analysis and fortified test compilation remain pending. Local focused
+checks do not establish hosted CI, physical qualification or SE06 acceptance.
+
+
+The subsequent owner-run full verification passed on clean commit
+`85b22dfe716486b8e143fdcbeccc7ae6dd2fb0e1`: all 145 individual test commands
+returned zero, including the real-tmux keybinding workflow. Analysis completed
+for all 79 production sources without actionable diagnostics, and all 137 C test
+sources have recorded `_FORTIFY_SOURCE=3` compilation commands and object files.
+All 399 recorded input hashes remained unchanged. Logs and the aggregate summary
+are retained under `build/se06-keybind-navigation-owner-20261122/`. This closes
+the pending local host verification for that batch; it does not establish a cause
+for every older intermittent failure, hosted CI, physical qualification or SE06
+acceptance.
+
+
+## Callable parameter-source selection — 2026-11-22
+
+Implemented the [source-inventory profile](native-symbol-engine.md#callable-parameter-sources-se06-partial)
+over validated callable graphs, independent direct inventories and exact
+parameter correspondence. Selection retains potentially reduced signature-container
+declarations, follows abstract origins when concrete children are omitted and
+preserves ambiguity without name, position or type matching. Unknown direct-child
+constructs and missing explicit parameter links remain partial. Intermediate
+inventories are checked even when the concrete root has no formal children.
+Implicit-object interpretation, method qualifiers, returns and complete callable
+recipes remain open; an empty selected list is not an empty C prototype claim.
+
+Focused verification used:
+
+```sh
+make BUILD_DIR=build/se06-parameter-source-focused-20261122 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-parameter-source test-symbol-elf-native
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+  make BUILD_DIR=build/se06-parameter-source-sanitize-20261122 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-parameter-source
+```
+
+Both passed (exit 0). The final native target reported 2,689 correspondence
+queries and 3,012 links; source selection reported 2,504 READY and 185 PARTIAL
+results, with six potentially reduced inventories examined. Counts include
+repeated captured scopes and frontend self-inspection, not unique semantic
+functions or production sizing. All earlier assertions and the unchanged 4 MiB
+construction allowance remained active. The sanitizer run covers the new unit
+coordinator and its direct dependencies, not the complete native target or suite.
+
+A supplementary native probe used the retained Clang-built non-split type-unit
+fixture, the focused debug fixture and DWARF 4 relationship fixture (exit 0).
+It reported 30 READY and 16 PARTIAL selections and six potentially reduced
+inventories. Clang retained declaration parameters where GCC omitted them;
+both shapes preserve the separate definition inventory. This is bounded native
+producer evidence, not qualification of every compiler/version or cross-unit
+runtime behavior. Authored unit models cover separate source units.
+
+Complete logs/statuses, exact commands, copied changed compiled inputs, their
+hashes and tool versions are retained under
+`build/se06-parameter-source-evidence-20261122/`. Normal `make`, whitespace and
+internal document-reference checks are recorded with the final snapshot.
+The fresh full fortified baseline, complete static analysis and fortified
+compilation of all test sources remain pending after this implementation batch.
+No hosted CI, physical target validation, SE06 acceptance or F07 acceptance is
+claimed.
+
+
+## Parameter-source analyzer corrections — 2026-11-22
+
+The owner-run full verification of the parameter-source batch on clean commit
+`1f3b2006504b15e9e28cdc6d914bd626d075e0f5` passed all 146 individual test
+commands and fortified compilation of all 138 C test sources. Its 402 recorded
+inputs remained unchanged during the run. Static analysis failed with 11
+warnings treated as errors in `parameter_source.c` and its header: signed
+operands in bitwise expressions and adjacent numeric helper parameters that
+could be swapped. Complete failed-run evidence remains under
+`build/se06-parameter-source-owner-20261122/`; this was not a passing baseline.
+
+Reason-mask operations and shift counts now use explicit unsigned operands.
+The child classifier receives a const DIE-entry pointer and a version, replacing
+the adjacent numeric tag/version arguments. Values, selection rules and ownership
+contracts are preserved; no analyzer exclusion or test assertion changed.
+
+The fortified `test-symbol-parameter-source` target and a targeted `clang-tidy`
+check of `src/symbol/parameter_source.c` with the existing analyzer/bugprone
+policy passed (exit 0). The analyzer reported one suppressed non-user-code
+warning and no actionable diagnostic. Normal `make` and whitespace checks passed.
+Exact commands, full logs/statuses, copied changed inputs, their hashes and tool
+versions are retained under
+`build/se06-parameter-source-analysis-fix-20261122/`. Full verification of the
+corrected batch remains pending; the targeted analyzer check does not replace
+the complete analysis or fortified baseline. SE06 and physical acceptance remain
+open.
+
+
+The subsequent owner-run verification passed on clean commit
+`568222af8fd37a0c3ba39f205598dfadaee43760`: all 146 individual test commands
+returned zero, all 80 production sources completed analysis without actionable
+diagnostics, and all 138 C test sources have recorded fortified compilation
+commands and object files. All 402 recorded input hashes remained unchanged.
+Complete logs and the aggregate summary are retained under
+`build/se06-parameter-source-fixed-owner-20261122/`. This closes the pending
+local host verification for parameter-source selection, without establishing
+hosted CI, physical qualification or SE06 acceptance.
+
+
+## Descriptive callable composition — 2026-11-22
+
+Implemented the [callable metadata grammar](native-symbol-engine.md#descriptive-callable-recipes-se06)
+as one composed delivery covering source inventories, returns, parameter types,
+implicit objects, artificial arguments, C prototypes and supported method
+qualifiers. Names, source lists and type descriptions remain separate physical
+facts; the resulting structured recipe is not a GDB expression or ABI proof.
+Partial reasons preserve unsupported coverage, unresolved object mappings,
+alternative types and the DWARF 4 ref-qualifier boundary. Absent return metadata
+does not choose C++ void/constructor/destructor syntax.
+
+Unit models cover exact origin-mapped object identity, static/instance/ordinary
+contexts, pointer-object versus pointee qualifiers, conflicting ref flags,
+missing/alternative types, C prototype absence, variadic markers, stale child
+contexts, resource failure after valid work, a 520-constructor object type and
+safe discard at every suspended prefix of a small composition.
+
+The native integration retains child metadata before temporary providers end,
+then discards the callable before freeing its complete dependency closure. Initial
+native runs failed within the unchanged 4 MiB construction allowance. The first
+failure requested 115,624 bytes with 4,092,304 already charged; a subsequent
+string-reader request needed 65,776 bytes with 4,182,536 charged. Both failures
+occurred before retained callable snapshots were constructed. Full logs and
+GDB budget/backtrace observations remain under
+`build/se06-callable-work-20261122/` (`focused`, `compact-focused` and the two
+`budget-investigation` records). These were failed development runs; exact
+pre-split working-tree snapshots were not retained, so those observations are
+not a reproducible production sizing measurement.
+
+Temporary graph construction now grows within its existing 64-node harness
+bound and charges its actual capacity; context scratch uses the completed graph
+count. New callable support resides in a separate C source so the harness's
+self-inspected debug units stay bounded. The corrected native run passed
+(`split-focused`, exit 0) without increasing the construction ceiling, reducing
+metadata assertions or dropping self-inspection. Helper balance checks include
+exactly the independently retained snapshot charges, and final cleanup restores
+the preceding budget.
+
+Focused fortified unit/native checks and Clang ASan/UBSan checks, including
+stack-use-after-return detection, use:
+
+```sh
+make BUILD_DIR=build/se06-callable-focused-20261122 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-callable test-symbol-elf-native
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+  make BUILD_DIR=build/se06-callable-sanitize-20261122 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-callable test-symbol-elf-native
+```
+
+The final fortified run reported 2,495 complete and 388 partial callable recipes;
+the Clang sanitizer self-inspection corpus reported 1,212 complete and 386 partial
+recipes. Both included seven instance-member observations and zero unavailable
+callables. These are different compiler/self-inspection corpora, not comparative
+performance or sizing measurements. A supplementary retained Clang type-unit
+probe passed with 24 complete, 16 partial and six explicitly unavailable callable
+recipes. That within-unit provider does not qualify every producer-specific
+context/type dependency; unavailable results remain unavailable.
+
+Final logs/statuses, changed compiled inputs, hashes, commands and tool versions
+are retained under `build/se06-callable-evidence-20261122/`. Normal `make` and
+internal document consistency checks accompany the completed snapshot. The full
+fortified baseline, complete static analysis and fortified compilation of all C
+test sources remain pending for this committed batch. No complete-production,
+hosted CI, physical qualification or SE06/F07 acceptance is claimed. Concrete-inline
+detail inventories and composed SE06 acceptance remain open.
+
+### Callable composition analysis correction — 2026-11-22
+
+The subsequent owner-run verification on clean commit
+`55923efa505dcdb2c59a262b8f6eaa2f8e4dcc1c` passed all 147 individual test
+commands and fortified compilation of all 140 C test sources. Recorded inputs
+remained unchanged during the run. Complete static analysis failed on one
+`bugprone-branch-clone` diagnostic in `mapped_object`: missing object mappings
+and disagreement between mapped parameters used identical failure branches.
+Full logs and statuses remain under `build/se06-callable-owner-20261122/`.
+
+The two failure conditions now share one branch. Initial mapping, agreement,
+failure state and subsequent bounded processing retain their existing behavior.
+The focused fortified callable unit test and targeted `clang-tidy` check of
+`src/symbol/callable.c` with the existing analyzer/bugprone policy passed
+(exit 0). The analyzer emitted one suppressed non-user-code warning and no
+actionable diagnostic. Normal `make` and whitespace checks passed. Commands,
+logs/statuses, copied source, input hash and tool versions are retained under
+`build/se06-callable-analysis-fix-20261122/`. Full verification of the corrected
+batch remains pending; SE06 acceptance and physical qualification remain open.
+
+Complete `make analyze` subsequently passed (exit 0) on clean commit
+`9746bdf`, processing all 81 production sources without actionable diagnostics.
+Full output, status, command, compiler version and tree identity remain under
+`build/se06-callable-analysis-closeout-20261122/`. Together with the earlier
+passing 147-command host regression and fortified test-source compilation, and
+the focused post-correction unit test, this closes local verification of the
+equivalent-condition mapping correction. It adds no hosted or physical evidence.
+
+## Concrete-inline inventories and composed SE06 review — 2026-11-22
+
+Implemented the [single-unit inline inventory contract](native-symbol-engine.md#concrete-inline-details-se06),
+completing the remaining SE06 implementation scope within its supported metadata
+grammar. Each physical inline instance retains its direct parent, validated
+relationship graph and independent direct call-site selections. Line/file/range
+interpretation, multi-unit indexing, frontend details and live actions remain
+separate gates. The [composed coverage matrix](testing.md#concrete-inline-details-and-composed-se06-checks)
+links existing definition, relationship, name, signature and inline tests.
+
+Focused fortified checks passed for the 21 SE06 unit targets in that matrix and
+`test-symbol-elf-native` (exit 0). The new unit models cover shared origins,
+nested instances, equal coordinates without identity merging, absent versus
+zero/full-width values, unsupported coordinate forms, duplicate/malformed fields,
+stale dependencies, late failure with no prefix, bounded 520-instance traversal
+and discard at every small-operation prefix. A completed-child model retains an
+origin in another unit; that composition check is not encoded cross-unit producer
+qualification. Final additional unit cases and focused Clang ASan/UBSan unit
+checks also passed.
+
+An initial native integration run failed while reserving a whole-unit arena under
+the unchanged 4 MiB construction allowance (`native.log`, exit 2). The integration
+now accounts available arena capacity while retaining space for graph copies and
+reports explicit resource exhaustion when the complete inventory cannot fit.
+Graph-copy reservation failure follows the same typed failure path. Failed
+inventories expose no prefix, and all previous decoder assertions and exact
+budget restoration remain active. The failed log and partial source/binary
+snapshot are retained; they are development evidence, not production sizing.
+
+The corrected composed native run completed 55 unit inventories, 923 physical
+instances and 2,769 direct call-site constants, with zero partial/unavailable
+inventories and one explicit exhausted inventory. The separate Clang ASan/UBSan
+unit/native run, with stack-use-after-return detection enabled, completed 56
+inventories, 341 instances and 1,022 constants without partial, unavailable or
+exhausted outcomes (exit 0). These self-inspection corpora differ by compiler;
+C++ fixtures used the default fixture compiler, not a comprehensive Clang
+producer matrix. The bounded native provider remains within one unit and does
+not qualify every producer or cross-unit dependency profile.
+
+Commands, logs/statuses, source snapshots/hashes and tool versions remain under
+`build/se06-inline-details-evidence-20261122/`. Normal `make`, whitespace/style
+review and internal documentation-link checks passed. The supported SE06 code
+is implemented; its final complete fortified host baseline, complete analysis
+and fortified test-source compilation remain pending. Focused success establishes
+neither maintainer acceptance, hosted CI, production sizing nor physical/F07
+acceptance. SE07 and later consumer gates remain unimplemented.
+
+## SE06 delivery closeout — 2026-11-22
+
+The final owner-run local host verification passed on clean commit
+`b7e579cd46a87ba8e61a5df07260cab20ad5c765`. All 148 individual test commands
+returned zero, complete static analysis processed all 82 production sources
+without actionable diagnostics, and all 142 C test sources have recorded
+fortified compilation commands and object files. All 412 recorded input hashes
+remained unchanged. The three stage statuses, individual command results and
+complete logs under `build/se06-final-owner-20261122/` were checked against
+the tested tree and retained outputs.
+
+The run includes the supported complete/partial callable grammar and concrete
+inline inventories. Native integration retained 923 distinct inline instances
+and 2,769 direct call-site constants across 55 completed unit inventories;
+the larger self-inspection inventory reported its expected explicit resource
+exhaustion without publishing a prefix. That outcome does not increase the
+construction allowance or establish production sizing.
+
+The maintainer accepted the SE06 delivery and requested its final closeout after
+the passing run was reviewed. This completes SE06's supported metadata foundation.
+Hosted CI, broader producer/cross-unit qualification, frontend integration,
+SE10 production sizing and physical/F07 acceptance are not established by these
+local results. SE07 begins the separate native line-table, source-provenance
+and executable-range work.
+
+## Numeric line-program foundation — 2026-11-23
+
+Implemented the [initial SE07 decoder](native-symbol-engine.md#line-program-foundation-se07-partial):
+fixed header/opcode-table framing and numeric line-program execution, with
+independent line version, offset format, byte order and target address width.
+Complete variable prologues, CU/file association, checksums, executable ranges
+and Source preparation remain subsequent SE07 work. The existing Source workflow
+is unchanged.
+
+Focused fortified unit/native checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se07-line-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-line test-symbol-line-native
+```
+
+The unit matrix covers 64 combinations of versions 2–5, DWARF32/DWARF64, both
+byte orders and address widths 1/2/4/8, each with nine feed sizes. Additional
+cases cover VLIW quotient/remainder arithmetic, line/address limits, zero lines,
+flags, sequence resets, dynamic legacy file records, exact contribution ends,
+long extension operands, unsupported profiles, capacity failure and suspended
+discard. All malformed/unsupported/resource outcomes expose no successful view.
+The largest fixed prefix and a 520-row program exercise boundary and feed limits.
+These authored programs do not qualify every producer or directory/file encoding.
+
+Review against DWARF 5 Section 7.22 caught an overly restrictive initial boolean
+check: any nonzero byte means true. The added `default_is_stmt = 255` case failed
+before correction (`nonzero-boolean-negative`, exit 2) and passed afterward;
+the preceding source and failed log are retained. The fix removes the 0/1-only
+restriction without changing flag interpretation for existing fixture values.
+
+The maintained native DWARF 4 and 5 C++ fixtures each decoded three tables,
+62 rows and three terminated sequences, including exact ELF `main` addresses.
+Every fixture CU header independently agreed on its address width; production
+CU-to-line association is not inferred from that uniform fixture profile.
+A separate GDB observation of completed row arrays matched all 62 address/line/
+sequence-end tuples for each version against GNU
+`readelf --debug-dump=decodedline --wide`. The comparison does not validate unresolved source names or runtime
+addresses. Raw decoder observations and both reference dumps are retained.
+
+Focused Clang ASan/UBSan unit/native checks, including stack-use-after-return
+detection, passed (exit 0). Final unit checks after the zero-width request guard
+also passed with fortification and sanitizers. Native fixtures used GCC 16.2.1;
+the instrumented parser used Clang 23.1.5. GDB 18.1 and binutils 2.47 supplied
+the supplementary row observations/reference. This is local Linux x86-64 evidence,
+not a comprehensive compiler matrix or physical target qualification.
+
+Exact commands, logs/statuses, source snapshots/hashes, comparison script/data and
+tool versions remain under `build/se07-line-evidence-20261123/`. Normal `make`,
+whitespace/style review and internal documentation-link checks passed. The
+complete fortified baseline, full static analysis and fortified compilation of
+all C test sources remain pending for this delivery. SE07 and F07 acceptance,
+production sizing and physical regression remain separate gates.
+
+### Numeric line-program full verification closeout
+
+The maintainer reported a passing run under `build/se07-line-owner-20261123/`.
+Inspection confirmed all three stages exited 0: the fresh fortified host baseline,
+complete static analysis of 83 production sources, and fortified compilation of
+all 144 C test sources. All 150 individual test-command records exited 0. The
+416 recorded inputs remained unchanged throughout the clean-tree run. Compilation
+commands and corresponding test objects were checked; analysis contained no
+unsuppressed actionable diagnostics. This closes the first SE07 delivery's
+pending full host checks, not SE07/F07 acceptance or physical qualification.
+
+## Line file prologues and direct CU references — 2026-11-23
+
+Implemented complete variable-prologue framing and unique direct root line-table
+references under the [SE07 contracts](native-symbol-engine.md#line-program-foundation-se07-partial).
+The prologue component preserves directory/file identity, encoded schema,
+version-specific indexes, raw MD5 spans and unresolved string references. The
+reference component retains exact backing, unit, root, attribute and abbreviation
+provenance. Neither component opens source files or grants runtime authority.
+
+Focused fortified checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se07-line-files-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-line test-symbol-line-files test-symbol-line-reference test-symbol-line-native
+```
+
+The prologue matrix covers versions 2–5, both offset formats/byte orders and nine
+feed sizes. Authored cases cover duplicate basenames, inline/external strings,
+raw 16-byte checksum spans, unsupported supplementary/indexed paths, repeated
+vendor fields, the 255-field schema bound, exact/insufficient capacities,
+oversized counts, 520 entries, long names, empty inventories, malformed
+pairings, unknown framing, conflicting schemas, incomplete EOF and suspended
+discard. Direct-reference cases examine 520-attribute scopes, including equal
+duplicates separated by service slices, absence, invalid source context,
+malformed values/spans, partial/type roots and indirect section-offset encoding.
+
+The native harness now builds complete unit/abbreviation/tree inventories and
+matches each direct CU line reference to a contribution reached by sequential
+traversal. Each DWARF 4/5 fixture again produced three tables, 62 rows and three
+sequences. Complete file prologues, row file indexes and explicit string-section
+termination/length dependencies passed; ELF `main` addresses remain represented.
+The existing compiled fixtures contain duplicate basenames/CUs. This does not
+establish complete source paths, local-file correspondence or executable ranges.
+Raw MD5 coverage is authored metadata, not a native checksum-verification result.
+
+The first composed native run failed because its build-output descriptor did
+not meet the protected-backing reader contract. The harness now copies each
+fixture into a private file, relinquishes its writer, protects it read-only and
+uses a close-on-exec read descriptor until cleanup. The corrected run passed;
+production reader protections and original fixture files were preserved. The
+failed log remains `native-unprotected-input.log` (exit 2); subsequent focused
+and instrumented runs use the corrected harness.
+
+Focused Clang ASan/UBSan prologue/reference/native checks passed (exit 0), with
+stack-use-after-return detection and immediate undefined-behavior failure:
+
+```sh
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+make BUILD_DIR=build/se07-line-files-sanitize-20261123 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-symbol-line-files test-symbol-line-reference test-symbol-line-native
+```
+
+Evidence, command/status records, input snapshots/hashes and tool versions remain
+under `build/se07-line-files-evidence-20261123/`. These are local Linux x86-64
+checks with GCC 16.2.1 C++ fixtures and Clang 23.1.5 instrumentation. They do not
+qualify other producers, compressed/split metadata, remote targets or physical
+hardware. Complete fortified host regression, full analysis and compilation of
+all C test sources remain pending for this delivery. Composed source provenance,
+path mapping/checksum correspondence, executable ranges and Source preparation
+remain SE07 work. Existing Source behavior, production sizing, frontend integration
+and F07 acceptance retain their separate boundaries. Normal `make`, whitespace
+review and all 262 checked internal documentation links passed.
+
+### Full verification and schema-helper correction
+
+Review of `build/se07-line-files-owner-20261123/` confirmed that the fresh
+fortified baseline passed all 152 individual test commands and fortified
+compilation passed for all 146 C test sources. The clean-tree run recorded
+422 unchanged inputs. Complete analysis reached all 85 production sources but
+exited 2 with one actionable diagnostic: the private schema-pairing helper's
+adjacent `uint64_t` content/form parameters were easily interchangeable.
+
+The helper now accepts the existing immutable schema record. The caller has
+already assigned its form before validation, so the same content/form values
+reach the unchanged pairing rules. No diagnostic suppression, test changes,
+format-policy changes or resource-limit changes were introduced.
+
+Focused fortified `test-symbol-line-files` and `test-symbol-line-native` checks
+passed after correction (exit 0), using
+`BUILD_DIR=build/se07-line-files-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3`.
+The native DWARF 4/5 observations remain three tables, 62 rows and three
+sequences per fixture. Logs and corrected input records are retained under
+`build/se07-line-files-fix-20261123/`. The full passing test/compilation evidence
+remains applicable to this behavior-preserving helper change; complete static
+analysis remains pending on the corrected snapshot. SE07 acceptance and the
+previously recorded integration/physical limitations remain outstanding.
+
+### Schema-helper analysis closeout
+
+The complete corrected analysis run exited 0 and processed all 85 production
+sources. Inspection found no actionable diagnostics; 422 recorded inputs remained
+unchanged. The full baseline/test-source compilation evidence above and corrected
+focused checks therefore close this delivery's host verification. The original
+failed analysis remains preserved, and the successful analysis log/status and
+input comparison are under `build/se07-line-files-fix-20261123/`. This does not
+establish hosted CI, SE07/F07 acceptance or physical qualification.
+
+## Range lists and indexed tables — 2026-11-23
+
+Implemented the [bounded range foundation](native-symbol-engine.md#code-range-foundation-se07-partial):
+DWARF 4 range pairs, all standard DWARF 5 range records, and fixed address/range
+contribution headers with checked entry lookup. Exact physical records and
+operand spans remain separate from sorted half-open intervals. Indexed operands
+request explicit captured dependencies; no section discovery or target access
+occurs. Direct DIE low/high-PC interpretation and composed Source preparation
+remain subsequent work.
+
+Focused fortified checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se07-ranges-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-indexed-tables test-symbol-ranges \
+  test-symbol-line-native test-symbol-ranges-native
+```
+
+The authored matrix covers both versions, both byte orders, numeric widths
+1/2/4/8 and nine feed sizes. Table cases independently vary DWARF32/64 offset
+representation. Checks cover every standard range kind, nonzero contribution
+coordinates, exact index/offset bounds, wrong dependency supplies, missing versus
+zero bases, explicit zero base-selection records, complete physical records,
+unordered intervals, empty/adjacent intervals, overlap, reversed/overflowing
+bounds, resource failure, incomplete EOF, unknown opcodes, wide LEB operands,
+adjacent-list bytes, discard and 520 reverse-ordered intervals. Sorting and EOF
+completion remain bounded across multiple service slices. Failed operations
+expose no successful prefix.
+
+Ordinary native DWARF 4/5 fixtures each produced two CU lists/two intervals and
+retained the existing three line tables, 62 rows and three sequences. New builds
+of the same maintained sources using function sections and sorted linking each
+produced three CU lists/six intervals, three line tables, 65 rows and six
+sequences. The disjoint fixtures exercise native unordered lists. Exact selected
+CU range/base attributes, sequential list/contribution traversal, file-backed
+executable segment containment and associated line-row coverage all passed.
+No existing fixture source or application assertion was weakened.
+
+All decoded begin/end interval multisets matched GNU `readelf
+--debug-dump=Ranges --wide` for both versions and both native profiles: two
+intervals per ordinary profile and six per disjoint profile. Raw observations,
+reference dumps, comparison script and results are retained. This comparison
+checks artifact-address intervals, not standalone entry points, instruction
+boundaries or runtime addresses. Native GCC fixtures use `sec_offset` with no
+address-index dependencies; authored cases separately exercise indexed forms.
+
+Focused Clang ASan/UBSan checks of the table/range targets and disjoint native
+composition passed (exit 0), including stack-use-after-return detection:
+
+```sh
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+make BUILD_DIR=build/se07-ranges-sanitize-20261123 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-symbol-indexed-tables test-symbol-ranges test-symbol-ranges-native
+```
+
+Commands, logs/statuses, tool versions and corrected input snapshots/hashes remain
+under `build/se07-ranges-evidence-20261123/`. This is local Linux x86-64 evidence
+with GCC 16.2.1 C++ fixtures, Clang 23.1.5 instrumentation and binutils 2.47, not
+other-producer, remote or physical qualification. Complete fortified baseline,
+full analysis and fortified compilation of all C test sources remain pending
+for this delivery. Source paths/correspondence, complete code-location preparation,
+production sizing, frontend publication and native actions retain their gates.
+
+Normal `make`, whitespace/style review and 267 internal documentation-link checks
+passed. The normal application binary was rebuilt; no Source UI behavior changed.
+
+### Range-dispatch validation correction
+
+Inspection of `build/se07-ranges-owner-20261123/` confirmed that all 155
+individual test commands and fortified compilation of all 148 C test sources
+passed. The run used clean commit `4fe0b38`, with 428 unchanged recorded inputs.
+Complete analysis reached all 87 production sources but exited 2 with one
+null-dereference diagnostic in range-list dispatch: an unrecognized internal
+phase could bypass the byte-phase input checks and reach the fallback byte read,
+including during zero-byte EOF completion.
+
+Byte decoding now dispatches only for the three checked byte phases; an invalid
+phase terminates with `INVALID` and exposes no completed view. Valid decoding,
+indexed dependency requests and bounded zero-byte sorting retain their behavior.
+Regression checks cover invalid phases with both EOF and available bytes,
+including zero consumption and unavailable results. No diagnostic suppression or
+existing assertion was weakened.
+
+Focused fortified `test-symbol-ranges`, `test-symbol-line-native` and
+`test-symbol-ranges-native` checks passed after correction (exit 0), using
+`BUILD_DIR=build/se07-ranges-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3`.
+The changed source also passed the complete configured analysis checks in a
+focused invocation, and normal `make` passed. Corrected logs, commands and input
+records are retained under `build/se07-ranges-fix-20261123/`; the original failed
+run remains intact.
+
+The full passing baseline and test-source compilation evidence remains
+applicable to valid decoder behavior; the added regression checks passed in the
+focused run. Complete analysis on the corrected snapshot remains pending.
+SE07/F07 acceptance, hosted CI and physical qualification remain outstanding.
+
+### Range-dispatch analysis closeout
+
+Complete analysis on the corrected snapshot exited 0, processed all 87 production
+sources and emitted no actionable diagnostics. All 428 recorded inputs remained
+unchanged during the run. The passing full baseline/test-source compilation and
+corrected focused checks therefore close this delivery's host verification.
+The original failed run and corrected log/status/input comparison remain under
+`build/se07-ranges-owner-20261123/` and `build/se07-ranges-fix-20261123/`.
+This establishes neither hosted CI nor SE07/F07 or physical acceptance.
+
+## Direct code attributes — 2026-11-23
+
+Implemented the [direct code-attribute interpreter](native-symbol-engine.md#direct-code-attributes-se07-partial)
+over complete physical unit/DIE views. Direct addresses, high-PC lengths,
+address indexes, range-list offsets/indexes and explicit root table bases remain
+distinct. Whole-scope uniqueness precedes interpretation; direct implicit
+constants require exact abbreviation ownership. A complete direct numeric pair
+produces checked artifact bounds. Indexed references remain unresolved metadata,
+not runtime locations or action authority.
+
+Focused fortified checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se07-code-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-code-attributes test-symbol-line-native test-symbol-ranges-native
+```
+
+Authored cases independently vary versions 4/5, offset formats, address widths
+1/2/4/8 and step allowances 1–256. Checks cover complete absence, late equal
+duplicates, direct/indirect forms, each supported scalar high-PC form,
+`addrx`/`addrx1/2/3/4`, range offsets/indexes, zero indexes, root bases,
+non-root selections and context mismatch rejection. A 520-entry abbreviation
+table exercises bounded implicit-constant ownership checks. Missing/wrong
+dependencies, conflicting ownership, unsupported constants, negative lengths,
+reversed bounds, target-width/64-bit overflow, empty intervals, discard and
+preserved outputs are covered. No existing fixture or assertion was weakened.
+
+The native pipeline now interprets every DIE in both maintained fixture profiles.
+Root facts feed the range decoder and remain cross-checked against independent
+direct attribute selections. Direct intervals lie within file-backed executable
+ELF segments. GNU `readelf --debug-dump=info --wide` independently matched every
+physical DIE offset and both endpoints: 12 intervals per ordinary fixture and
+11 per disjoint fixture, for both DWARF 4 and 5 (46 total). Existing line/range
+observations remain unchanged. Native GCC fixtures use direct PCs and range
+offsets; authored cases exercise indexed metadata separately, without claiming
+resolved indexed addresses.
+
+Focused Clang ASan/UBSan checks of the same three targets passed (exit 0), with
+stack-use-after-return detection enabled:
+
+```sh
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+make BUILD_DIR=build/se07-code-sanitize-20261123 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-symbol-code-attributes test-symbol-line-native test-symbol-ranges-native
+```
+
+Logs/statuses, exact commands, input snapshots, tool versions, reference dumps
+and comparison results are retained under `build/se07-code-evidence-20261123/`.
+This remains local Linux x86-64 evidence with GCC 16.2.1 fixtures, Clang 23.1.5
+instrumentation and binutils 2.47. Full fortified baseline, complete analysis and
+fortified compilation of all C test sources remain pending for this delivery.
+Source paths/correspondence and composed Source preparation remain SE07 work;
+production inventories, indexed dependency composition, sizing, frontend/native
+actions and physical qualification retain their separate obligations.
+
+Normal `make` rebuilt the application successfully. Whitespace/style review and
+273 internal documentation-link checks passed. No Source UI behavior changed.
+
+### Direct code-attribute host verification
+
+Inspection of `build/se07-code-owner-20261123/` confirmed successful fresh
+fortified baseline, complete analysis and fortified test-source compilation.
+All 156 individual test commands passed; all 149 C test sources had fortified
+compile-command/object evidence. Analysis processed all 88 production sources
+with no actionable diagnostics. The clean run recorded 431 unchanged inputs.
+Full log/status/input review is retained alongside the focused evidence under
+`build/se07-code-evidence-20261123/`. This closes the delivery's local host
+verification, not hosted CI, SE07/F07 acceptance or physical qualification.
+
+## Indexed-table association — 2026-11-23
+
+Implemented the [table inventory/binding/entry contract](native-symbol-engine.md#indexed-table-association-se07-partial).
+Complete sequential header inventories retain unknown framed versions and their
+coverage limits. Explicit CU bases bind only to exact entries-array starts;
+selected entries use bounded protected-file reads and preserve binding provenance.
+Version classification now precedes version-5 header-shape requirements, so a
+safely framed unknown version does not inherit a guessed version-5 layout.
+
+Focused fortified checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se07-tables-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-tables test-symbol-tables-native test-symbol-indexed-tables \
+  test-symbol-ranges test-symbol-line-native test-symbol-ranges-native
+```
+
+Authored retained-file cases cross ELF32/64, both byte orders, DWARF32/64,
+address widths 1/2/4/8 and both table kinds. Each mixed-format scope contains
+supported, opaque unknown-version, empty and adjacent contributions. Checks
+cover exact versus interior bases, width mismatch, missing dependencies, complete
+numeric entries, checked range targets and preserved failure state. A
+520-contribution lookup requires three bounded steps at allowance 256. Injected
+allocation/reservation failures, interrupted/short/error/EOF reads, changed
+descriptor properties/replacement, late malformed headers, malformed selected
+entries, unsupported selectors and cancellation all retained their expected
+failure boundaries and restored owned charges. Empty sections still rejected
+invalid descriptor properties. No existing fixture or assertion was weakened.
+
+The maintained native harness composes sections, units, abbreviations, DIEs,
+direct root/code facts, inventories, bindings and entry reads. The default GCC 16.2.1
+fixture produced two range-table contributions with zero offset entries and no
+indexed code facts. Additional builds of the same maintained sources with
+Clang 23.1.5 produced three address contributions, 17 bound entries and 13 indexed
+code facts. The function-section/sorted-link variant produced five total
+contributions, 19 bound entries and 13 indexed code facts, including two range
+offset entries. Both additional profiles explicitly required indexed observations;
+their compiler/commands and logs are retained. Clang remains optional for these
+additional producer checks, not a new default test/runtime dependency.
+
+Independent libelf bytes matched every selected numeric entry. GNU binutils 2.47
+`readelf --debug-dump=addr --wide`, CU `addr_base` metadata and
+`readelf --debug-dump=Ranges --wide` independently matched exact physical tables,
+indexes and values: 17 addresses per Clang profile and both disjoint-profile
+range offsets, including their offset-array-relative targets (36 values total).
+Those targets remain offsets, not production list-boundary proof.
+
+Focused Clang ASan/UBSan checks passed (exit 0), including stack-use-after-return
+detection, for `test-symbol-tables`, `test-symbol-tables-native` and
+`test-symbol-indexed-tables`, using:
+
+```sh
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+make BUILD_DIR=build/se07-tables-sanitize-20261123 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-symbol-tables test-symbol-tables-native test-symbol-indexed-tables
+```
+
+The instrumented native harness also passed both Clang-produced profiles with
+`--indexed`. Logs/statuses, commands, reference dumps, comparison results, tool
+versions and exact input snapshots remain under
+`build/se07-tables-evidence-20261123/`. Full fortified baseline, complete analysis
+and fortified compilation of all C test sources remain pending for this delivery.
+These are local Linux x86-64 metadata observations, not remote or physical
+qualification. Complete list-boundary inventories, composed code-location
+evidence, source provenance/paths and Source preparation remain SE07 work;
+production sizing, frontend publication and live actions retain their gates.
+
+Normal `make` rebuilt the application successfully. Whitespace/style review and
+279 internal documentation-link checks passed. No Source UI behavior changed.
+
+### Indexed-table host verification
+
+Inspection of `build/se07-tables-owner-20261123-retry/` confirmed successful fresh
+fortified baseline, complete analysis and fortified test-source compilation.
+All 158 individual test commands passed; all 151 C test sources had fortified
+compile-command/object evidence. Analysis processed all 89 production sources
+with no actionable diagnostics. The clean run recorded 435 unchanged inputs.
+Full log/status/input review is retained under
+`build/se07-tables-evidence-20261123/full-review.json`. The original
+`build/se07-tables-owner-20261123/` run was interrupted during compilation and
+has no completed result; it is preserved separately. This closes local host
+verification, not hosted CI, SE07/F07 acceptance or physical qualification.
+
+## Range boundaries and composed code locations — 2026-11-23
+
+Implemented the [boundary/composition contract](native-symbol-engine.md#code-location-composition-se07-partial).
+The pure structural index retains exact encoded entry starts/ends and terminating
+list ends before exposing a complete scope. The location composer validates
+same-unit roots and selected table-entry dependencies, resolves PCs, checks
+interval arithmetic and prepares semantic range requests against exact boundaries.
+State, arenas and copied metadata remain caller-owned/accounted; no new
+production capacity, filesystem discovery or debugger dispatch is introduced.
+
+Focused fortified checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se07-range-index-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-range-index test-symbol-code-locations test-symbol-tables-native \
+  test-symbol-ranges test-symbol-indexed-tables test-symbol-code-attributes
+```
+
+Authored cases cover all standard DWARF 5 range opcodes, legacy pairs, byte
+orders, address widths, independent offset formats, suffixes, empty lists/padding,
+operand-interior rejection, wide LEB framing and segmented/wider structural
+operands. A 600-entry list requires bounded linking slices after byte consumption.
+Malformed/truncated scopes, unknown opcodes, exhausted arenas, invalid requests,
+EOF and discarded state expose no trusted prefix. Composition checks distinguish
+missing indexed dependencies from wrong identities and malformed intervals;
+validated zero bases remain distinct from absent bases. The semantic decoder
+still rejects missing required bases and checks overlap independently.
+
+The native harness now composes sections, units, abbreviations, DIEs, direct
+facts, exact CU/table entries, complete boundary scopes, location preparation and
+semantic decoding. Ordinary/disjoint GCC 16.2.1 DWARF 4/5 fixtures produced
+14/14/17/17 intervals respectively. The maintained optional Clang 23.1.5 DWARF 5
+profiles produced 13 ordinary and 16 disjoint intervals, with actual indexed
+addresses and range references. Independent GNU binutils 2.47 `readelf` info/range
+dumps matched all 91 intervals by physical DIE offset and both endpoints,
+including empty intervals. Every nonempty interval fit file-backed executable
+ELF storage. These are metadata observations, not instruction-boundary,
+standalone-entry, source-byte or runtime-correspondence proof.
+
+Focused Clang ASan/UBSan checks passed (exit 0), including stack-use-after-return
+detection, for both new unit targets and all four default native profiles:
+
+```sh
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+make BUILD_DIR=build/se07-range-index-sanitize-20261123 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-symbol-range-index test-symbol-code-locations test-symbol-tables-native
+```
+
+Both optional Clang-produced profiles also passed the instrumented native
+harness with `--indexed`. Commands, logs/statuses, reference dumps, comparison
+results and input snapshots remain under
+`build/se07-range-index-evidence-20261123/`. The first location unit run exposed
+a test setup retaining a length value when switching the field to an index;
+restoring the intended index fixed that setup without changing assertions or
+production behavior. Its failed log is preserved alongside passing results.
+Full fortified baseline, complete analysis and fortified compilation of all C
+test sources remain pending for this delivery. These results are local Linux
+x86-64 evidence, not hosted CI, remote profiles or physical qualification.
+
+Source provenance/paths, correspondence and composed Source preparation remain
+SE07 work. Production job/publication ownership, sizing, offline UI, runtime
+bindings and live actions retain their separate gates. Existing Source and live
+debugger behavior is unchanged.
+
+Normal `make` rebuilt `build/the-bugger` successfully. Whitespace/style review
+and 285 internal documentation-link checks passed. No Source UI behavior changed.
+
+### Code-location host verification
+
+Inspection of `build/se07-locations-owner-20261123/` confirmed successful fresh
+fortified baseline, complete analysis and fortified test-source compilation.
+All 163 individual test commands passed; all 153 C test sources had fortified
+compile-command/object evidence. Analysis processed all 91 production sources
+with no actionable diagnostics. The clean run recorded 441 unchanged inputs.
+The full review is retained under
+`build/se07-range-index-evidence-20261123/full-review.json`. This closes local
+host verification, not hosted CI, SE07/F07 acceptance or physical qualification.
+
+## Source-file provenance and paths — 2026-11-23
+
+Implemented the [source-file/path contract](native-symbol-engine.md#source-file-provenance-and-paths-se07-partial).
+Exact initial/dynamic selections retain unit, line-section, entry and field
+provenance. String dependencies reuse protected retained-file reads. POSIX path
+composition and explicit mapping selection perform no source-file access.
+Streaming MD5 supports comparison with recorded source digests without changing
+artifact SHA-256 identity or implying displayed-byte correspondence.
+
+Focused fortified checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se07-source-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-source-file test-symbol-source-path test-symbol-md5 \
+  test-symbol-source-native test-symbol-line-files test-symbol-line-reference
+```
+
+Authored cases cover versions 2–5, row versus declaration/call zero, dynamic
+file visibility, exact metadata spans, missing/unsupported string dependencies,
+partial numeric metadata, malformed indexes and wrong retained contexts. Path
+cases cover explicit compilation/image context, component-prefix rules,
+overlapping/duplicate mappings, exact rule selection, lexical byte preservation,
+invalid bytes, capacity boundaries and cancellation. A 520-rule case requires
+multiple bounded slices. A 4097-byte path fits a sufficient explicit metadata
+buffer and fails a 4096-byte consumer buffer without publishing truncation.
+Neither case changes the existing Source limit.
+
+MD5 checks passed the seven RFC 1321 examples with fragmented updates, ten
+independently calculated binary padding/block-boundary vectors, the million-byte
+`a` vector, repeated-finalization rejection and poisoned input/length failures.
+These observations qualify the supported digest profile, not a security primitive
+or production source-correspondence lifecycle.
+
+The maintained native harness composes retained ELF/DWARF parsing, explicit unit
+references, complete line prologues/programs, selected file metadata, bounded
+strings and path construction. Ordinary/disjoint GCC 16.2.1 DWARF 4/5 fixtures
+each produced 59 non-end rows; optional Clang 23.1.5 DWARF 5 profiles each
+produced 35. GNU binutils 2.47 `readelf` info/raw-line dumps independently matched
+all 306 row-to-path observations against exact CU, line-table and file indexes.
+The two physical `definition.cpp` records retained their distinct directories
+and unit identities. Dot/dot-dot spelling was preserved rather than normalized.
+
+The Clang profiles also produced 70 recorded-MD5 match observations. Each
+comparison used explicitly opened fixture source bytes retained in the harness;
+changing a copied byte produced a mismatch. Python's independent `hashlib` MD5
+and the recorded raw-line metadata agreed. These are repeated observations over
+the fixture files, not 70 distinct files or production displayed-byte guarantees.
+GCC's tested profiles supplied no MD5 fields. Clang remains optional, with no
+new default test or runtime dependency.
+
+Focused Clang ASan/UBSan checks passed (exit 0), including stack-use-after-return
+detection, for all three new unit targets and the four default native profiles:
+
+```sh
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+make BUILD_DIR=build/se07-source-sanitize-20261123 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-symbol-source-file test-symbol-source-path test-symbol-md5 \
+  test-symbol-source-native
+```
+
+Both optional Clang-produced profiles also passed the instrumented native harness
+with `--md5`. Commands, logs/statuses, tool versions, reference dumps, comparisons
+and input snapshots remain under `build/se07-source-evidence-20261123/`.
+Full fortified baseline, complete analysis and fortified compilation of all C
+test sources remain pending for this delivery. Results are local Linux x86-64
+evidence; no hosted CI, remote profile or physical result is claimed.
+
+Composed Source preparation, compilation-context reconciliation and correspondence
+bound to exact displayed source bytes remain SE07 work. Production publication,
+sizing, offline UI and live actions retain their separate gates. Existing Source
+and live-debugger behavior is unchanged.
+
+Normal `make` rebuilt `build/the-bugger` successfully. Whitespace/style review
+and 290 internal documentation-link checks passed. No Source UI behavior changed.
+
+## Source-provenance host closeout — 2026-11-23
+
+The fresh fortified run in `build/se07-source-owner-20261123/` passed all 170
+individual test commands and fortified compilation of all 157 C test sources.
+All 451 captured input hashes matched. Complete analysis processed 94 production
+sources and failed on one MD5 byte-offset multiplication whose unsigned index
+was implicitly widened to `size_t`. No test failed.
+
+The bounded 16-word index now uses `size_t`, preserving offsets 0–63 and all
+algorithm behavior. Focused MD5 and four-profile native-source checks passed.
+Complete `make -k analyze` then passed all 94 sources without actionable
+diagnostics. The corrected snapshot differed from the passing baseline only in
+`src/symbol/md5.c`; all 451 inputs remained unchanged during analysis. The
+original failure is retained separately from the successful rerun in
+`build/se07-source-fix-20261123/`. Full review records are
+`build/se07-source-evidence-20261123/full-review.json` and the correction's
+`review.json`. This closes the previous delivery's local host checks, without
+claiming hosted CI, physical qualification or SE07/F07 acceptance.
+
+## Composed Source preparation — 2026-11-23
+
+Implemented the [Source preparation and byte-correspondence contract](native-symbol-engine.md#source-preparation-and-byte-correspondence-se07).
+Exact file views now retain their line-table version. Complete paths from line
+and CU compilation contexts retain independent provenance and require agreement
+or an explicit choice. Declaration/call constants keep their physical owners and
+unit numbering. Source rows remain distinct across repeated addresses and
+operation indexes; direct and disjoint range membership never infers an entry
+point or runtime authority.
+
+Focused fortified checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se07-final-focused-20261123 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-source-file test-symbol-source-prepare test-symbol-source-context \
+  test-symbol-source-check test-symbol-source-native test-symbol-constants \
+  test-symbol-inline-details
+```
+
+Authored cases cover context disagreement despite identical mapped local paths,
+explicit alternatives, wrong roots, unavailable context, direct declaration/call
+values, cross-unit ambiguity, zero/absent coordinates and exact row selection.
+Composed range decoding covers DWARF 4/5 with both byte orders, disjoint intervals,
+repeated addresses, operation indexes and excluded endpoints. Consumer path/line
+limits, arena arithmetic/exhaustion, missing or mismatched list dependencies,
+cancellation and progress exhaustion expose no accepted candidate prefix. A
+520-row case requires multiple service calls within the stated step bound.
+
+Raw-source checks distinguish complete match, mismatch, recorded-only browsing
+and stale leases. Identity, revision, pointer/length or completeness changes
+withdraw correspondence. Partial source never produces a verified-prefix digest;
+empty complete source remains hashable. The owner must retain immutable bytes
+and advance the revision before mutation; these checks cannot detect a caller
+violating that ownership contract.
+
+The native harness composes retained parsing, exact file selections, context
+reconciliation and recorded Source preparation. Four GCC 16.2.1 DWARF 4/5
+ordinary/disjoint fixtures each produced 59 direct function/row associations.
+Independent GNU binutils 2.47 `readelf` info dumps matched every physical CU/DIE
+and half-open interval for all 236 associations. Indexed/disjoint native range
+coverage remains in the separately recorded table/range harness; the new composed
+Source list tests are authored inputs, not additional producer configurations.
+
+Across those four GCC and two optional Clang 23.1.5 DWARF 5 profiles, independent
+info/raw-line comparison matched all 306 full-path observations. Both Clang
+profiles also supplied 70 recorded MD5 observations, matching Python `hashlib` and
+raw metadata. The maintained native harness now exercises these through
+`source_check`, including revision expiry and changed-byte mismatch. Counts
+include repeated observations of fixture source files, not distinct files.
+Clang's indexed function-PC profile remains outside this harness's direct-PC
+composition check and retains the separate indexed-table evidence.
+
+Focused Clang ASan/UBSan checks passed, including stack-use-after-return detection:
+
+```sh
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+make BUILD_DIR=build/se07-final-sanitize-20261123 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-symbol-source-file test-symbol-source-prepare test-symbol-source-context \
+  test-symbol-source-check test-symbol-source-native
+```
+
+Both optional Clang profiles also passed the instrumented native harness with
+`--md5`. Logs, statuses, commands, tool versions, input snapshots, reference dumps
+and comparisons are retained under `build/se07-final-evidence-20261123/`.
+The only executable-code edit after these focused snapshots wrapped the context
+constructor guard without changing tokens or behavior; that distinction is
+recorded alongside the snapshots. Subsequent documentation changes do not alter
+the tested implementation. A subsequent focused context check also passed for
+an explicit unit choice when the default line context is unsupported; its log is
+`context-alternate.log` in that evidence directory.
+
+SE07 implementation is complete within the agreed envelope. Fresh complete
+fortified baseline, complete analysis, fortified test-source compilation and
+maintainer acceptance remain pending for this batch. Native UI, owned frontend
+facts/publication and live Source actions retain their later gates. Existing
+Source behavior is unchanged. No hosted CI, remote or physical result is claimed.
+
+Normal `make` rebuilt `build/the-bugger` successfully. Review of changed C regions,
+whitespace checks and 293 internal documentation links passed. A final fixture
+output cleanup passed the four-profile native target again; it changes no
+production behavior or emitted selection records.
+
+
+## SE07 delivery closeout — 2026-11-23
+
+The fresh final fortified run passed all 173 individual test commands, complete
+analysis of all 97 production sources and fortified compilation of all 160 C
+test sources. Every source had compile-command and object evidence; all 460
+captured input hashes matched the clean tested implementation. Full logs contain
+no actionable diagnostics or failed test commands. The three stages returned
+exit 0.
+
+The run used Linux x86-64 with `TERM=xterm-256color`. The exact fortified test
+command, complete `make -k analyze` command, test-source object compilation,
+environment and tested tree are retained in `build/se07-final-owner-20261123/`.
+The complete log/input review is
+`build/se07-final-evidence-20261123/full-review.json`. Earlier failed analysis
+and its successful correction remain preserved in the preceding records.
+
+Following the passing run, the maintainer requested delivery closeout. SE07 is
+accepted within the documented metadata foundation profile: line tables 2–5,
+exact file/path provenance, direct/indexed/disjoint range interpretation, composed
+Source preparation and correspondence tied to retained raw-byte revisions.
+The supported profiles and authored-versus-producer evidence remain as recorded
+above; acceptance does not broaden those claims.
+
+This closes SE07 local host verification and acceptance. Hosted CI for the final
+batch is not recorded here. Production sizing, owned publication/facts, native
+UI and live actions retain their later gates; F07 remains unfinished. Remote
+profiles and physical STM32/ARM, ESP32/Xtensa and ESP32/RISC-V qualification remain
+outstanding before the planned v0.3.0 merge/release. Existing Source and debugger
+behavior is unchanged. SE08 local debug-companion discovery and attachment is next.
+
+## SE08 companion metadata foundation — 2026-11-24
+
+The maintainer reported the final SE07 hosted CI checks green after the recorded
+local closeout. SE08 now has the
+[bounded companion metadata foundation](native-symbol-engine.md#companion-metadata-foundation-se08-partial):
+independent streaming GNU CRC32, exact debuglink decoding and complete selected
+GNU build-ID note scopes. Discovery, admission, relationship publication and
+attachment ownership remain unfinished.
+
+Focused fortified checks passed (exit 0):
+
+```sh
+make BUILD_DIR=build/se08-metadata-focused-20261124 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-crc32 test-symbol-companion-metadata test-symbol-companion-native
+```
+
+CRC vectors cover empty input, `123456789`, `abc`, binary bytes 0–255, a 64 KiB
+binary stream and a million-byte `a` stream. Fragmented updates, exact expected
+lengths, overflow and poisoned failures passed. Python's independent `zlib.crc32`
+confirmed the binary/long vectors and both complete native debug-file CRCs.
+
+Authored metadata checks passed for both byte orders and note alignments 4/8.
+They cover every debuglink padding width, nonzero opaque padding, all truncation
+points of representative records, invalid extents, unsupported basename profiles,
+empty/nonterminated names, duplicate equal IDs, late malformed note framing,
+unknown note types, capacity failure and a 513-byte opaque ID spanning service
+slices. Invalid requests preserve state; discarding pending state exposes no
+usable view. A subsequent focused cancellation check passed in `cancellation.log`.
+
+The default linked ELF64 pair was produced with GCC 16.2.1 and GNU binutils 2.47
+`objcopy`, retaining spaces in both the directory and debug filename. The harness
+froze primary and companion independently, validated their section inventories,
+matched the complete debug-file CRC and preserved their distinct backing keys.
+Both files carried the same 20-byte build ID; a changed copied byte produced a
+CRC mismatch. No fixture program or debugger was executed.
+
+A supplementary linked ELF32 pair used `cc -m32 -nostdlib` with an explicit
+8-byte build ID. Renaming its note section to `.note.custom-id` preserved
+recognition through section type, owner and note type. Both pairs passed the
+native harness and independent `readelf`/Python comparisons. This is Linux x86-64
+inspection of ELF32 metadata, not physical i386 or embedded qualification.
+Native producer evidence here is little-endian; big-endian cases are authored.
+
+GNU `readelf --notes --wide` returns exit 0 but reports `Unable to find program
+interpreter name` for the ELF64 `--only-keep-debug` output: its interpreter bytes
+are absent from the separate debug file. Note records remain available and match.
+The comparison retains that exact diagnostic and accepts it only for this known
+companion/profile; other diagnostics fail the comparison. The initial comparison
+stopped on that diagnostic before this scoped handling was added. No program
+interpreter or runtime-executable validity is inferred from these metadata checks.
+
+Focused Clang 23.1.5 ASan/UBSan checks passed, including stack-use-after-return
+detection (exit 0):
+
+```sh
+UBSAN_OPTIONS=halt_on_error=1 ASAN_OPTIONS=detect_stack_use_after_return=1 \
+make BUILD_DIR=build/se08-metadata-sanitize-20261124 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  test-crc32 test-symbol-companion-metadata test-symbol-companion-native
+```
+
+The supplementary ELF32 pair also passed the instrumented native harness. Commands,
+input hashes, tool versions, logs/statuses, raw reference dumps and comparisons
+are retained under `build/se08-metadata-evidence-20261124/`. The added cancellation
+cases were checked separately after the complete focused snapshots; they change
+no production code. No broad integration suite or complete analysis was repeated
+during this implementation round.
+
+Fresh full fortified baseline, complete analysis, fortified test-source compilation
+and maintainer acceptance remain pending. No hosted CI for this batch, companion
+attachment, runtime mapping or physical result is claimed. Existing frontend
+behavior and runtime dependencies are unchanged.
+
+
+### SE08 metadata baseline and analyzer correction — 2026-11-24
+
+The fresh fortified baseline in `build/se08-metadata-owner-20261124/` passed all
+176 recorded test commands and compilation of all 163 C test/support sources.
+Every command returned 0; input hashes remained unchanged during the run. The
+logs establish local host results, not hosted CI or physical qualification.
+
+Complete analysis examined 99 production sources and failed on one
+`bugprone-suspicious-string-compare` diagnostic in the GNU note owner check.
+The correction makes the existing `memcmp` inequality explicit with `!= 0`;
+it preserves the four-byte comparison, branching and decoder behavior. No test
+expectations or fixtures changed. The original failed analysis log is retained.
+
+After correction, the focused fortified metadata unit and native companion checks
+passed, as did the ordinary application build. The passing full baseline and
+fortified test-source compilation remain applicable to this equivalent-condition
+change. Correction logs, the source diff and input hashes are retained under
+`build/se08-metadata-analysis-fix-20261124/`.
+
+Complete `make -k analyze` then passed all 99 production sources (exit 0), with no
+reported project diagnostic. Production and test input hashes remained unchanged
+through this rerun; only this validation record was updated. No full suite was
+repeated. Companion discovery, relationship validation and context attachment
+remain subsequent SE08 work; maintainer acceptance and hosted CI for this batch
+remain separate.
+
+
+### SE08 local discovery and relationship receipts — 2026-11-24
+
+Host checks used GCC 16.2.1, Clang 23.1.5 and GNU binutils 2.47 on Linux x86-64.
+Tool and host details are retained in `environment.json` alongside the logs.
+
+The local candidate iterator, complete retained-section inventory/CRC scanner,
+private helper receipt and conservative linked-ELF relationship checks are
+implemented. Attachment and context revision/lifetime management remain pending.
+The [supported profile and bounds](native-symbol-engine.md#companion-discovery-and-relationship-foundation-se08-partial)
+remain separate from runtime correspondence, target access and F07 acceptance.
+
+The focused fortified targets below passed across the recorded invocations
+(exit 0); this combined command reproduces the selection:
+
+```sh
+make BUILD_DIR=build/se08-discovery-focused-20261124 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-companion-paths test-symbol-companion-scan \
+  test-symbol-companion-discovery test-symbol-operation test-symbol-inspect \
+  test-symbol-resource test-symbol-helper test-symbol-wire
+```
+
+These targets were selected across the implementation checks, not run as one
+combined command. `focused.log`, `final-receipts.log`, `ownership-ipc.log` and
+subsequent focused logs preserve the exact invocations and results under
+`build/se08-discovery-evidence-20261124/`. Shared operation, resource, helper and
+wire checks passed. Later changes added maximum-receipt cases, exact output-byte
+preservation checks and one-byte build-ID filename coverage, with relevant
+fortified and sanitizer checks repeated separately. No assertion in an existing
+test was changed.
+
+Path checks cover all 66 ordinals at the maximum root count, duplicate roots,
+spaces, lowercase binary-ID hex, one-byte IDs, invalid late roots, embedded NUL,
+unsupported basenames and exact output-capacity failure. The scanner cases cover
+linked ELF32/64 in both byte orders, complete-file CRC, 4/8-byte note alignment,
+missing/compressed names, compressed notes, duplicate link sections, duplicate
+IDs within/across sections, unknown notes, empty note sections, zero-length IDs,
+malformed late metadata and exhausted basename/ID buffers. The receipt codec
+passed exact 8,287-byte maximum, one-over, truncated and inconsistent-frame checks.
+Allocation failure and destruction at every service boundary through completion
+restored construction charges while preserving borrowed descriptors.
+
+The first authored scanner run failed because the no-name-table fixture retained
+nonzero name offsets, which the existing directory decoder correctly rejected.
+After correcting that fixture, allocation checks exposed the fixture's width loop
+leaving an invalid width for the next case. The fixture now explicitly restores a
+supported width. Those initial failures remain in `scan-first.log`,
+`scan-diagnostic.log` and `scan-fixed.log`; later checks passed. Production
+protection checks and test expectations were not weakened to accept those inputs.
+
+The native discovery harness started a real supervised helper, acquired two
+independent frozen copies with full logical reservations before growth, and
+validated complete CRC/build-ID receipts. Replacing both origin files did not
+retarget retained bytes. A missing later candidate returned ENOENT; the original
+primary remained inspectable and both independent open charges remained present
+until explicit retirement/cleanup. Invalid request prefixes, disabled decoding,
+insufficient capacity and wrong backing keys returned explicit failure without a
+usable result. Three test-only allocation injections covered decoder receipt,
+temporary IPC serialization and wire-copy publication failure. Each returned a
+resource failure; a subsequent small legacy ELF receipt succeeded on the same
+helper channel. The test completed filesystem cleanup and helper reaping.
+
+The default pair uses linked ELF64 with a 20-byte ID; a supplementary linked ELF32
+pair uses an 8-byte ID in a renamed note section. The ELF32 producer configuration
+is retained in the preceding metadata record and `docs/testing.md`. Both passed
+the new supervised harness. Python `zlib.crc32` agreed with complete debug-file
+CRCs; GNU `readelf --notes --wide` independently agreed with both primary and
+companion IDs. Raw output, commands and `comparison.json` are retained. The known
+ELF64 separate-debug-file interpreter diagnostic remains recorded and scoped as
+in the preceding study; no program-interpreter validity follows from these checks.
+Actual producer evidence is little-endian Linux x86-64 inspection; big-endian
+coverage uses authored fixtures, not physical targets.
+
+Clang ASan/UBSan checks passed for the three new harnesses, with
+`UBSAN_OPTIONS=halt_on_error=1` and
+`ASAN_OPTIONS=detect_stack_use_after_return=1`. The build used:
+
+```sh
+make BUILD_DIR=build/se08-discovery-sanitize-20261124 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  build/se08-discovery-sanitize-20261124/test-symbol-companion-paths \
+  build/se08-discovery-sanitize-20261124/test-symbol-companion-scan \
+  build/se08-discovery-sanitize-20261124/test-symbol-companion-discovery
+```
+
+Each harness then ran with those sanitizer options. The discovery invocation used
+its own executable as the helper executable, exercising instrumented helper,
+scanner and failure paths without building/running a frontend session. Exact
+commands and statuses are in `sanitize-commands.json`; subsequent boundary checks
+are in `limits-sanitize.log` and `one-byte-id-sanitize.log`. This is focused memory
+and protocol evidence, not a complete sanitized application matrix.
+
+No frontend view now discovers companions automatically. Attachment ownership,
+query capture, broader backend profiles and physical targets remain unverified.
+The fresh full fortified baseline, complete analysis, fortified compilation of all
+C test sources and maintainer acceptance remain pending for this batch.
+
+
+### SE08 discovery baseline and analyzer closeout — 2026-11-24
+
+The fresh fortified run in `build/se08-discovery-owner-20261124/` passed all
+179 recorded test commands and fortified compilation of all 166 C test/support
+sources. No inputs changed during that run. Complete analysis failed on two
+`companion_paths.c` diagnostics: duplicated branch bodies and a signed shift
+count. The correction combines the equivalent branches using short-circuit
+selection and spells the shift count as `4U`; candidate order, path bytes and
+failure behavior are unchanged.
+
+The subsequent `make -k analyze` log,
+`build/se08-discovery-analysis-fixed-20261124.log`, completed all 102 production
+sources with no reported project diagnostic. Input comparison confirmed that
+only the corrected path source differed from the passing baseline snapshot.
+No further tests or builds were run after the correction. The passing baseline
+remains applicable to this equivalent-condition correction; the original failed
+analysis remains preserved. Hosted CI, attachment/lifetime work and physical
+qualification remain separate from these local results.
+
+
+### SE08 attachment and lifetime foundation — 2026-11-28
+
+The final SE08 implementation round adds frontend-owned inspection facts,
+independent candidate acquisition/attachment, revisioned direct inventory captures,
+detach and bounded invalid-relationship collection. Failure/cancellation cleanup
+retains exact storage obligations and charges. It does not activate frontend
+Symbols/Search loading or establish SE09/F07 acceptance.
+
+Focused checks used Linux x86-64, GCC 16.2.1, Clang 23.1.5 and GNU Binutils 2.47.
+The following fortified targets passed:
+
+```sh
+make BUILD_DIR=build/se08-attachment-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-companion-owner test-symbol-companion-attach test-symbol-artifact
+```
+
+The owner harness passed malformed/wrong-backing receipts, wrong work/process
+scope, allocation rollback, stale publication, origin narrowing, overlapping
+primary owners, count limits, admission rejection before grant, late offers,
+cancellation, primary closure/withdrawal, delayed eviction and failed cleanup
+with explicit retry. Controlled receipt frames test ownership; they are not
+format-decoder or real-ELF evidence. Artifact regression checks also passed exact
+backing-slot capture after proven sharing and the distinction between unchanged
+content evidence and stale inventory eligibility.
+
+The actual-helper harness passed complete primary/companion acquisition and
+inspection, debuglink and build-ID attachment, missing and CRC-mismatched
+candidates, cancellation at the offer, atomic publication, fixed old inventories,
+helper replacement, detach, primary closure and confirmed deletion/accounting.
+It used the maintained native `objcopy` pair with spaces in its names. The same
+harness passed the independently produced ELF32 pair retained in
+`build/se08-metadata-elf32-20261124/ELF32 pair/`. ELF32 execution/ABI qualification
+is not claimed. The producer configuration and independent CRC/note comparisons
+remain in the preceding SE08 evidence records; this round did not repeat them.
+
+Clang ASan/UBSan ownership and actual-helper checks passed with:
+
+```sh
+make BUILD_DIR=build/se08-attachment-sanitize-20261128 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  build/se08-attachment-sanitize-20261128/test-symbol-companion-owner \
+  build/se08-attachment-sanitize-20261128/test-symbol-companion-attach
+```
+
+Both executables ran with `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The attachment invocation passed its own
+instrumented executable as helper, followed by the absolute native primary/debug
+pair paths. Added admission/count-boundary tests subsequently passed the focused
+owner target and its rebuilt sanitized executable. Later source changes only
+adjust contextual whitespace; they do not change tested behavior. This is focused
+lifetime evidence, not an application-wide sanitizer matrix.
+
+Logs and statuses are retained under
+`build/se08-attachment-evidence-20261128/`: `native-first.log` and `focused.log`
+cover the real-helper and artifact checks; `owner-boundaries.log` and
+`owner-limits.log` cover the added failure/capacity cases; `elf32.log`,
+`sanitize-native.log` and `sanitize-limits.log` cover the alternate producer and
+sanitized paths. Commands remain in compilation logs; companion input paths and
+source snapshots are retained alongside them. These ignored local artifacts are
+not distributed or a substitute for maintained fixtures.
+
+The normal application build passed. Fresh full fortified verification, complete
+static analysis, fortified compilation of all C test/support sources and
+maintainer acceptance remain pending. Production sizing is SE10; discovery
+publication and UI integration are SE09/11. Hosted CI, runtime consumers and
+physical STM32/ARM, ESP32/Xtensa and ESP32/RISC-V qualification are unverified by
+this round. No GDB session or target was started by these attachment checks.
+
+
+### SE08 attachment baseline and analyzer closeout — 2026-11-28
+
+The fresh fortified run in `build/se08-attachment-owner-20261128/` passed all
+181 recorded test commands and fortified compilation of all 168 C test/support
+sources. No inputs changed during the run. Complete static analysis failed on
+five diagnostics: two intentional POSIX feature-test macro definitions and three
+internal API signatures whose distinct context, generation, revision or filter
+arguments share integer-compatible types.
+
+The correction adds narrowly scoped analyzer annotations explaining those
+intentional uses. It changes comments only in `artifact.c`, `companion.c` and
+`companion_load.c`; comparison against the passing baseline confirmed unchanged
+non-comment C tokens and no other changed inputs before documentation closeout.
+No runtime behavior, API order, ownership rule or test expectation changed.
+
+The subsequent `make -k analyze` completed all 104 production sources with exit
+status zero and no reported project diagnostic. The full log and status are
+`build/se08-attachment-analysis-fixed-20261128.log` and its matching `.exit` file.
+The normal application build also passed. The passing fortified baseline remains
+applicable to this comment-only correction; no full-suite repeat was needed.
+The original failed analysis log remains retained alongside the passing test
+and test-source compilation evidence.
+
+This completes local verification of the implemented SE08 profile. Maintainer
+acceptance, hosted CI and physical qualification remain separate. SE09 discovery
+publication, SE10 production sizing and SE11 UI integration remain future gates.
+
+
+Maintainer acceptance of the documented SE08 profile and continuation into SE09
+were subsequently given on 2026-11-28. Hosted CI and physical qualification are
+not established by that continuation.
+
+
+### SE09 index and query core — 2026-11-28
+
+The first grouped SE09 implementation adds immutable single-inventory indexes,
+cooperatively compiled binary-safe patterns and complete filtered query plans.
+This is a metadata/query foundation. Native multi-unit provider composition,
+captured multi-artifact evidence, shared helper jobs, bounded result transport,
+frontend publication, cursors and reconstruction remain unimplemented SE09 work.
+No Symbols UI behavior or target access was added.
+
+Focused verification used Linux x86-64, GCC 16.2.1 and Clang 23.1.5. The final
+fortified checks passed:
+
+```sh
+make BUILD_DIR=build/se09-query-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-search test-symbol-search-native
+```
+
+The unit harness passed 1,200 independent brute-force matching comparisons over
+binary bytes, ASCII folding, empty patterns, all three match modes and fragmented
+feeds. It also passed 600-record ordering/filtering and full reachability beyond
+256 matches; long names with identical summaries; source/kind/role/origin filters;
+qualified and linkage matching; absent versus empty fields; valid zero versus
+missing coordinates; duplicate physical IDs with different names; cancellation;
+provider-scratch lifetime; allocation failures; size overflow; and exact/one-under
+account boundaries. Repeated partial-construction discard released all charges.
+
+The native fixture was built from `tests/fixtures/native/companion.c` with
+`-O0 -g -rdynamic`. The maintained harness validated both ELF tables using native
+decoders and compared complete selected names with libelf. Its local fixture
+produced 22 selected records. Explicit `.symtab` selection found one `main`;
+selecting both tables found two distinct physical entries. Default DWARF
+provenance found neither. Discarding provider scratch did not change the index.
+These are explicit fixture capacities and test-assigned scope identities, not
+production sizing, artifact-admission or completed DWARF-provider evidence.
+No fixture or inferior was executed and no GDB session was started.
+
+Focused Clang ASan/UBSan checks passed for both harnesses:
+
+```sh
+make BUILD_DIR=build/se09-query-sanitize-20261128 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  build/se09-query-sanitize-20261128/test-symbol-search \
+  build/se09-query-sanitize-20261128/test-symbol-search-native
+```
+
+The executables then ran with `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`; the native invocation selected
+`build/se09-query-focused-20261128/search-fixture`. These checks target the new
+buffers, borrowed spans, sort state and allocation rollback. They are not a full
+sanitized application matrix or production performance measurement.
+
+Logs and exit statuses are retained in `build/se09-query-evidence-20261128/`,
+including `focused-final.log`, `sanitize-query-final.log` and
+`sanitize-native-final.log`. The normal application build passed. Source/fixture
+hashes, environment, exact invocations and a source snapshot are retained beside
+the logs in ignored local storage. Full fortified baseline, complete static
+analysis, fortified compilation of all C test/support sources and maintainer
+acceptance remain pending. Hosted CI, runtime profiles, physical hardware and F07
+acceptance are not established by this round.
+
+
+### SE09 query baseline and analyzer closeout — 2026-11-28
+
+The subsequent full fortified run in `build/se09-query-owner-20261128/` passed
+all 183 test commands and compilation of all 170 C test/support sources. The
+input manifest recorded no changes during the run. Complete analysis examined
+107 production sources and failed on two signed-bitwise diagnostics in the
+default kind and metadata-origin masks in `src/symbol/search.c`.
+
+The correction explicitly converts each positive enum operand to unsigned before
+combining the masks. Both mask values remain 3; filtering and query behavior are
+unchanged. Comparison with the original input manifest found only this source
+changed, and comparison with its retained snapshot confirmed these two
+substitutions. The passing baseline remains applicable to this correction.
+
+The focused fortified `test-symbol-search` check and normal application build
+passed. A subsequent complete `make -k analyze` examined all 107 production
+sources and passed. Logs and exit statuses are retained in
+`build/se09-query-mask-fix-focused-20261128.log`,
+`build/se09-query-mask-fix-build-20261128.log` and
+`build/se09-query-analysis-fixed-20261128.log`; the manifest comparison is in
+`build/se09-query-mask-fix-20261128.json`. The original failed analysis remains
+in the baseline directory.
+
+Continuation into the next SE09 batch was authorized. This closes local
+verification of the query core; native providers, captured multi-artifact
+evidence, helper integration, windows and publication remain separate work.
+Hosted CI, physical qualification and F07 acceptance are not established.
+
+
+### SE09 bounded windows and codec — 2026-11-28
+
+The second grouped SE09 batch adds cooperative single-inventory window
+construction, canonical navigation and a private versioned payload codec.
+Completed windows own exact physical identity, captured coordinates and binary-safe
+display metadata independently of source queries/indexes or incoming frame
+storage. They expose no pending prefix and provide no action authority. Native
+providers, scoped evidence ownership, shared helper work, protocol dispatch,
+frontend publication and supervised reconstruction remain incomplete.
+
+Focused verification used Linux x86-64, GCC 16.2.1 and Clang 23.1.5:
+
+```sh
+make BUILD_DIR=build/se09-window-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-window test-symbol-search
+```
+
+Both checks passed. The window harness traversed all 600 records across three
+windows, including 295,328-byte maximum-schema windows with identical summaries,
+then rebuilt the source index in reversed provider order and reproduced each
+payload byte for byte. Empty/1/255/256/257-result boundaries, adjacent cursors,
+physical provenance, all matching-field bits, coordinate availability, binary
+text, missing/empty fields, decoded-buffer independence, malformed framing/IDs,
+unknown versions, 400 deterministic mutations, integer boundaries, allocation
+failure, exact/one-under budgets and cancellation passed. Concurrent candidate
+exhaustion preserved the old window. Every discarded allocation released its
+charge. An initial compilation rejected comparison between two distinct enum
+types in a static assertion; explicit unsigned conversions corrected the check.
+
+The focused Clang ASan/UBSan window harness also passed:
+
+```sh
+make BUILD_DIR=build/se09-window-sanitize-20261128 CC=clang \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' \
+  build/se09-window-sanitize-20261128/test-symbol-window
+env ASAN_OPTIONS=detect_stack_use_after_return=1 UBSAN_OPTIONS=halt_on_error=1 \
+  build/se09-window-sanitize-20261128/test-symbol-window
+```
+
+Logs and exit statuses are retained in `build/se09-window-evidence-20261128/`,
+including `focused-delivery.log`, `sanitize-build-delivery.log` and
+`sanitize-delivery.log`. The normal application build and 318 internal-link
+checks passed. Environment, commands, source snapshot and input hashes are
+retained beside the logs. These
+checks target bounded wire offsets, copied text and allocation rollback. They
+are not a sanitized application matrix or production-sizing evidence. Full
+fortified baseline, complete analysis, fortified compilation of all test/support
+sources and maintainer acceptance of this batch remain pending. Earlier query
+baseline evidence does not verify this new window implementation. Hosted CI,
+physical hardware and F07 acceptance remain separate.
+
+
+### SE09 window baseline and analyzer closeout — 2026-11-28
+
+The full fortified run in `build/se09-window-owner-20261128/` passed all 184
+test commands and compilation of all 171 C test/support sources. No inputs
+changed during the run. Complete analysis examined 108 production sources and
+failed on four codec diagnostics: implicit comparison of `memcmp`, copying a
+nonterminated string literal as binary magic, and two narrow offset products.
+
+The correction explicitly compares the result with zero, represents `TBSW` as
+four unsigned bytes, and performs the descriptor-offset multiplications in
+`size_t`. Wire bytes and all offset values are unchanged. Input-hash comparison
+found only `src/symbol/window.c` changed; comparison with its retained snapshot
+confirmed precisely these substitutions. The passing baseline remains applicable.
+The focused fortified `test-symbol-window` check passed, followed by complete
+`make -k analyze` over all 108 production sources with exit status zero.
+
+Logs and exit statuses are retained in
+`build/se09-window-analysis-fix-focused-20261128.log` and
+`build/se09-window-analysis-fixed-20261128.log`; the input/snapshot comparison is
+in `build/se09-window-analysis-fix-20261128.json`. The original failed analysis
+remains available in the baseline directory. Continuation was authorized after
+correction. This closes local verification of the bounded-window foundation;
+native providers, scoped evidence, shared helper work, dispatch, publication and
+supervised reconstruction remain unfinished SE09 work. Hosted CI, physical
+qualification and F07 acceptance remain separate.
+
+
+### SE09 explicit ELF catalog provider — 2026-11-28
+
+The next SE09 batch composes the native linked-ELF/table decoders with complete
+linkage-name acquisition and immutable index construction. Explicit `.symtab` and
+`.dynsym` inventories retain physical identity and report coverage separately
+from reader/protection, resource and malformed-input failure. TLS remains metadata
+with unsupported runtime actions. This introduces no Symbols UI workflow, helper
+operation, target access or frontend publication/evidence owner.
+
+Focused fortified checks passed on Linux x86-64 with GCC 16.2.1:
+
+```sh
+make BUILD_DIR=build/se09-elf-catalog-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-symbol-elf-catalog test-symbol-search-native
+```
+
+Synthetic ELF32/ELF64 in both byte orders passed explicit table filters and
+70,000-byte full names with changing service allowances. Local, unnamed and TLS
+definitions, raw-reference/type coverage partitions, missing tables, compressed
+and larger-entry unavailable profiles, malformed second-table rejection, exact
+raw-entry limits, allocation failure, exact/one-under construction peaks,
+exhausted index capacity, cancellation and input/descriptor failures passed.
+Missing close-on-exec and reader errors exposed no catalog and were not treated
+as incomplete format coverage. Construction/index child accounts reconciled with
+the aggregate; discard released every retained charge. A very large configured
+entry ceiling still allocated only actual captured inventory storage.
+
+The maintained native fixture produced 22 supported definitions. The production
+provider agreed with the independent native-decoder/libelf adapter on every full
+name and physical identity. Raw names appeared only as linkage fields. Default
+DWARF selection found no ELF `main`; explicit `.symtab` and combined selection
+found one and two distinct entries respectively. Each composed query produced a
+complete owned window and decoded payload after its source query retired.
+No fixture/inferior was executed and no GDB session was started. Fixture captures
+are test-assigned identities, not artifact-admission or runtime evidence.
+
+Focused Clang 23.1.5 ASan/UBSan checks passed for the unit and native harnesses,
+built with `-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer` and run
+with `ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The native invocation used `build/se09-elf-catalog-focused-20261128/search-fixture`.
+The normal application build and 319 internal documentation links passed.
+Logs, exit statuses, commands and source snapshots are retained under
+`build/se09-elf-catalog-evidence-20261128/`, including `focused-delivery.log`,
+`sanitize-catalog-delivery.log`, `sanitize-native-delivery.log` and `build.log`.
+This is focused ownership/buffer verification, not a sanitized application matrix or SE10 production sizing.
+Full fortified baseline, complete analysis, compilation of all test/support C
+sources and maintainer acceptance of this new batch remain pending. DWARF
+providers, captured scope/evidence ownership, shared helper work, protocol dispatch,
+atomic publication and supervised reconstruction remain unfinished. Hosted CI,
+physical qualification and F07 acceptance remain separate gates.
+
+
+### SE09 ELF catalog baseline closeout — 2026-11-28
+
+The completed owner-run baseline in `build/se09-elf-catalog-owner-20261128/`
+passed all 185 test commands, complete analysis of 109 production sources and
+fortified compilation of all 172 test/support C sources. Every stage returned
+zero; no test-command failures or changed inputs were recorded. The complete
+logs and input hashes were examined against the delivered snapshot before
+continuation. Maintainer acceptance and continuation were reported. The summary
+comparison is retained in `build/se09-dwarf-sources-evidence-20261128/prior-baseline.json`.
+This closes local verification of the explicit ELF catalog batch. It does not
+establish hosted CI, physical qualification, complete SE09 delivery or F07 acceptance.
+
+
+### SE09 retained DWARF sources and lookup — 2026-11-28
+
+The next SE09 batch retains complete native header, abbreviation and DIE owners
+for explicitly selected INFO/TYPES inventories over pinned backing. Exact
+physical-record lookup and whole-inventory type-signature lookup share these
+owners without semantic equivalence, implicit discovery or runtime authority.
+Semantic DWARF index population, combined scopes, frontend evidence/publication,
+shared helper work and protocol integration remain unfinished.
+
+Focused fortified checks passed on Linux x86-64 with GCC 16.2.1:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-sources-focused-20261128 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-sources test-symbol-dwarf-sources-native
+```
+
+The synthetic matrix covers ELF32/64 in both byte orders, mixed DWARF 4/5 and
+DWARF32/64, partial/type units and shared abbreviation keys. Every supported DIE
+resolves to its exact original unit and entry; explicit INFO association,
+missing/interior targets and mismatched backing retain their distinct outcomes.
+Duplicate signatures remain conflicts even with unknown-header coverage. Unknown
+headers, compressed selected sections, unsupported schemas/roots and missing
+abbreviation associations remain coverage/dependency outcomes. Unsupported decoder
+diagnostics remain available. A malformed later unit, missing close-on-exec,
+reader error or exhausted budget exposes no usable inventory prefix.
+
+All count ceilings, allocation-failure positions through successful construction,
+exact/one-under allocation-account high water and every construction cancellation
+point passed with complete charge release. Cleanup retires DIE borrowers before
+shared schemas/header owners. The protected reader rejected an initially unlinked
+synthetic fixture; retaining the required one-link backing until cleanup corrected
+the fixture without changing the production protection check. The original
+failure and subsequent corrected runs remain in the evidence directory.
+
+The maintained DWARF4 and DWARF5 C++ fixtures each retained three units, 82 DIEs
+and 86 unit references. The DWARF4 type-unit fixture retained two units, 50 DIEs,
+52 unit references and one real signature reference. Every exact broker result
+agreed with its native tree/direct unit-reference target; the signature reference
+resolved to the unique physical type-unit target. libelf supplied explicit test
+section-role selections. No fixture was executed and no GDB session was started.
+Test-assigned captures do not establish artifact-admission or runtime evidence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses using
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. This is
+focused decoder-owner and borrowed-pointer verification, not a sanitized
+application matrix or SE10 production sizing. Retained native reader capacity
+still requires measurement with the production schema and index/cache budgets.
+
+Commands, exit statuses, source snapshots and full logs are retained under
+`build/se09-dwarf-sources-evidence-20261128/`, including `focused-delivery.log`,
+`sanitize-delivery.log`, `sanitize-unit-delivery.log`, `sanitize-native-delivery.log`
+and `build.log`. The normal application build and documentation link/consistency
+checks passed. Full fortified baseline, complete static analysis, fortified
+compilation of all test/support C sources and maintainer acceptance of this batch
+remain pending. Hosted CI, physical qualification and F07 acceptance remain
+separate gates.
+
+
+### SE09 DWARF source baseline closeout — 2026-11-29
+
+The completed owner-run baseline in `build/se09-dwarf-sources-owner-20261128/`
+passed all 187 test commands, complete analysis of 110 production sources and
+fortified compilation of all 174 test/support C sources. All stage exit statuses
+were zero, with no failed test commands or changed inputs. Logs and current input
+hashes were examined before continuation; maintainer acceptance and continuation
+were reported. The comparison is retained in
+`build/se09-dwarf-semantics-evidence-20261129/prior-baseline.json`.
+This closes local verification of the retained-source/lookup batch. Hosted CI,
+physical qualification, complete SE09 delivery and F07 acceptance remain separate.
+
+
+### SE09 composed DWARF semantic context — 2026-11-29
+
+The next SE09 batch composes exact source lookup, direct entity roles,
+specification/origin/extension graphs, recursive declaration contexts, locality
+and physical inline ancestry. Complete borrowed semantic views retain separate
+physical identities and explicit cross-unit INFO associations. This establishes
+metadata inputs for the name/signature provider, not semantic catalog completion,
+helper dispatch, frontend evidence/publication, UI or live actions.
+
+Focused fortified checks passed on Linux x86-64 with GCC 16.2.1:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-semantics-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-semantics test-symbol-dwarf-semantics-native
+```
+
+The synthetic ELF32/64, little/big-endian, DWARF4/5 matrix passed cross-unit
+specification/origin resolution, direct declaration roles, both data localities
+and abstract/concrete inline ancestry. Declaration flags remained direct even
+when a definition referred to a declaration. Missing, empty-target, duplicate
+and invalid INFO associations retained distinct dependency/conflict/invalid
+outcomes. Interior targets, incompatible tags, duplicate attributes, relationship
+cycles and mixed lexical/relationship cycles exposed no successful prefix.
+Unknown parent profiles, unavailable headers, malformed flags and unsupported
+inline codes retained primitive diagnostics.
+
+Every construction cancellation point and allocation-failure position through
+successful construction released all charges. Exact/one-under construction
+high water, independent aggregate exhaustion and scope-node/edge, per-graph and
+inline-fact capacity exhaustion passed. Very large configured ceilings still
+allocated inventory-bounded arenas and lazily requested proofs. Invalid service
+arguments preserved progress/state. Wrapped `pread` rejected any file read during
+semantic composition; the checks passed without one. No target was accessed.
+
+The maintained DWARF4 C++ fixture produced 20 function records, 13 declarations,
+six nonlocal/four local data records, five concrete inline instances and three
+abstract subprograms. The DWARF5 fixture produced 20 function records, 14
+declarations, seven nonlocal/four local data records, five instances and three
+abstract subprograms. Each had 18 selected records with nontrivial relationship
+graphs. The DWARF4 type-unit fixture produced 11 function records, seven
+declarations, two local data records and three nontrivial relationship graphs.
+These categories overlap where applicable; they are metadata observations, not
+emitted-code or storage claims. All selected supported records completed with
+exact identity and reconciled ownership. The harness read frozen fixture copies;
+no fixture was executed and no GDB session was started. Captures are test-assigned,
+not artifact-admission or runtime evidence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses using
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The native sanitizer harness read the ordinary focused-build fixtures. This
+checks nested retained graph/context pointers and cleanup, not a sanitized
+application matrix or SE10 production sizing. Proof duplication, retained
+capacity and native source-reader costs still require production measurements.
+
+The normal application build and internal documentation link/consistency checks
+passed. Commands, exit statuses, environment, source snapshots and full logs are
+retained in `build/se09-dwarf-semantics-evidence-20261129/`, including
+`focused-diagnostics.log`, `sanitize-build-final.log`, `sanitize-unit-final.log`,
+`sanitize-native-final.log` and `build-final.log`. The full fortified baseline,
+complete static analysis, compilation of all test/support C sources and
+maintainer acceptance of this batch remain pending. Semantic names/signatures,
+eligible catalog/index construction, combined scopes/evidence, shared helper
+work, dispatch, atomic publication and supervised reconstruction remain SE09
+integration work. Hosted CI, physical qualification and F07 acceptance remain
+separate gates.
+
+
+### SE09 semantic-context baseline and analyzer closeout — 2026-11-29
+
+The owner-run baseline in `build/se09-dwarf-semantics-owner-20261129/` passed all
+189 test commands and fortified compilation of all 176 test/support C sources,
+with no changed inputs or failed test commands. Its analysis stage failed on one
+zero-size-allocation diagnostic in `dwarf_semantics`; the original failed log is
+preserved. The analyzer could not carry the positive arena-size invariant across
+state-machine phases to the allocation boundary.
+
+A local guard now explicitly rejects zero derived node, relationship, edge or
+inline-fact capacities before reservation/allocation. Successful root lookup and
+positive request limits already exclude these states for valid operations; the
+correction preserves valid behavior, bounds, accounting and publication. No tests,
+fixtures, expectations or allocation limits were changed.
+
+The focused fortified `test-symbol-dwarf-semantics` and
+`test-symbol-dwarf-semantics-native` checks passed after correction. Complete
+`make -k analyze` then passed all 111 production sources. The baseline input
+comparison confirmed that only this reviewed guard differed from the passing
+test/compilation snapshot. Those results remain applicable; no complete test
+suite was repeated. The normal application build passed as well.
+
+Logs, exit statuses, the source diff and input comparison are retained in
+`build/se09-dwarf-semantics-analysis-fix-20261129/`, including `focused.log`,
+`analysis.log`, `analysis.exit`, `build.log` and `correction.json`. Continuation
+after the analyzer correction was authorized. This closes local verification of
+the composed semantic-context foundation. Names/signatures, eligible catalog
+construction, combined evidence/scopes, helper work, frontend publication and
+supervised reconstruction remain unfinished. Hosted CI, physical qualification
+and F07 acceptance remain separate gates.
+
+
+### SE09 composed DWARF names — 2026-11-29
+
+This SE09 batch composes inherited ordinary/linkage text, qualified contexts and
+complete byte materialization over the retained semantic/source owners. Explicit
+shared section-role bindings and exact captures remain required. Adopted text
+facts retain original provenance after child scratch retires. No signature,
+eligible inventory/index, helper dispatch, frontend evidence/publication, UI or
+runtime action is introduced.
+
+Focused fortified checks passed on Linux x86-64 with GCC 16.2.1:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-names-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-names test-symbol-dwarf-names-native
+```
+
+The synthetic matrix passed ELF32/64 in both byte orders with DWARF4/5. It
+validated cross-unit inherited names and namespace qualification, raw non-ASCII
+bytes, empty versus absent fields, anonymous contexts and unsupported languages.
+Duplicate names/languages, disagreeing inherited owners, missing required section
+bindings and unterminated bounded strings exposed no successful prefix. A
+70,000-byte name retained its complete ordinary and qualified byte sequences.
+Unnamed roots remained explicit; unsupported qualification produced partial
+results with independently validated ordinary/linkage fields and diagnostics.
+
+The representative ELF64 little-endian DWARF5 short-name case passed every
+construction cancellation point and allocation-failure position through success.
+Exact/one-under aggregate text-byte and construction high water, independent
+aggregate exhaustion and complete cleanup passed. Wrapped reads enforced each
+service allowance. Reader errors remained operational failures; repeated EINTR
+produced no progress, and the same operation completed after interruption ceased.
+The initial interruption test incorrectly expected retry after EAGAIN; inspection
+confirmed the existing regular-file reader retries EINTR and rejects other read
+errors. Correcting the new harness to inject EINTR preserved that reader contract.
+The first native harness compilation also caught a shadowed local section-name
+index; the new harness identifier was corrected. Original logs remain retained.
+
+The maintained C++ DWARF4 fixture produced 35 ordinary, 31 qualified and 25
+linkage names, with four explicit partial qualifications. DWARF5 produced 36, 32
+and 26 respectively, again with four partial qualifications. Each retained four
+physical records named `symbol_fixture::duplicate_counter`; no name-based merge
+occurred. The type-unit fixture produced 13 ordinary, 11 qualified and ten linkage
+names, with two partial qualifications. Complete ordinary/linkage bytes agreed
+with independent libelf section bytes. Method and main qualification matched
+expected namespace/class spellings. No fixture was executed and no GDB session
+was started. These are metadata observations with test-assigned captures, not
+artifact-admission, runtime correspondence or emitted storage/code evidence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses with
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. A focused
+clang-tidy pass over `src/symbol/dwarf_names.c`, using the repository's complete
+clang-analyzer/bugprone selection and compilation flags, passed with no project
+diagnostics. This does not substitute for complete final analysis.
+
+The normal application build and internal documentation link/consistency checks
+passed. Commands, exit statuses, source snapshots and full logs are retained in
+`build/se09-dwarf-names-evidence-20261129/`, including `focused-final.log`,
+`targeted-analysis-final.log`, `sanitize-build-final.log`, `sanitize-unit-final.log`,
+`sanitize-native-final.log` and `build.log`. This is focused ownership/buffer
+verification, not SE10 production sizing. Full fortified baseline, complete
+analysis, compilation of all test/support C sources and maintainer acceptance of
+this batch remain pending. Signatures, source provenance, eligible catalogs,
+combined evidence/scopes, helper work, publication and supervised reconstruction
+remain unfinished SE09 integration work. Hosted CI, physical qualification and
+F07 acceptance remain separate gates.
+
+### SE09 DWARF name baseline closeout — 2026-11-29
+
+The maintainer reported a pass for `build/se09-dwarf-names-owner-20261129/`.
+Inspection confirmed all three stage exits were zero: 191 recorded test commands,
+complete analysis of 112 production translation units with no project diagnostics,
+and fortified compilation checks covering all 178 unit/integration/support C
+sources. All expected object files were present; individual command records had
+no nonzero exits. The recorded commit was `4d2f9ee`; all 510 input hashes matched
+the clean working tree before subsequent changes. Complete commands, environment,
+logs and input hashes remain in that directory.
+
+This closes the pending host baseline for composed names and records maintainer
+acceptance. It establishes neither hosted CI nor SE09/F07 completion, production
+sizing, runtime binding or physical-target qualification.
+
+### SE09 composed DWARF parameter sources — 2026-11-29
+
+`dwarf_parameters` now composes physical callable inventories, parameter
+relationship proofs, explicit one-to-one correspondence and source-list selection.
+Types, callable qualifiers and signature rendering remain separate integration
+work. The authoritative [contract](native-symbol-engine.md#composed-dwarf-parameter-sources-se09-partial)
+defines the capture/lifetime, resource and failure boundaries.
+
+Focused fortified checks passed:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-parameters-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-parameters test-symbol-dwarf-parameters-native
+```
+
+The synthetic harness covered 56 combinations of ELF class, byte order,
+DWARF4/5 and seven parameter scenarios: linked, variadic, empty, unlinked,
+conflicting, missing-target and duplicate-attribute cases. Missing targets and
+conflicts failed without a result; unlinked inventories retained partial reasons.
+Empty lists did not become missing results. The maintained optimized C++ DWARF4
+and DWARF5 fixtures each yielded 25 callable selections, 12 partial source lists,
+44 cumulative physical parameter entries and eight explicit links. The type-unit
+fixture yielded 11 selections, four partial lists, ten entries and no links.
+Counts include inventories reached from multiple selected callables; they are
+not artifact-wide unique parameter counts.
+
+Each representative linked callable passed 1,694 cancellation points, every
+allocation-failure position through success, exact and one-byte-under construction
+budgets, parent-account exhaustion and aggregate parameter/relationship count
+limits. The measured construction peak was 2,961,179 owned bytes in this test
+configuration; it is neither RSS nor an SE10 production limit. Wrapped reads
+confirmed zero file access during composition. Inventories agreed with independent
+direct-child enumeration of the native structural trees. No fixture execution,
+GDB session or target access occurred.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses with
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. Targeted
+clang-tidy analysis of `src/symbol/dwarf_parameters.c` used the repository's full
+clang-analyzer/bugprone selection and passed without project diagnostics. An
+initial pointer-array conversion diagnostic was corrected by using typed ownership
+slots; the original log remains retained. Duplicate-attribute conflicts were
+confirmed to fail during direct inventory validation, before relationship
+composition. Earlier diagnostic and harness-development logs are retained.
+
+The normal application build and documentation link/consistency checks passed.
+Full commands, exit statuses, source snapshots and logs remain in
+`build/se09-dwarf-parameters-evidence-20261129/`, including `focused-final.log`,
+`targeted-analysis-final.log`, `sanitize-build.log`, `sanitize-unit.log`,
+`sanitize-native.log` and `build.log`. Complete fortified baseline, full analysis,
+compilation of all test/support C sources and maintainer acceptance of this batch
+remain pending. Type/callable/signature composition, source provenance, eligible
+catalogs, combined evidence/scopes, shared helper work, publication and supervised
+reconstruction remain unfinished SE09 work. Hosted CI, physical qualification and
+F07 acceptance remain separate gates.
+
+### SE09 parameter-source baseline closeout — 2026-11-29
+
+The maintainer reported a pass for
+`build/se09-dwarf-parameters-owner-20261129/`. Inspection confirmed zero exits for
+all three stages: 193 recorded test commands, complete analysis of 113 production
+translation units without project diagnostics, and fortified compilation checks
+covering all 180 unit/integration/support C sources. All expected object files
+were present and individual command records had no nonzero exits. The recorded
+commit was `41106c9`; all 514 input hashes matched the clean working tree before
+subsequent changes. The directory retains full commands, environment and logs.
+
+This closes the pending host baseline and records maintainer acceptance of
+parameter-source composition. Hosted CI, complete SE09/F07 acceptance, production
+sizing and physical-target qualification remain separate evidence boundaries.
+
+### SE09 composed DWARF type recipes and references — 2026-11-29
+
+`dwarf_references` now composes inherited-owner selection and native physical
+reference validation over retained sources. `dwarf_types` composes those results
+with semantic contexts, complete named-leaf bytes and the existing type-recipe
+validator. The authoritative [contract](native-symbol-engine.md#composed-dwarf-type-recipes-and-references-se09-partial)
+defines the grammar, resource ownership and failure boundaries. This adds no
+rendered callable signature, member-layout proof, runtime correspondence or access
+authority.
+
+Focused fortified checks passed:
+
+```sh
+make BUILD_DIR=build/se09-dwarf-types-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-types test-symbol-dwarf-types-native
+```
+
+The synthetic harness covered 240 encoded combinations: 14 scenarios across both
+ELF classes, both byte orders, DWARF4/5 and DWARF32/64, plus two DWARF5-only
+scenarios across class/order/format. The scenarios included complete cross-unit
+constructor chains, absent types, cyclic chains, unsupported constructors,
+non-type targets, wrong reference forms, interior targets, anonymous names,
+unknown languages, duplicate fields, unique/duplicate/missing type signatures,
+physical alternatives with identical names, supplementary references and
+unsupported type-unit coverage. Mixed DWARF5 INFO/DWARF4 TYPES selections were
+included. Signature conflicts were detected before selecting a target; unsupported
+type-unit bodies did not become available through a matching header signature.
+
+A representative three-node pointer/const/base chain passed 149 cancellation
+points, every allocation-failure position through success, exact/one-byte-under
+construction limits, parent-account exhaustion and node/text ceilings. Its
+measured peak was 129,888 owned bytes with this test's capped arenas; it is neither
+RSS nor an SE10 production limit. The reference broker separately passed ten
+cancellation points and all allocation-failure positions, retaining explicit
+absence and rejecting unsupported field requests. Wrapped reads confirmed zero
+file I/O for reference-only service and the configured byte ceiling during type
+service. Persistent EINTR did not inflate type progress; service resumed after
+interruption ended. EIO produced an operational failure without a result. All
+construction accounts returned to zero after cleanup.
+
+The maintained C++ fixture observations were:
+
+| Fixture | Complete type recipes | Type/object-pointer fields found | Fields absent |
+|---|---:|---:|---:|
+| Optimized DWARF4 | 12 | 67 | 71 |
+| Optimized DWARF5 | 12 | 68 | 72 |
+| DWARF4 type units | 13 | 34 | 38 |
+
+Complete leaf ordinary-name bytes agreed with independent libelf section bytes;
+selected qualified `int` spellings were checked. These fixture selections had no
+`ref_sig8` type/object-pointer fields, so signature-resolution evidence comes from
+the encoded tests. No fixture was executed and no GDB session or target access
+occurred. These are metadata observations with test-assigned captures, not
+artifact-admission or runtime correspondence evidence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses using
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. Targeted
+clang-tidy analysis of both new production files used the repository's complete
+clang-analyzer/bugprone selection and passed without project diagnostics.
+
+An early encoded cycle exposed incorrect wrapper handling of intermediate and
+terminal recipe states; the coordinator now distinguishes pending work, child
+requests and terminal results. The cycle and unsupported-constructor checks pass
+with the original validators and assertions intact. Earlier logs also retain an
+incorrect native-harness assumption that every base type was `int`, and a mixed
+version fixture's unsupported abbreviation coverage. The final harness checks
+actual leaf bytes and explicitly exercises the unsupported coverage boundary.
+
+The normal application build and internal documentation checks passed. Full
+commands, exit statuses, source snapshots and logs remain in
+`build/se09-dwarf-types-evidence-20261129/`, including `focused-complete.log`,
+`targeted-analysis-final.log`, `sanitize-build.log`,
+`sanitize-unit-build-complete.log`, `sanitize-unit-complete.log`,
+`sanitize-native.log` and `build.log`. Complete fortified baseline, full analysis,
+all test/support-source compilation and maintainer acceptance of this batch remain
+pending. Callable composition, rendered signatures, source provenance, eligible
+catalogs, combined evidence/scopes, shared helper work, frontend publication and
+supervised reconstruction remain unfinished SE09 integration work. Hosted CI,
+physical qualification and F07 acceptance remain separate gates.
+
+### SE09 type-recipe baseline closeout — 2026-11-29
+
+The maintainer reported a pass for `build/se09-dwarf-types-owner-20261129/`.
+Inspection confirmed zero exits for all three stages: 195 individual test
+commands, complete analysis of 115 production translation units without project
+diagnostics, and fortified compilation checks covering all 182
+unit/integration/support C sources. All expected objects were present and
+individual command records had no nonzero exits. The recorded commit was
+`5268814`; all 520 input hashes matched the clean working tree before subsequent
+changes. Full commands, environment and logs remain in that directory.
+
+This closes the pending host baseline and records maintainer acceptance of the
+type/reference batch. It establishes neither hosted CI nor complete SE09/F07
+acceptance, production sizing or physical-target qualification.
+
+### SE09 composed callable signatures — 2026-11-29
+
+`dwarf_callable` now composes parameter-source reconciliation, qualified names,
+physical language/flag/reference evidence and type recipes, then preflights and
+materializes complete descriptive signature bytes. The authoritative
+[contract](native-symbol-engine.md#composed-callable-signatures-se09-partial)
+defines the supported grammar, resource ownership and failure boundaries.
+
+Focused fortified checks passed:
+
+```sh
+make BUILD_DIR=build/se09-callable-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-callable test-symbol-dwarf-callable-native
+```
+
+The encoded harness covered 312 combinations: 19 callable scenarios across both
+ELF classes, byte orders, DWARF4/5 and DWARF32/64, plus eight DWARF5 implicit-language
+constant cases. Ordinary/empty/variadic functions, return absence, missing and
+unsupported parameter types, C prototype limitations, artificial arguments,
+implicit objects, method qualifiers and physical class correspondence were
+observed. Pointer-object const did not become method const; pointee const did.
+Conflicting ref qualifiers, duplicate fields and malformed flag classes failed
+without a result. Unknown-language and unnamed callable qualification retained
+distinct unsupported diagnostics. Complete signature bytes agreed with explicit
+expected strings, including missing/partial types and absent return descriptions.
+A 70,000-byte name survived complete materialization; non-ASCII bytes were retained.
+
+The representative ordinary callable passed 498 cancellation points through child
+construction and both signature passes, every allocation-failure position through
+success, exact/one-byte-under construction and signature limits, parent-account
+exhaustion and invalid service allowances. Its signature was 40 bytes; the
+construction peak was 453,465 owned bytes in this test configuration. That peak
+is neither RSS nor an SE10 production limit. Persistent EINTR did not inflate
+progress and service resumed after interruption ended; EIO failed operationally
+without exposing a candidate. Every construction account returned to zero after
+bounded cleanup.
+
+The maintained C++ fixtures produced:
+
+| Fixture | Complete callables | Partial callables | Instance records | Static-member records |
+|---|---:|---:|---:|---:|
+| Optimized DWARF4 | 12 | 13 | 1 | 0 |
+| Optimized DWARF5 | 13 | 12 | 1 | 0 |
+| DWARF4 type units | 3 | 8 | 4 | 2 |
+
+These are physical-record counts, including separate declarations/definitions;
+identical signatures do not merge records. None of these callable selections was
+unavailable. Independent libelf section bytes confirmed retained raw names. The
+`main` signatures preserved partial source-list coverage where present. Those
+optimized fixtures have no static methods; static-member observations come from
+the type-unit fixture. No fixture execution, GDB session or target access occurred.
+Metadata evidence does not establish artifact admission, runtime correspondence
+or a GDB expression.
+
+Clang 23.1.5 ASan/UBSan checks passed for both harnesses with
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read ordinary focused-build fixtures. Targeted
+clang-tidy analysis of `src/symbol/dwarf_callable.c` used the repository's complete
+clang-analyzer/bugprone selection and passed without project diagnostics.
+
+Earlier harness logs retain an incorrect assumption of complete `main` coverage
+and a static method in the optimized fixture. Final expectations preserve the
+actual source limitations and fixture inventories. A malformed-flag test uses a
+numeric attribute form: DW_FORM_flag encodes every nonzero byte as true, so a
+noncanonical-looking nonzero flag is not itself malformed.
+
+The normal application build and internal documentation checks passed. Full logs,
+commands, exit statuses and source snapshots remain in
+`build/se09-callable-evidence-20261129/`, including `focused-complete.log`,
+`targeted-analysis-final.log`, `sanitize-build-final.log`, `sanitize-unit.log`,
+`sanitize-native.log` and `build.log`. Full fortified baseline, complete analysis,
+all test/support-source compilation and maintainer acceptance of this batch remain
+pending. Source provenance, eligible catalogs, captured scopes/evidence, shared
+helper jobs, dispatch/publication and supervised reconstruction remain unfinished
+SE09 work. Hosted CI, physical qualification and F07 acceptance remain separate
+gates.
+
+
+## SE09 callable baseline closeout — 2026-11-29
+
+The maintainer-run fresh fortified baseline for callable/signature composition
+passed in `build/se09-callable-owner-20261129/`. Examination of `summary.json`,
+individual command records and complete stage logs confirmed all three stages
+returned zero: 197 test commands, complete clang-analyzer/bugprone analysis across
+116 production translation units and fortified test/support-source compilation.
+The analysis log contained no project diagnostics. All 524 recorded input hashes
+matched the working tree before declaration-provenance changes began. This closes
+the previous callable batch's pending local baseline; hosted CI, physical
+qualification and F07 acceptance remain separate.
+
+## SE09 composed declaration provenance — 2026-11-29
+
+The helper-local `dwarf_provenance` and `dwarf_line` producers compose the
+[recorded source contract](native-symbol-engine.md#composed-declaration-provenance-se09-partial).
+Focused fortified checks used:
+
+```sh
+make BUILD_DIR=build/se09-source-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-dwarf-provenance test-symbol-dwarf-provenance-native
+```
+
+The encoded harness passed 1,360 cases across ELF32/64, both byte orders,
+DWARF32/64, DWARF4/5 and line-table versions 2–5. It preserves distinct inherited
+file owners and both DWARF5 path derivations. Cross-unit coordinate mixtures stay
+ambiguous; missing dependencies and unsupported framed line profiles stay explicit.
+Malformed required metadata exposes no candidate prefix. Long paths retain all
+70,000 filename bytes; local source files are never opened.
+
+Representative ordinary and growing-row requests exercised every allocation
+failure position through success and all 143/159 service boundaries for cancellation.
+Exact and one-byte-under owned-allocation peaks were checked, along with parent
+exhaustion, per-operation ceilings, persistent EINTR without progress inflation,
+resumption and EIO failure. Their measured peaks were 298,176 and 300,096 bytes.
+These are fixture-specific allocation measurements, not RSS or SE10 production
+limits. Every construction account returned to zero after bounded cleanup.
+
+| Native fixture | Ready provenance | Partial | Absent | Retained path derivations | Inherited file owners |
+|---|---:|---:|---:|---:|---:|
+| Optimized DWARF4 | 35 | 0 | 0 | 35 | 16 |
+| Optimized DWARF5 | 36 | 0 | 0 | 72 | 16 |
+| DWARF4 type units | 9 | 3 | 1 | 12 | 3 |
+
+Counts refer to selected physical function/inline/data records, including distinct
+declarations and definitions. Equal paths retain their separate derivations.
+These fixtures establish neither general compiler compatibility nor source-byte,
+runtime or target-access correspondence.
+
+Clang 23.1.5 ASan/UBSan checks passed for both new harnesses with
+`-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The sanitized native harness read the ordinary focused-build fixtures. Targeted
+clang-analyzer/bugprone checks passed for both new production translation units
+without project diagnostics. The normal application build and internal links
+also passed. The native harness independently compared filename bytes with
+libelf section data before checking their recorded-path suffixes.
+
+Full focused logs, exact commands, source snapshots and retained earlier diagnostic
+logs are in `build/se09-source-work-20261129/`, including `focused-delivery.log`,
+`analysis-delivery.log`, `sanitize-unit-delivery.log`, `sanitize-native-delivery.log`
+and `build.log`. Final baseline, complete project analysis,
+fortified test/support-source compilation and maintainer acceptance of this batch
+remain pending. Eligible DWARF catalogs, captured scopes/evidence, shared helper
+jobs, dispatch/publication and supervised reconstruction remain SE09 integration
+work. Hosted CI, physical qualification and F07 acceptance remain separate gates.
+
+
+## SE09 source-provenance baseline closeout — 2026-11-29
+
+The maintainer-run fresh fortified baseline in
+`build/se09-source-owner-20261129/` passed all three stages. Examination of complete
+logs, `summary.json` and all individual command records confirmed 199 test commands
+returned zero, complete clang-analyzer/bugprone analysis passed across 118 production
+translation units without project diagnostics, and fortified test/support-source
+compilation passed. All 530 recorded input hashes matched before catalog changes
+began. This closes the previous declaration-provenance batch's pending local
+baseline. Hosted CI, physical qualification and F07 acceptance remain separate.
+
+## SE09 eligible DWARF catalogs and source alternatives — 2026-11-29
+
+The helper-local [DWARF provider](native-symbol-engine.md#eligible-dwarf-catalog-and-index-se09-partial)
+now composes complete eligible inventories into the existing index/search/window
+core, retaining all recorded source derivations. Focused fortified commands were:
+
+```sh
+make BUILD_DIR=build/se09-catalog-focused-20261129 \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-source-index test-symbol-dwarf-catalog \
+  test-symbol-dwarf-catalog-native test-symbol-search test-symbol-window \
+  test-symbol-search-native test-symbol-dwarf-provenance \
+  test-symbol-dwarf-provenance-native
+```
+
+The encoded catalog harness passed 1,648 cases over ELF classes, byte orders,
+DWARF4/5, DWARF32/64 and independent line versions 2–5. It checks empty/type-only
+catalogs, direct and inherited owners, multiple physical source candidates,
+nonlocal/local data, declarations, origin filtering, unsupported coverage and
+malformed late records without prefix publication. Missing required abbreviation
+dependencies fail explicitly; framed unsupported unit kinds retain coverage.
+The fault request passed all
+allocation-failure positions through success, 288 service-boundary cancellations,
+exact/one-byte-under shared ownership budgets, separate index exhaustion,
+entry-ceiling boundaries, invalid service sizes, persistent EINTR without progress
+inflation, resumption and EIO failure. Its construction/index peak was 393,609
+owned bytes, excluding borrowed retained source inventories and backing. This
+fixture measurement is neither RSS nor an SE10 production limit. All accounts
+returned to zero after cleanup.
+
+The source-index harness verifies alternative-path matching without concatenation,
+physical-owner preservation, deep ownership after input mutation, 70,000-byte
+alternative ordering/matching beyond summaries, result-window counts/status,
+allocation failure, exact budgets and mandatory count representability. Existing
+search, window and native ELF discovery checks remain passing regressions. The
+window payload is version 2, preserving the 128-byte row prefix and existing fixed
+representation ceilings. Version 1 is rejected as unsupported.
+
+| Native fixture | Definitions | Declarations | Functions | Nonlocal data | Excluded locals | Inline metadata | Path derivations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Optimized DWARF4 | 13 | 13 | 20 | 6 | 4 | 5 | 26 |
+| Optimized DWARF5 | 13 | 14 | 20 | 7 | 4 | 5 | 54 |
+| DWARF4 type units | 4 | 7 | 11 | 0 | 2 | 0 | 10 |
+
+The native harness confirms distinct duplicate counters in the left/right files,
+source-specific filtering, overloads, method discovery and continued owned-index
+queries after provider and disposable source-cache cleanup. These observations
+establish metadata ownership, not continuing eligibility after artifact closure,
+source-byte correspondence or runtime authority. No fixture execution, GDB session
+or target access occurred.
+
+A new late-failure case exposed an incorrect diagnostic in source composition:
+an out-of-range declaration-file number was classified as an invalid API request.
+It now reports malformed metadata and rejects the entire catalog. Required parser
+assertions and malformed-frame checks remain intact; window golden bytes and
+unknown-bit/version cases follow the explicit version-2 schema.
+
+Clang 23.1.5 ASan/UBSan checks passed for the source-index, encoded catalog,
+native catalog and window harnesses using `-O1 -g -fsanitize=address,undefined` and
+`-fno-omit-frame-pointer`, `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The native sanitizer check read the ordinary
+focused-build fixtures. Targeted clang-analyzer/bugprone checks passed for all
+five changed production translation units without project diagnostics. The
+normal application build and internal documentation links passed.
+
+Full logs, exact commands, source snapshots and retained earlier diagnostic logs
+are in `build/se09-catalog-work-20261129/`, including `focused-delivery.log`,
+`analysis-delivery.log`, `sanitize-catalog-final.log`, `sanitize-source-index-final.log`,
+`sanitize-native-final.log`, `sanitize-window-final.log` and `build.log`.
+Full fortified baseline, complete project
+analysis, fortified test/support-source compilation and maintainer acceptance of
+this batch remain pending. Captured scopes/evidence, shared helper jobs/dispatch,
+frontend publication and supervised reconstruction remain SE09 work. Hosted CI,
+physical qualification and F07 acceptance remain separate gates.
+
+
+## SE09 catalog baseline closeout — 2026-11-29
+
+The maintainer reported the catalog baseline passing. Retained records in
+`build/se09-catalog-owner-20261129/` confirm all 202 individual test commands
+returned zero, complete analysis of 119 production translation units passed,
+and fortified test/support-source compilation passed. All 535 recorded input
+hashes matched the worktree before subsequent implementation; the tested tree
+had no local changes. No project analyzer diagnostic was emitted; the reported
+generated/suppressed counts cover system headers and existing exclusions.
+This accepts the eligible DWARF catalog/source-index batch within its recorded
+scope. It does not complete SE09, F07, hosted CI or physical qualification.
+
+## SE09 captured scopes and independent evidence — 2026-11-29
+
+Implemented fixed selected/All Open query membership over registered primary
+contexts and existing direct companion inventories, plus independently owned
+scoped validation groups. Scope captures retain request identity, exact context
+and membership revisions, relationships and independently bound evidence.
+New registrations cannot enter completed queries; invalidating required membership
+or evidence makes them unavailable. Claim groups preserve complete/absent/partial/
+unsupported coverage, physical scopes, original work/process provenance and
+transitive dependencies without assigning runtime or access authority.
+
+Typed claims are imported from an already validated producer, not established
+by this ownership layer's shape checks. Actual helper receipt encoding/import,
+shared dispatch, frontend publication/reconstruction and combined integration
+fault verification remain separate SE09 work. No Symbols UI, decoder-cache
+integration or target request is introduced by this batch.
+
+Focused verification passed with:
+
+```sh
+make BUILD_DIR=build/se09-evidence-focused-20261129 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-query-scope test-symbol-companion-owner test-symbol-artifact
+```
+
+The new ownership harness covers empty/selected/All Open membership, duplicate
+origin spellings without identity merging, primary ordering, exact evidence
+binding, stale construction and closure, invalid scope/record coordinates,
+complete/absent/partial/unsupported claims, wrong work/process/backing completion,
+12 evidence cancellation checkpoints and four scope cancellation checkpoints.
+A 129-group chain retains exactly 128 ancestors and rejects a further dependency;
+withdrawal reaches dependent groups without invalidating unrelated evidence.
+Release and collection return all allocation accounts to zero without recursive
+reclamation. Allocation-failure positions through success preserve prior facts.
+Eight admitted builds/captures reject a ninth explicitly. A representative
+single-claim request passed exact/one-byte-under frontend/evidence/construction
+ownership peaks of 496/288/168 bytes respectively; this excludes pre-existing
+registry/context ownership and is not RSS or a production-sizing result.
+
+The companion-owner regression checks query capture around a real authored
+relationship commit/detach, both physical members, companion-only narrowing and
+leases delaying backing eviction. It also verifies a companion attached between
+query commitment and first inventory service cannot enter that pending query.
+Membership revisions are retained before inventory service.
+
+Clang ASan/UBSan checks passed for the new query-scope harness and the extended
+companion-owner harness, with `-O1 -g -fsanitize=address,undefined`,
+`-fno-omit-frame-pointer`, `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. Targeted clang-analyzer/bugprone checks passed
+for both new production translation units, without project diagnostics or new
+suppressions. The preflight also prompted typed request/completion structures
+instead of adjacent convertible identity/enum parameters.
+
+Exact commands, source snapshots, initial diagnostic logs and final focused,
+sanitizer and analysis logs are retained in `build/se09-evidence-work-20261129/`.
+The ordinary application build and documentation link checks are recorded there.
+Full fortified baseline, complete project analysis, fortified test/support-source
+compilation and maintainer acceptance remain pending for this batch. Hosted CI,
+physical qualification and F07 acceptance remain separate gates.
+
+
+## SE09 scopes and evidence baseline closeout — 2026-11-29
+
+The maintainer reported the captured-scope/evidence baseline passing. Retained
+records in `build/se09-evidence-owner-20261129/` confirm all 203 individual test
+commands returned zero, complete analysis of 121 production translation units
+passed, and fortified test/support-source compilation passed. All 540 recorded
+input hashes matched the worktree before subsequent implementation; the tested
+tree had no local changes. No project analyzer diagnostic was emitted.
+This accepts the captured-scope/evidence batch within its recorded scope. It does
+not complete SE09, F07, hosted CI or physical qualification.
+
+## SE09 supervised discovery dispatch — 2026-11-29
+
+Implemented private native BUILD, QUERY and DROP operations over one captured
+inventory, reusable worker-owned indexes, generation-bound handles, complete
+coverage receipts and independently cancellable shared construction interests.
+Worker retirement retains arguments and backing ownership until borrowers have
+retired; release acknowledgement follows cleanup and outgoing-frame completion.
+Cache removal prevents new lookups while an already pinned query can finish.
+Helper restart loses disposable indexes without implicitly rebuilding them or
+retargeting old generation-bound requests.
+
+The native harness supplies explicit section roles and authored capture identities
+for protected copies of the maintained DWARF4, DWARF5 and DWARF4 type-unit
+fixtures. Native discovery produced 26, 27 and 11 records respectively; explicitly
+selected ELF tables produced 27 records for the DWARF5 fixture. These counts
+characterize the recorded host/toolchain fixtures, not universal compiler output.
+No target was attached or accessed. The existing helper-isolation regression also
+confirmed a real GDB process survived helper failure and answered structured MI.
+
+Focused verification used:
+
+```sh
+make BUILD_DIR=build/se09-dispatch-focused-20261129 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-discovery test-symbol-discovery-native \
+  test-symbol-operation test-symbol-helper test-symbol-resource \
+  test-symbol-companion-attach test-symbol-helper-native
+```
+
+The new checks cover malformed/truncated/unsupported schemas, empty build input,
+binary patterns, reserved bytes, invalid capacities and early allocation failure.
+They exercise independent shared-consumer cancellation, scoped receipt decoding,
+source and ASCII-case filters, repeated asynchronous operations retaining one
+committed query identity, cache saturation, dropped-but-pinned indexes and
+process-generation fencing even when numeric handles are reused after restart.
+Construction cancellation at multiple service positions and bounded retirement
+return local allocation accounts to zero. Invalid composed-producer checkpoint
+profiles are rejected; unset discovery capacity reports Unsupported before
+filesystem access. Existing resource and companion ownership regressions pass.
+
+Clang 23.1.5 ASan/UBSan checks passed for both new schema/ownership and native
+helper harnesses, using `-O1 -g -fsanitize=address,undefined`,
+`-fno-omit-frame-pointer`, `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The native sanitizer check used ordinary focused
+fixture binaries, with the harness and helper instrumented. Focused
+clang-analyzer/bugprone checks passed for discovery, its codec, operation dispatch,
+worker retirement and parent supervision: five production translation units,
+without project diagnostics.
+
+Exact commands, retained diagnostic logs and source snapshots are in
+`build/se09-dispatch-work-20261129/`, including `focused-final.log`,
+`analysis-final.log`, `sanitize-unit.log` and `sanitize-native.log`.
+The ordinary application build, 420 internal documentation links and
+`git diff --check` passed. Full fortified baseline, complete project analysis,
+fortified test/support-source compilation and maintainer acceptance of this batch
+remain pending.
+
+Frontend receipt import, atomic combined-scope publication and supervised
+reconstruction remain the next integration work. Complete combined cancellation,
+resource and failure verification also remains open. No Symbols UI, runtime
+binding, new target operation or production sizing result is claimed here.
+
+
+## SE09 dispatch baseline closeout — 2026-11-30
+
+The maintainer reported the shared-helper dispatch baseline passing. Retained
+records in `build/se09-dispatch-owner-20261129/` confirm all 205 individual test
+commands returned zero, complete analysis of 123 production translation units
+passed, and fortified test/support-source compilation passed. All 546 recorded
+input hashes matched before subsequent implementation; the tested tree had no
+local changes. No project analyzer diagnostic was emitted. This accepts the
+shared-helper dispatch batch within its recorded scope, not SE09 completion,
+F07, hosted CI or physical qualification.
+
+
+## SE09 combined publication and reconstruction — 2026-11-30
+
+Implemented complete full-field merging across captured native inventories,
+private combined query/window transport, pane-local immutable frontend result
+publication, scoped native receipt import after exact helper release and explicit
+supervised reconstruction over retained frozen recipes. Index sorting and merge
+comparison share one implementation; summaries never determine order.
+
+Focused verification passed with:
+
+```sh
+make BUILD_DIR=build/se09-publication-focused-20261130 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-merged test-symbol-results-native \
+  test-symbol-discovery test-symbol-discovery-native \
+  test-symbol-query-scope test-symbol-window test-symbol-search
+```
+
+Additional focused checks passed for combined request framing and the existing
+`test-symbol-source-index` provenance/filter/order regression.
+
+The combined-core fixture uses two 300-record inventories with 306-byte names
+whose 256-byte display summaries are identical. All 600 records remain reachable
+in three canonical windows, with exact interleaving by the complete names and the
+same complete-sequence witness on every page. Known-invalid framing, unsupported
+versions, cancellation at multiple service positions and selected allocation
+failures expose no prefix and return allocation accounts to their prior usage.
+Empty captured scopes produce explicit empty results.
+
+The native frontend harness uses protected frozen copies of the maintained
+DWARF4/5 fixtures, real artifact/scope/evidence owners and a real private helper.
+A search for `duplicate_counter` returns four physical records across the two
+contexts. Exact coverage receipts are imported only after matching helper release;
+helper shutdown preserves independently owned displayed results and evidence.
+Navigation after restart rejects stale handles. Explicit reconstruction reproduces
+the original complete sequence, total and displayed bytes. It does not reopen an
+origin or automatically rescan after failure.
+
+Injected failure in the second required catalog, a malformed receipt, cancellation
+during active construction, rejection at the frontend allocation ceiling and a
+superseding Search preserve the prior valid snapshot. A structurally valid reply
+with an inconsistent reconstruction witness makes the affected established plan
+unavailable rather than silently changing its sequence. A fresh explicit Search
+can establish a new result. Direct destruction of an open result, explicit closure,
+historical display, subsequent withdrawal and final cleanup return all frontend,
+evidence, construction and fixture-storage accounts to zero. The checks attach no
+target and issue no runtime evaluation, target read, write or execution request.
+
+Clang 23.1.5 ASan/UBSan checks passed for both new harnesses with
+`-O1 -g -fsanitize=address,undefined`, `-fno-omit-frame-pointer`,
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+The native sanitizer check instruments the frontend/helper and uses ordinary
+focused-build fixture binaries. Focused clang-analyzer/bugprone checks passed for
+nine affected production translation units without project diagnostics. An initial native composition failure exposed a single-inventory ownership guard
+that incorrectly rejected combined queries; the guard now checks the relevant
+ownership profile. Initial preflight findings concerned binary magic representation and explicit typed
+pointer-array conversions; they were corrected without suppressing those checks.
+
+Exact commands, earlier diagnostic logs, source snapshots and final focused,
+sanitizer and analyzer logs are retained in
+`build/se09-publication-work-20261130/`, including `focused-delivery.log`,
+`analysis-final.log`, `analysis-results-final.log`, `results-final.log`,
+`focused-framing-source.log`, `sanitize-merged.log`, `sanitize-framing.log` and
+`sanitize-native-final.log`.
+The ordinary application build, 422 internal documentation links and
+`git diff --check` passed. Full fortified baseline, complete project analysis,
+fortified test/support-source compilation and maintainer acceptance of this batch
+remain pending. The final SE09 combined cancellation/resource/failure matrix, SE10 production measurements,
+Symbols UI/live consumer integration, hosted CI, physical qualification and F07
+acceptance remain separate work.
+
+
+## SE09 publication baseline closeout — 2026-11-30
+
+The maintainer reported the combined-publication baseline passing. Retained
+records in `build/se09-publication-owner-20261130/` confirm all 207 individual test
+commands returned zero, complete analysis of 126 production translation units
+passed without project diagnostics, and fortified test/support-source compilation
+passed. All 554 recorded input hashes matched before subsequent changes; the
+tested tree had no local changes. This accepts the publication/reconstruction
+batch within its recorded metadata profile. The final combined verification
+below completes the remaining implementation work; its fresh baseline and
+foundation acceptance remain separate.
+
+
+## SE09 combined fault verification — 2026-11-30
+
+Extended the maintained native publication harness to compose 32 independently
+owned result consumers with the real artifact, captured-scope, evidence and helper
+owners. DWARF4/5 protected fixture copies remain the only inputs; no target is
+attached. Simultaneous replacements, bounded retirement rejection and cancellation
+of half the pending replacements preserve each affected consumer's old valid
+window without interfering with siblings. Primary membership revision makes only
+dependent captures unavailable; a new explicit Search supplies the revised exact
+capture rather than retargeting an old plan.
+
+The same helper rejects admission beyond 64 underlying jobs while retaining
+cancellation/control service. One native BUILD serves 64 explicitly attached
+interests alongside the result owners' navigation. Cancelling its root and half
+its consumers leaves the survivors successful; the root's release notification
+follows all interest retirement. Separate Search commits remain independent
+builds; no equivalence or automatic sharing is inferred from names or paths.
+
+Evidence-account exhaustion, rejected temporary reply ownership and rejected
+frontend candidate allocation preserve the previous valid snapshot. Closing during
+navigation cancels that operation and retains inert historical display. Withdrawn
+evidence cannot become history. SIGKILL after the replacement BUILD's first
+service fails unfinished reconstruction, confirms reap and preserves independently
+owned valid results. Old handles fail in a fresh explicitly started helper;
+explicit reconstruction reproduces the original query. Reported backing-integrity
+loss withdraws eligibility immediately. All frontend, evidence, construction and
+fixture-storage allocation accounts return to zero after cleanup.
+
+The combined checks exposed a reconstruction bug: a parent-reported Malformed
+channel failure also marked independently valid metadata invalid. A deterministic
+regression reproduced that loss of the previous result. The helper now reports
+whether an outcome came from a complete validated worker result; publication
+requires that provenance before treating native failure diagnostics as metadata
+or backing-integrity invalidation. Incomplete diagnostics remain insufficient.
+Tests retain both preservation for channel failure and withdrawal for completed
+native metadata failure. Interrupted framing remains fail-closed; no unsafe
+channel recovery is introduced.
+
+The 600-record merge harness now injects failure at all 518 allocations in one
+complete construction, cancels at 24 positions distributed across its measured
+service sequence and checks duplicate rows, overflowing lengths, mismatched inner
+query identities and invalid intervals. Reconstructing both disposable indexes
+reproduces all three canonical encoded windows byte for byte, despite identical
+256-byte name summaries.
+
+Focused commands and diagnostic logs are retained under
+`build/se09-final-work-20261130/`. Fixture allowances include a 64 MiB decoder
+account and 96 cache entries, not new production defaults or RSS guarantees.
+The ordinary focused build uses:
+
+```sh
+make BUILD_DIR=build/se09-final-focused-20261130 CPPFLAGS=-D_FORTIFY_SOURCE=3 \
+  test-symbol-results-native test-symbol-merged test-symbol-helper test-symbol-helper-native
+```
+
+The focused publication, merge, helper and real-GDB isolation checks passed.
+Clang 23.1.5 ASan/UBSan checks passed for the extended merge and native publication
+harnesses with `-O1 -g -fsanitize=address,undefined`,
+`-fno-omit-frame-pointer`, `ASAN_OPTIONS=detect_stack_use_after_return=1` and
+`UBSAN_OPTIONS=halt_on_error=1`. The native harness/helper were instrumented;
+fixture binaries came from the ordinary fortified focused build. Focused
+clang-analyzer/bugprone checks passed for both changed production translation
+units without project diagnostics. The ordinary application build,
+424 internal documentation links and `git diff --check` passed.
+
+Retained evidence includes `focused-delivery.log`, `focused-verified.log`,
+`sanitize-merged.log`, `sanitize-verified.log`, `analysis-focused.log`,
+`analysis-results-final.log` and `build-final.log`. Earlier diagnostic logs and
+the failing deterministic regression remain alongside these passing records.
+
+The combined checks extend the previously passing component coverage for native
+producer failures, companion membership, transitive evidence, framing/descriptor
+hygiene, fairness, watchdogs, cleanup and GDB isolation. They establish neither
+production sizing/performance nor a functional Symbols UI. SE10 measurements,
+SE11 offline integration, live/runtime consumers, hosted CI, physical ARM/Xtensa/
+RISC-V qualification and F07 acceptance remain separate. The final fresh
+fortified baseline, complete static analysis, fortified test-source compilation
+and maintainer acceptance of SE09 remain pending.
+
+
+## SE09 delivery closeout — 2026-11-30
+
+The maintainer reported the final SE09 baseline passing. Retained records in
+`build/se09-final-owner-20261130/` confirm all 207 individual test commands returned
+zero, complete analysis of 126 production translation units passed without project
+diagnostics, and fortified test/support-source compilation passed. All 554
+recorded input hashes matched before subsequent implementation; the tested tree
+had no local changes. This accepts SE09 within its documented native metadata
+profile, including combined cancellation/resource/failure verification.
+Production sizing, offline UI, runtime consumers, hosted CI, physical qualification
+and F07 acceptance remain separate gates.
+
+
+## SE10 production sizing — 2026-11-30
+
+The implemented metadata pipeline was measured with real charged allocations,
+actual serialized windows and independently retained frontend results. This
+replaces the earlier representation study's assumed metadata allowance for the
+measured profile; it does not turn that historical study into production evidence.
+The [resource policy](native-symbol-engine.md#measured-metadata-capacities)
+records the selected operational defaults. Fixed representation constraints,
+admission ceilings, frontend subsidiary budgets and deadlines are unchanged.
+
+The host was Linux 7.3.4-arch1-2, x86-64. Host fixtures used GCC 16.2.1 (20260810)
+and Clang 23.1.5; ARM used arm-none-eabi-gcc 16.2.0; Xtensa and RV32 used
+Espressif GCC 15.2.0, crosstool-NG `esp-15.2.0_20251204`. The engine/driver used
+`-O2 -g`, C17 strict warnings and `_FORTIFY_SOURCE=3`. No GDB or physical target
+participated in the sizing runs.
+
+### Inputs and reproduction
+
+`tools/symbol-corpus.py` generated four compilation units, each with 256
+function/global pairs, a 300-byte shared identifier prefix and a duplicate file
+static. Native GCC/Clang DWARF 5, Cortex-M4 Thumb DWARF 4, ESP32-S3 Xtensa DWARF 4,
+RV32IMAC/ILP32 DWARF 5 and big-endian ARM DWARF 4 linked images each yielded 2,053
+catalog records. The wide-name input used one unit, eight pairs and a 4,096-byte
+prefix. Images were linked without a runtime and never executed.
+
+Commands from the repository root, with the Espressif toolchain directories on
+`PATH`:
+
+```sh
+python3 tools/symbol-corpus.py build/se10-work-20261130/corpus \
+  --units 4 --records 256 --name-bytes 300
+cc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes -O0 -g -gdwarf-5 \
+  -fno-pie -no-pie -nostdlib -Wl,-e,sizing_entry \
+  build/se10-work-20261130/corpus/unit_*.c -o build/se10-work-20261130/native-long.elf
+arm-none-eabi-gcc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes \
+  -mcpu=cortex-m4 -mthumb -O0 -g -gdwarf-4 -nostdlib -Wl,-e,sizing_entry \
+  build/se10-work-20261130/corpus/unit_*.c -o build/se10-work-20261130/arm-long.elf
+xtensa-esp32s3-elf-gcc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes \
+  -mlongcalls -O0 -g -gdwarf-4 -nostdlib -Wl,-e,sizing_entry \
+  build/se10-work-20261130/corpus/unit_*.c -o build/se10-work-20261130/xtensa-long.elf
+riscv32-esp-elf-gcc -std=c17 -Wall -Wextra -Werror -Wmissing-prototypes \
+  -march=rv32imac -mabi=ilp32 -O0 -g -gdwarf-5 -nostdlib -Wl,-e,sizing_entry \
+  build/se10-work-20261130/corpus/unit_*.c -o build/se10-work-20261130/riscv-long.elf
+make BUILD_DIR=build/se10-focused-20261130 CPPFLAGS=-D_FORTIFY_SOURCE=3 symbol-measure
+build/se10-focused-20261130/symbol-measure build/se10-work-20261130/native-long.elf dwarf 1
+```
+
+The Clang input used the native command with `clang`; the big-endian ARM input
+added `-mbig-endian`. The wide input used the native command over the separately
+generated `wide-corpus` (`--units 1 --records 8 --name-bytes 4096`). The malformed
+input replaced `.debug_info` with its first 16 bytes using `objcopy --dump-section`
+and `--update-section`; the compressed input used
+`objcopy --compress-debug-sections=zlib-gabi` on the native long-name image.
+A retained pre-SE10 application executable supplied the larger real-world input:
+4,451,928 bytes, SHA-256
+`f1bba26220420538e7a75d0994dfa9f3fdde9754e2399c9f261b55e2e59e8ba2`.
+Compiler/debug-path changes can change generated ELF hashes; manifests retain the
+exact source hashes. The application measurement requires that retained executable
+to reproduce the same bytes, rather than rebuilding a later tree.
+
+### Recorded observations
+
+The following serial runs used the selected discovery profile. Byte peaks are
+successful charged-reservation high-water marks, excluding allocator internals,
+libelf/JSON tool overhead and RSS. Cold means an empty helper/index, not flushed
+kernel caches. Windows include actual wire completion; separate frontend decode
+steps were measured too. Timings are observations on this host, not latency
+promises or universal corpus coverage.
+
+| Input / provenance | Records | Decoder peak, bytes | Retained index, bytes | Cold build, s | Warm window, ms |
+|---|---:|---:|---:|---:|---:|
+| x86-64 GCC / DWARF | 2,053 | 12,510,956 | 2,395,214 | 6.820 | 48.461 |
+| x86-64 Clang / DWARF | 2,053 | 10,984,228 | 1,725,935 | 4.337 | 48.748 |
+| ARM little-endian / DWARF | 2,053 | 12,175,264 | 2,060,572 | 6.817 | 51.063 |
+| ARM big-endian / DWARF | 2,053 | 12,175,264 | 2,060,578 | 7.715 | 53.127 |
+| Xtensa / DWARF | 2,053 | 12,175,264 | 2,060,575 | 7.899 | 47.870 |
+| RV32 / DWARF | 2,053 | 12,510,860 | 2,395,213 | 8.259 | 48.816 |
+| Application / DWARF | 5,706 | 127,731,730 | 2,870,073 | 83.908 | 6.803 |
+| Application / ELF | 1,905 | 1,093,663 | 418,590 | 1.065 | 4.827 |
+| Wide names / DWARF | 18 | 901,747 | 141,803 | 0.042 | 4.250 |
+
+The application catalog contained 5,706 physical records and 2,918 definition
+matches, with **147 partial source-provenance records** and no partial names.
+This is qualified metadata coverage, not an artifact-wide completeness claim.
+Its first/last/reconstructed windows took 7.074/5.248/8.439 ms; explicit rebuild
+took 85.689 s. Concurrent acquisition completed in 30.763 ms while construction
+took 84.108 s. The slow catalog remains inside the existing absolute heavy-job
+deadline on this host, with limited margin; slower or larger inputs may time out.
+There is no silent deadline extension or claim that every admitted file indexes.
+
+Across successful serial cases, encoded windows stayed below 181 KiB and frontend
+accounting below 574 KiB, including retained old/candidate windows and received
+payloads. Maximum observed parent helper-pump service was below 0.257 ms;
+frontend decode-step service stayed below 0.041 ms. These maxima describe the
+standalone harness, excluding polling waits; actual Symbols UI responsiveness
+requires SE11 integration and acceptance. Cancellation after observed first
+service completed with release proof in less than 0.101 ms in these runs. It
+does not qualify cancellation during every possible blocked filesystem operation.
+
+Thirty-two independently retained small DWARF inventories consumed 523,392 bytes
+of index accounting, 539,080 bytes of total retained decoder ownership and
+2,096,425 bytes at decoder peak. All successful cases reproduced the original
+encoded first window exactly after explicit helper stop, confirmed reap and
+rebuild; cleanup returned frontend/staging usage to zero. The existing 32-owner
+publication harness separately observed frontend/evidence/construction/staging
+peaks of 872,317/23,904/13,027/128 bytes during combined pressure and failure paths.
+
+The selected callable/type/parameter profile was exercised against the maintained
+DWARF 4/5 and type-unit native fixtures. Charged peaks were
+10,336,357/10,337,269/4,643,694 bytes respectively. Existing ready/partial counts,
+physical selection, instance/static member assertions and cleanup checks passed;
+partial signatures remained explicitly partial. These small C++ fixtures do not
+prove performance for all template or deeply connected type graphs.
+
+The controlled 1 MiB decoder run returned Resource Failure with no index, at a
+977,312-byte peak. The truncated `.debug_info` run returned Malformed with no
+index. The compressed input returned an explicitly unsupported section scope,
+zero records and one unsupported scope, rather than a false complete empty catalog.
+All 13 measurement processes completed with zero exit status; their operation
+outcomes remain distinct. Finite byte/count limits reject larger or pathological
+cases without raising ceilings, shrinking canonical windows or discarding valid
+independent facts.
+
+### Ownership and limitations
+
+The selected shared decoder allowance accommodates the observed large construction
+peak alongside bounded retained indexes. A separate per-build construction account
+owns decoded sources, relationships, text and line arenas; completed indexes have
+their own byte bound. Existing root accounting still limits their sum. Count
+maxima are independent constraints, not a promise that all maxima fit together.
+
+The allocation review covered decoder inventories/graphs/text, cache entries and
+pins, helper jobs/interests and completed replies, control/wire storage, frontend
+old/candidate windows and recipes, scope captures, companion iterators/relationships
+and flattened evidence dependencies. Each remains under an existing charged
+owner plus finite byte/count limits. Usage snapshots add fixed accounted counters;
+they do not enumerate metadata, trigger discovery or authorize actions. Prepared
+live-action ownership and consumer-specific buffers remain their later gates.
+
+Evidence is retained under `build/se10-work-20261130/`: source manifests,
+`artifact-hashes.json`, the ten ELF inputs, `tool-versions.json`, exploratory
+probe logs and final `measurements/` JSON/stderr plus `commands.jsonl`. The
+maintained generator and measurement driver preserve reproduction logic even
+if ignored working files are lost. Exact historical application bytes, build
+paths, tool versions and host timings still require those retained inputs;
+this record alone cannot reproduce identical timings. Serial discovery measurements
+preceded additive callable-default and equivalent checked-argument/type corrections;
+the discovery capacities and successful measured paths are unchanged.
+
+These measurements do not establish RSS bounds, all-producer compatibility,
+remote MI/RSP envelopes, physical transaction behavior, target access safety or
+F07 acceptance. Offline cross-compiled ARM/Xtensa/RISC-V inputs are not physical
+STM32/ESP32 validation. The existing hardware regression and consumer gates remain.
+
+
+### Focused verification and delivery boundary
+
+The focused fortified checks in [the testing guide](testing.md#native-metadata-sizing-se10)
+passed, including helper/companion compatibility, scoped discovery/publication,
+usage generation/schema/service boundaries, peak accounting and inert policy
+construction. The callable assertions used the selected production profile.
+Clang 23.1.5 ASan/UBSan checks passed for wire, operation and policy ownership;
+an instrumented driver/helper retained 32 indexes, cancelled, restarted,
+reconstructed exact windows and returned accounting to zero without sanitizer
+diagnostics. Instrumentation used `-O1 -g -fsanitize=address,undefined` and
+`-fno-omit-frame-pointer`; the reconstruction run also used
+`ASAN_OPTIONS=detect_stack_use_after_return=1` and `UBSAN_OPTIONS=halt_on_error=1`.
+
+Focused clang-analyzer/bugprone review covered the five changed production units
+(`budget`, `discovery`, `helper`, `operation`, `policy`) and the measurement driver.
+Initial findings in new constant arithmetic and driver argument construction were
+corrected without suppressions; the corrected scopes passed without project
+diagnostics. Production decoder algorithms and measured successful paths were
+unchanged by those corrections. Deterministic generator checks reproduced source
+manifests and rejected existing destinations and five invalid/oversized profiles.
+Logs include `focused-final.log`, `focused-corrected.log`, `usage-boundaries.log`,
+`analysis-focused.log`, `analysis-corrected.log`, `analysis-final.log`,
+`sanitize-focused.log`, `sanitize-corrected.log` and `sanitize-measure.*` in the
+retained SE10 evidence directory. Initial failures remain alongside corrected
+results. The normal application build, 395 internal documentation links and
+`git diff --check` passed. Full fortified baseline, complete project analysis, fortified test-source
+compilation and maintainer acceptance of SE10 remain pending. SE11 is the next
+offline consumer gate; live consumers and physical qualification remain separate.
+
+## Responsive workspace and input rendering — 2026-11-30
+
+The correction retains the six root groups and existing split trees. The previous
+layout coupled horizontal and vertical fallback, admitted only one or three
+columns and rendered all three lower docks even when their columns were hidden.
+Compact selectors used label-dependent content inside fixed hit regions, with
+selection inherited from control focus. The corrected layout admits three, two
+or one columns independently of height, renders only associated visible docks
+and uses equal, fully clickable selectors styled from actual pane selection.
+
+Automatic column admission uses 42 usable cells per primary subtree, or its
+larger minimum, plus one-cell gutters. Deliberate divider resizing retains the
+20-cell leaf minimum. Manual adjustments capture independent width/height
+references. A cumulative 25% change resets only the affected proportions equally;
+minor resizing retains them. Clearing the adjustment flag after redistribution
+prevents repeated redraws from overwriting new user choices.
+
+Memory headers and rows now share the actual grouping width and horizontal
+viewport. The fixed hexadecimal padding previously kept ASCII at the same column
+for every grouping. Memory and Console instead share inline input geometry with
+inert placeholders. The disappearing field border under menus was a shared
+painting-order defect: Vim field decoration ran after popup controls had replaced
+underlying controls. Base fields are now fully painted before overlays, while
+dialog fields retain their own final rendering and Vim status.
+
+Focused checks used GCC 16.2.1, GDB 18.1, clang-tidy 23.1.5 and tmux 3.8 on Linux
+7.3.4 x86-64. Builds used `BUILD_DIR=build/ui-focused-20261130` and
+`CPPFLAGS=-D_FORTIFY_SOURCE=3`. The [responsive verification procedure](testing.md#responsive-columns-inputs-and-memory-alignment)
+covers the manual matrix. Recorded focused passes include:
+
+- `test-layout`: exact automatic boundaries, repeated one/two/three-column
+  transitions, independent vertical fallback, hidden-group ownership, two-column
+  divider rounding and cumulative per-axis redistribution.
+- `test-render` and `test-workspace`: frame composition, full selector styling
+  and padding hit areas in color/monochrome, nested panes, docking, mouse/keyboard
+  resizing, tab focus, scrolling and compact restoration.
+- `test-navigation`, `test-tui` and `test-keybinds-tui`: spatial transfer, literal
+  entry, Backspace/Enter, custom bindings, Vim editing, bracketed paste, resize
+  and terminal restoration. Keybind checks also passed through isolated tmux.
+- `test-memory` and `test-memory-tui`: grouping/header alignment, existing read
+  policies, drafts, explicit Go, partial/error behavior and pane independence.
+  The terminal suite also passed through isolated tmux.
+- `test-native-tui`: ordinary Console editing, accepted/rejected drafts,
+  keyboard access, caret and cleanup; isolated tmux additionally covered empty,
+  populated and cleared placeholders. `test-popups-tui` passed directly and
+  through tmux, retaining adaptive menus, dialogs and focus.
+- Focused clang-analyzer/bugprone checks passed for `src/layout/layout.c`,
+  `src/model/memory.c` and `src/tui/app.c`, without project diagnostics.
+
+Logs remain under `build/ui-layout-work-20261130/`. Initial failures are retained:
+legacy assertions expected manual ratios after substantial resizing or fixed
+input labels; new assertions also exposed incomplete-frame waits and misplaced
+placeholder checks in the terminal harness. Corrected checks wait for the
+relevant rendered state and retain editing, safety and geometry assertions.
+The Vim regression found during iteration required distinguishing base painting
+from the dialog's final field/status pass; both normal and Vim dialog paths
+subsequently passed.
+
+This is host UI evidence. Complete fresh fortified baseline, full project
+analysis, fortified test-source compilation, maintainer visual acceptance and
+new physical regressions remain separate requirements. No hardware read-width,
+MMIO behavior, SE11 consumer implementation or release acceptance is established.
+
+
+## SE10 baseline review — 2026-11-30
+
+The maintainer's run in `build/se10-owner-20261130/` started from the clean SE10
+implementation tree. The complete logs and per-command results record 208 test
+commands with zero failures, successful analysis of all 127 production units,
+and successful fortified compilation of the test sources. All three stage exit
+statuses are zero. The 281 Symbol Engine source/header/unit-test hashes checked
+against the run's initial manifest remain unchanged.
+
+The aggregate result is nevertheless **FAIL / BLOCKED**: 28 UI source/header/test
+inputs changed during execution. This is a source-consistency failure, not a
+recorded failing test or analyzer finding. The stage results are retained as
+observations, but do not establish a successful full baseline for an unchanged
+combined tree. No SE10 production correction follows from these logs.
+
+The responsive workspace correction has separate focused evidence above.
+A fresh fortified `test-ci` run, full analysis and test-source compilation on the
+unchanged combined tree are still required before final acceptance. SE10
+implementation is delivered; coherent full verification and maintainer acceptance
+remain pending. SE11 has not started.
+
+
+## Keyboard interaction and presentation refinements — 2026-11-30
+
+This update builds on the responsive workspace correction. Ctrl+arrow movement
+was limited to Content Focus, while pane bodies were omitted from ordinary
+control traversal without a keyboard entry action. F2 now enters/returns from
+contents and directional pane movement uses visible geometry in either mode.
+F1 exposes interaction help, Shift+F10/right-click opens selected-row actions,
+and F4/Alt+1/2/3 temporarily peeks at lower partners. Existing execution and field
+bindings remain; thirty-entry saved maps preserve their assignments and acquire
+only nonconflicting new defaults. The complete map has 34 entries.
+
+Rendering investigation identified implicit curses input refresh of `stdscr`
+and repeated presentation during input bursts. Input now uses a separate
+nonvisual window; composition rebuilds controls between events and presents once
+per bounded burst. Dropdown restoration happens before base painting. Menu
+selection retains action identity, row anchors retain their geometry, and changed
+row/model/context evidence disables stale actions. A newly revealed code column
+also invalidated an already-current frame snapshot, expiring register edit
+reviews during responsive resizing. Fresh context is now reused; actual execution
+and selection changes retain their invalidation behavior.
+
+The [interaction contract](architecture.md#shared-interaction-and-presentation-contracts)
+records the information audit, availability policy, peek restoration and draft
+transfers. Connection kind stays in the session description; execution state
+stays in the footer; `[step]` identifies the execution-owner code pane, with a
+hidden/narrow fallback. Cached Details retains longer safety explanations.
+Unread/stale, MMIO and uncertain-write warnings remain in their relevant context;
+compact variable panes retain verification feedback even when Value is clipped.
+Memory access review remains separate from reading. Transfers prepare reviewed
+expression/address drafts without evaluation, reads, consent or PC mutation.
+Child display names and incomplete register samples cannot become expressions.
+
+### Focused host evidence
+
+Configuration: Linux x86-64, GCC 16.2.1, GDB 18.1, clang-tidy 23.1.5,
+tmux 3.8, GNU Make 4.4.1 and ncursesw 6.6.20251230. Focused objects used
+`BUILD_DIR=build/ux-focused-20261130`, `CPPFLAGS=-D_FORTIFY_SOURCE=3` and
+`TERM=xterm-256color`. Logs and configuration remain under
+`build/ux-refinements-work-20261130/`.
+
+| Check | Recorded result and logs |
+|---|---|
+| New `test-interactions-tui <frontend> <debug-fixture>`, directly and with `TB_INTERACTIONS_TMUX=1` | PASS: keyboard-only launch/review/Console, focus modes, row-menu dismissal, responsive peek restoration, unread Watches, inert Memory drafts, literal input, cached details, stale menus and explicit access review. `verified-interactions.log`, `verified-interactions-tmux.log`. |
+| Existing keymap, preferences, navigation and popup checks | PASS: legacy settings, custom bindings, Vim/text editing, Enter/Backspace, paste, spatial movement, menus and restoration. `preferences.log`, `navigation-updated.log`, `popups-updated.log`, `final-bindings-native.log`. |
+| Existing rendering/workspace/fullscreen/profile checks | PASS: pane membership, docking/splits, terminal cleanup, Source fullscreen stepping/restoration and long custom toolbar keys. `related-render.log`, `reviewed-{tui,workspace}.log`, `verified-fullscreen-{demo,native}.log`, `final-profiles-native.log`. |
+| Variables/context/Memory/MMIO and edit regressions | PASS: pure root extraction without reads/revision changes, code-visibility context reuse, explicit value/register Review/Apply/Verify, retained context, Memory input/grouping and exact MMIO consent readiness. `variables.log`, `corrected-context.log`, `corrected-{variables,register-edit}-tui.log`, `related-{memory,context,native}-tui.log`, `reviewed-{code-tui,mmio-tui,mmio-memory}.log`. |
+| Native output/scroll/step/resize stress | PASS: ten seconds and 31 rounds each, directly and through isolated tmux. `TB_RENDER_STRESS_SECONDS=10`, additionally `TB_CONSOLE_TEST_TMUX=1` for tmux; `corrected-final-render-stress{,-tmux}.log`. |
+| Focused clang-analyzer/bugprone checks | PASS for changed `app.c`, `keybinds.c`, `preferences.c`, `variables.c`, `context.c` and `memory.c` after corrections. `analysis-focused.log`, `analysis-corrected.log`, `analysis-final.log` retain the progression. |
+
+Earlier failures remain in these logs. Analyzer findings required local bounds,
+clear typed arguments and bounded text handling; no new suppressions were added.
+Native edit tests exposed the context-invalidation and clipped-feedback defects
+above. Other terminal assertions depended on removed duplicate headers, old tab
+counts, old input geometry or a fixed Console footer gap; revised checks retain
+the same editing, safety and geometry guarantees under the responsive layout.
+The final fullscreen test locates Restore through keyboard traversal rather than
+a fixed number of Tab presses.
+
+The normal `make` build also passed and updated `build/the-bugger`; its log is
+`normal-build.log` in the same evidence directory. Documentation checks found no
+broken targets or anchors among 517 internal links, and `git diff --check` passed.
+
+Automated PTY/tmux interaction is distinct from human visual acceptance. No new
+physical ARM, Xtensa or RISC-V checks, universal terminal appearance guarantee,
+hosted CI result or SE11 implementation is established here. Full unchanged-tree
+fortified baseline, complete analysis, test-source compilation and maintainer
+acceptance remain pending, including SE10's combined-tree verification boundary
+above. The [post-Symbols follow-up](roadmap.md#native-workflow-follow-up-after-symbols-explorer)
+documents native refresh, batches, RAM profiles, maps, lifecycle, threads/events
+and module integration as future investigations; none of those policies or
+capabilities is implemented by this update.
+
+
+## Register edit cleanup readiness — 2026-12-01
+
+The complete combined UX/SE10 run in `build/ux-se10-owner-20261201/` used
+`5de622100fe9b18d2bbf64dc7c0e3e62e267b896` with no changed inputs. Of 210 test
+commands, 209 passed and one failed: the Vim-mode register edit workflow through
+tmux. All 127 production units passed full analysis, and fortified test-source
+compilation passed. The failed command prevents full acceptance despite zero
+stage exits from the failure-collecting test driver.
+
+The failure occurred while opening another register edit after cancellation.
+A bounded diagnostic reproduction recorded an outstanding probe object, its
+cleanup request and one pending controller token, while the selected register
+sample remained fresh. The model correctly refused the edit. The UI had checked
+sample freshness without the same idle/cleanup condition, and the PTY test
+assumed a fixed delay was sufficient. This is distinct from the earlier
+selected-frame invalidation correction.
+
+A pure model admission query now feeds both UI availability and edit preparation.
+The unchanged safety conditions still reject pending cleanup, controller work,
+invalid context and incomplete samples. The PTY waits, with a six-second deadline,
+for the row menu's actual availability before invoking the existing keyboard or
+Edit-button path. It does not retry a probe or write. The model regression checks
+that readiness inspection changes no revision or request state and remains false
+through cancellation cleanup.
+
+Focused correction evidence is retained under `build/ux-register-fix-20261201/`.
+The original failure and full passing analysis/test-compilation evidence remain
+unchanged. Correction verification and the next complete baseline are recorded
+separately; no hosted CI, physical validation, SE11 continuation or release
+acceptance is established by this record.
+
+The focused fortified model and native register-edit tests passed, as did the
+normal and Vim PTY workflows. The failed Vim/tmux path passed three consecutive
+runs after the correction (`verify-tmux-vim.log`, `tmux-race-1.log` and
+`tmux-race-2.log`). The unchanged Review/Apply, cancellation, compact pagination,
+explicit Verify, quarantine and terminal-cleanup assertions remain in place.
+`make analyze SOURCES="src/model/registers.c src/tui/app.c"` passed without
+project diagnostics (`analysis-focused.log`). The normal `make` build passed and
+updated `build/the-bugger` (`normal-build.log`). Complete corrected-tree
+validation and maintainer acceptance remain pending.
+
+
+## UX and SE10 host closeout — 2026-12-01
+
+The maintainer reported PASS for the corrected combined tree at
+`507c18ce8439dd83e18f2ca3ae120b2610192e0d`. Review of
+`build/ux-se10-fixed-owner-20261201/` confirms:
+
+- All 210 test commands passed, including the previously failing Vim/tmux
+  register-edit workflow.
+- Complete clang-analyzer/bugprone analysis of all 127 production units passed
+  without project diagnostics.
+- Fortified compilation of all C test sources passed.
+- The aggregate result is PASS, with no failed commands or changed inputs.
+  The input hashes still matched the tested tree at review.
+
+The run started from a clean tree with `TERM=xterm-256color`,
+`CPPFLAGS=-D_FORTIFY_SOURCE=3` and a fresh build directory. Its `tests.log`,
+`analysis.log`, `test-compilation.log`, command exit records, input manifest and
+`summary.json` retain the full evidence. Earlier failures and blocked runs remain
+historical records; this result closes their combined-tree host verification gap.
+
+The maintainer's acceptance closes the current interaction implementation and
+SE10 production-sizing delivery. It does not establish new human visual checks,
+hosted CI, physical ARM/Xtensa/RISC-V validation, F07 consumer acceptance or
+release readiness. Those boundaries remain unchanged. SE11 has not started.
+
+## SE11 offline discovery UI — 2026-12-01
+
+The SE11 implementation connects explicit artifact/companion management,
+captured per-pane searches, exact-record details and retained offline Source to
+the tiled workspace. The launcher can enter this workflow without starting GDB;
+live and demo sessions keep native metadata separate from debugger values.
+Native runtime bindings/actions, saved native intent and F07 acceptance remain
+SE12–SE16 and consumer gates. Complete fortified host validation and maintainer
+acceptance of SE11 are pending.
+
+Focused checks used the SE11 working tree on Linux x86-64, GCC 16.2.1,
+clang-tidy 23.1.5, GDB 18.1 and tmux 3.8. Normal compilation used the project's
+strict C17 warnings and `-O2 -g`. Logs are retained under
+`build/se11-work-20261201/`:
+
+- `make test-symbol-catalog-plan test-symbol-inspect` passed in
+  `final-focused-tests.log`. These cover native section-role/recipe bounds and
+  complete/nonzero-offset/out-of-range retained reads.
+- `make test-symbol-discovery-native test-symbol-browser test-symbol-browser-tui`
+  passed in `final-focused-remainder.log`. Maintained DWARF 4/5/type-unit fixtures
+  exercise full names, signatures and Source/inline metadata. Mutated detail
+  lengths, truncation, relationship kinds and inline flags fail without advancing
+  decoder offsets. The browser composes cancellation, malformed admission,
+  independent queries/contexts, companions, evidence withdrawal, allocation
+  pressure, worker loss/restart, exact reconstruction and confirmed cleanup.
+- `test-symbol-browser-tui` passed both mouse and keyboard/Vim/custom-binding
+  modes, including 80×20/two-column resizing, literal paths with spaces, field
+  editing, Source focus restoration and live fake-MI traffic assertions.
+  The keyboard/Vim Symbols workflow also passed through tmux in
+  `symbol-tmux-tests.log`.
+- `make test-interactions test-interactions-tmux test-popups test-popups-tmux`
+  passed alongside the retained-read check in `shared-ui-regression.log`.
+  These preserve existing native keyboard-only launch, inert transfers,
+  authorization/editing boundaries, anchored menus and terminal restoration.
+- Focused clang-analyzer/bugprone analysis of `symbol_browser`, `source_preview`,
+  `catalog_plan`, `record_details`, `detail_results`, `operation`, `discovery` and
+  `tui/app` passed without project diagnostics in `final-focused-analysis.log`.
+  System-header and existing suppression counts are not project findings.
+- The browser ownership/parser workflow passed AddressSanitizer,
+  UndefinedBehaviorSanitizer and leak detection in `sanitizer-tests.log`.
+  Its separate `build/se11-sanitize-20261201/` build used
+  `-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie`,
+  `LDFLAGS='-fsanitize=address,undefined -no-pie'`,
+  `ASAN_OPTIONS=detect_leaks=1:abort_on_error=1` and
+  `UBSAN_OPTIONS=halt_on_error=1`. Native target fixtures remained uninstrumented.
+  Subsequent production edits were confined to UI presentation/exit budgeting,
+  artifact failure/cleanup diagnostics and token-equivalent formatting; their
+  focused compilation/analysis is separate.
+
+Source cases include empty and binary files, tabs/NUL escaping, long lines,
+byte-limited snapshots, the line ceiling, failed mappings preserving valid old
+previews, cancellation, resource exhaustion, helper restart and cleanup recovery.
+The MD5 match/mismatch consumer cases use explicitly synthetic evidence with an
+isolated helper request domain; maintained native line fixtures separately cover
+MD5 metadata decoding. They do not qualify every producer or source build.
+
+Corrections found during this work include reversed retained-read range
+arguments that whole-file reads did not expose, staged-versus-retained identity
+cleanup, resource-failure classification, expired-fact withdrawal and shared menu
+selection repeatedly returning to the first informational row. Focused analyzer
+findings were corrected through explicit bounds/unsigned operations and distinct
+selection coordinates, without weakening protections or adding suppressions.
+An added packet test initially failed strict compilation because a local name
+shadowed another; the renamed test and remaining checks passed. Earlier logs
+remain historical evidence.
+
+The initial sanitizer attempt exceeded the new harness's 20-second query wait,
+without a sanitizer diagnostic. The harness now permits the existing 120-second
+heavy-operation plus 30-second queue envelope; production limits were unchanged.
+The direct PTY harness initially failed to recognize the launcher's selection
+marker. The tmux harness initially waited for inner synchronized-update markers
+that tmux does not forward; it now waits for completed, quiet client output.
+Both corrections retain the interaction and no-unsolicited-access assertions.
+
+The final artifact diagnostic correction passed `diagnostic-tests.log` and
+`browser-final-analysis.log`. Existing demo/input/signal-restoration and nested
+workspace regressions passed in `tui-compatibility.log` and
+`workspace-compatibility.log`; the demo Symbols assertion now expects the real
+empty draft rather than the superseded placeholder. Final UI analysis passed in
+`ui-final-analysis.log`; the final keyboard/Vim Source-row-menu workflow passed
+in `ui-final-workflow.log`. Normal `make` updated `build/the-bugger` in
+`final-build.log`. Documentation checks resolved 563 local links and anchors,
+and `git diff --check` passed.
+
+These are focused local results, not the complete fortified baseline, hosted CI,
+human visual acceptance, physical ARM/Xtensa/RISC-V qualification or release
+acceptance. The full host run, all-test fortified compilation and complete
+analysis remain pending, together with the interactive review in the
+[testing guide](testing.md#offline-symbols-and-source-ui-se11).
+
+
+## SE11 host delivery closeout — 2026-12-01
+
+The maintainer reported PASS for the complete SE11 host run. Inspection of
+`build/se11-offline-owner-20261201/` confirms:
+
+- All 215 test commands returned zero, including native discovery, browser
+  ownership/recovery, mouse and keyboard/Vim/custom-binding workflows, the
+  Symbols workflow through tmux, existing interaction/popup checks and nested
+  workspace/terminal-restoration regressions.
+- Complete clang-analyzer/bugprone analysis of all 132 production units passed
+  without project diagnostics. Generated/suppressed system-header and existing
+  NOLINT counts do not represent project findings.
+- All 200 C test/support sources have strict `_FORTIFY_SOURCE=3` compilation
+  evidence across the fresh baseline and subsequent all-test compilation stage.
+- The three stage exit statuses are zero. No failed test commands or changed
+  inputs were recorded. Rechecking all 573 recorded input hashes against the
+  working tree before closeout found no changes.
+
+The run began from the clean committed SE11 implementation with
+`TERM=xterm-256color`, a fresh build directory and `CPPFLAGS=-D_FORTIFY_SOURCE=3`.
+Its `tree-commit.txt`, empty `tree-status.txt`/`tree-diff.txt`, `inputs.json`,
+`environment.json`, complete tests/analysis/test-compilation logs, per-command
+exit records and `summary.json` identify the tested configuration and results.
+The hosted-CI-equivalent command was the fresh fortified `make test-ci` baseline,
+followed by complete `make analyze` and compilation of every C test source.
+No additional application run or implementation correction was needed after
+reviewing the passing evidence.
+
+The native fixed-extent reflink profile was unavailable on this filesystem;
+its streaming fallback passed. This does not establish reflink/coherence support
+on other filesystems. Authored transport/target fixtures and pre-initialization
+OpenOCD checks remain distinct from physical hardware validation.
+
+This closes SE11 implementation and host delivery within the documented offline
+profile. The earlier pending-baseline entry remains historical evidence. Human
+visual review has not been reported, and no new hosted CI or physical
+ARM/Xtensa/RISC-V result is claimed. Runtime preparation, live native actions,
+native setup persistence, F07 consumer acceptance and release qualification
+remain their separate gates. The release matrix still requires all three
+physical target architectures.
+
+
+## SE12 runtime preparation — 2026-12-01
+
+The runtime-preparation foundation is implemented. Explicit selected-record
+requests prepare exact ELF/DWARF locations and frontend-owned action facts;
+runtime mapping and dispatch remain conditional on separately supplied qualified
+evidence and consumer authorization. This does not qualify a backend or complete
+the SE13–SE16 live consumers.
+
+Focused verification used Linux x86-64, GCC 16.2.1, Clang/clang-tidy 23.1.5 and
+GDB 18.1. Logs are retained locally under `build/se12-work-20261201/`:
+
+- `make test-symbol-location test-symbol-code-locations` passed exact direct and
+  indexed expressions, endian/width boundaries, malformed/trailing operations,
+  unsupported storage, CU/address-table dependencies and strict 192-byte receipt
+  validation. Failed decoding leaves the destination unchanged.
+- `make test-symbol-query-scope` passed allocation-failure preservation, retained
+  evidence withdrawal, exact object footprints, independent section relocation,
+  conflicting/repeated instances, separate authorization and balanced ownership.
+  Guards retain the proof owner and a nonreused receipt identity: withdrawal and
+  identical republication cannot revive a previously prepared dispatch.
+- `make test-symbol-preparation` passed actual admitted ELF/DWARF duplicate-record
+  preparation, exact Source derivations, shared-slot Busy rejection, cancellation,
+  helper restart and artifact closure/confirmed backing cleanup. The final
+  combined focused run is in `retained-provenance.log`.
+- `make test-controller` passed in `owners-controller.log`, including revocation
+  of a queued dispatch guard before its first transmitted byte and ordinary
+  request compatibility. No backend reply was observed for the rejected request.
+- The freshly compiled native context harness passed against recursive,
+  optimized and stripped fixtures in `context-build.log` and
+  `context-native.log`. Metadata-only session stamps track current context
+  without selecting or qualifying a runtime instance.
+
+The ownership harness additionally passed AddressSanitizer, UndefinedBehaviorSanitizer
+and leak detection in `ownership-sanitize.log`, using:
+
+```sh
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+UBSAN_OPTIONS=halt_on_error=1 \
+make BUILD_DIR=build/se12-ownership-sanitize-20261201 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS='-fsanitize=address,undefined' test-symbol-query-scope
+```
+
+Focused clang-analyzer/bugprone analysis passed all 15 affected production
+translation units in `analysis-delivery.log`; `analysis-delivery.json` records
+zero exit statuses and source/header hashes. Those hashes were rechecked without
+changes before delivery. Normal `make` updated `build/the-bugger` successfully;
+`git diff --check` passed. All 420 local links and anchors checked across the
+seven subsystem documents resolved.
+
+A Clang-built DWARF 5 fixture supplied real `DW_OP_addrx` data, independently
+confirmed by `readelf --debug-dump=info`. The focused indexed-location run passed
+in `clang-preparation-fixed.log`, including retained physical address-table-entry
+evidence. The preceding `clang-preparation.log` records a Source assertion
+failure: this fixture uses declaration-file zero, which the existing SE07 profile
+explicitly treats as absent. The indexed-location variant expects that documented
+Source limitation; the ordinary GCC fixture still requires successful Source
+preparation. The accepted Source profile was not broadened by this check.
+
+These are focused implementation results. The fresh fortified full host baseline,
+complete project analysis and fortified test-source compilation remain pending.
+No new hosted CI, human visual review, remote/backend qualification or physical
+ARM/Xtensa/RISC-V validation is claimed. Native Watch reads/edits, Memory drafts,
+managed live Source actions, guarded DSO/Console behavior and saved native intent
+remain their separately planned gates. F07 and release acceptance remain open.
+
+
+## SE12 host failures and corrections — 2026-12-02
+
+The complete host run in `build/se12-runtime-owner-20261201/` failed one of
+216 test commands: `test-symbol-browser` stopped at its initial empty-details
+assertion. The other 215 commands passed; complete local LLVM 23 analysis and
+fortified test-source compilation returned zero. The runner correctly reports
+the command failure despite the continuing test recipe stage returning zero.
+All 587 recorded input hashes matched the tested tree before corrections.
+
+The new preparation scenario had run before an existing browser scenario that
+requires a fresh details state. Prepared Source inspection leaves retained
+historical details, so the later assertion no longer had its required initial
+state. Preparation now runs after the existing scenarios. The assertion and
+historical-details behavior are preserved.
+
+The maintainer also supplied a hosted SE11 analysis failure from Ubuntu
+LLVM 18.1.3. Its four `bugprone-sizeof-expression` diagnostics concern combined
+pointer-array size accounting in `src/symbol/discovery.c`; this check did not
+report them under local LLVM 23. The member stride now explicitly uses the two
+pointer element types and is shared by the overflow guard and allocation-size
+calculation. Element sizes, accounting, allocation layout and failure behavior
+are unchanged. No diagnostic suppression was added.
+
+Correction artifacts are retained in `build/se12-corrections-20261202/`.
+`make test-symbol-preparation` passed in `preparation.log`, and focused local
+LLVM 23 analysis of discovery passed in `analysis23-discovery.log`. A private
+diagnostic build ran the unchanged browser assertions for admission, search,
+details, Source, companions and preparation with only the lengthy self-
+reconstruction invocation excluded; it passed in `browser-subset.log`. This
+subset does not establish the complete browser target result.
+
+Complete `make analyze` additionally passed all 139 current production units
+with Ubuntu LLVM 18.1.3 in `analysis18.log` (`analysis18.exit`: zero), using
+locally extracted tool libraries and matching Clang resource headers on the
+Arch Linux host. This checks the CI analyzer version; it is not a new hosted
+Ubuntu CI result. Focused analysis of the corrected discovery unit passed with
+both LLVM 18.1.3 and LLVM 23.1.5. Normal `make` and `git diff --check` passed.
+
+Rechecking the original source/test input manifest found changes only to discovery
+size accounting and browser scenario order. The other passing test and compilation
+evidence remains applicable. Full browser reconstruction after the correction,
+hosted CI, human visual acceptance and physical release qualification remain
+pending; the original failure record is retained.
+
+
+## SE12 host delivery closeout — 2026-12-02
+
+The maintainer completed the corrected fortified browser target. Inspection of
+`build/se12-corrections-20261202/owner-browser.log` confirms recompilation of
+both changed translation units with `_FORTIFY_SOURCE=3`, execution of the complete
+browser target, and its final preparation/ownership cleanup PASS markers without
+failure diagnostics. This run includes the self-reconstruction case omitted from
+the earlier diagnostic subset.
+
+Together with the other 215 passing commands from the original 216-command host
+run, complete fortified test-source compilation, complete LLVM 23 analysis and
+the corrected tree's complete LLVM 18.1.3 analysis of 139 production units, this
+closes SE12 host verification. The original failed summary remains historical
+evidence; it has not been rewritten as a passing run.
+
+The original 587-input manifest differs only in the documented discovery sizing
+correction, browser scenario order and subsequent validation documentation.
+The two corrected source hashes still match those recorded before focused and
+LLVM 18 verification. No application correction or broad test rerun was needed
+after reviewing the completed browser log.
+
+This completes delivery of the runtime-preparation foundation within its stated
+profile. It does not qualify a live backend, complete native consumers, establish
+new hosted CI or human visual results, or replace physical ARM/Xtensa/RISC-V
+release validation. SE13–SE16 and F07 acceptance remain separate work.
+
+
+## SE13 native Watch implementation — 2026-12-02
+
+This batch adds exact native Watch intent, scalar metadata preparation and local
+scalar conversion, plus an explicit byte read/edit consumer behind qualified
+runtime/representation callbacks. It does not install a default live adapter.
+The authored mapping/representation receipts used by tests are fixture evidence,
+not proof of correspondence or safe access on a production backend.
+
+The host was Linux x86-64 with GCC 16.2.1, GDB 18.1, Clang/clang-tidy 23.1.5,
+Ubuntu clang-tidy 18.1.3 and tmux 3.8. Focused evidence is retained locally under
+`build/se13-work-20261202/`; the sanitizer build is
+`build/se13-sanitize-20261202/`. These ignored logs are not distribution assets.
+Maintained tests and fixtures are committed with the consumer.
+
+Recorded focused checks:
+
+- `make test-symbol-scalar`: exact endian integer bounds, named/unnamed enums,
+  complete binary-safe name presentation, noncanonical bool storage, NaN raw-bit
+  preservation, IEEE midpoint/subnormal/overflow vectors and 4,096 generated
+  bit patterns per precision, round-tripping the finite cases. Rounding-mode checks used upward,
+  downward and nearest host modes; the codec uses no host floating conversion.
+- `make test-native-watch`: exact retained definitions and inert transfer,
+  explicit complete-byte reads, local formats with unchanged MI traffic,
+  authorization/representation revocation, seven malformed/partial reply modes,
+  resume during read, Review cancellation, out-of-range edits, guarded writes,
+  acknowledgement without automatic read, explicit mismatching-byte verification,
+  uncertain-write reconciliation and session reset without adapter restoration.
+  The fixture also confirms native setup omissions while preserving an ordinary
+  expression, and releases all owned frontend storage.
+- `make test-symbol-location test-symbol-query-scope test-symbol-preparation`:
+  strict scalar receipt framing/padding, independent prepared ownership and
+  evidence accounting, duplicate definitions, helper restart/closure and real
+  GCC DWARF signed, bool, enum, pointer, float/double and const-qualified metadata.
+- `make test-setup-capture`, the ordinary `test-variables` fake-MI harness and
+  `make test-m11-tui`: existing setup identities, expression authorization,
+  expansion/paging, formats, text input, rejected calls, resize and terminal
+  restoration passed independently of the native path.
+- `make test-symbol-browser-tui test-symbol-browser-tmux`: the automated terminal
+  harness passed mouse, keyboard/Vim/custom-binding and tmux scenarios, including
+  exact native transfer, destination Content Focus, unread-row removal, narrow
+  rendering, input editing and confirmed exit cleanup. The trace checks prohibit
+  value-producing traffic during metadata interaction. This is automated terminal
+  coverage, not human visual acceptance.
+
+The new native Watch and scalar harnesses also passed ASan/UBSan with Clang:
+
+```sh
+make CC=clang BUILD_DIR=build/se13-sanitize-20261202 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS=-fsanitize=address,undefined test-native-watch test-symbol-scalar
+```
+
+Focused development failures were corrected before delivery: native destination
+focus restoration, scoped menu hit testing, complete setup-fixture initialization
+and the distinction between the mutation reservation's stale marker and actual
+thread/frame invalidation. Analyzer diagnostics led to locally explicit size/shift
+bounds, typed constant/decimal results and exact constructor cleanup. Failed logs
+remain alongside subsequent corrected runs rather than being relabelled PASS.
+
+The 15 affected production translation units passed the repository's analyzer
+and bugprone checks with warnings treated as errors under both LLVM 18.1.3 and
+LLVM 23.1.5. Subsequent session-reset and shared-model accounting corrections
+received their own affected-unit reruns; source hashes identify each tested
+snapshot. Final normal `make`, `git diff --check` and 464 local documentation
+reference checks passed. The normal `build/the-bugger` binary includes the batch.
+
+Full fresh fortified host verification, whole-project analysis, fortified
+compilation of all test sources, hosted CI and maintainer acceptance remain
+pending. No production live-adapter qualification, new hardware result, SE14
+Memory draft, SE15 action/Console integration, SE16 persistence or F07 acceptance
+is established by these checks. Existing physical ARM/Xtensa/RISC-V results do
+not establish native scalar write behavior on those targets.
+
+
+## SE13 host delivery closeout — 2026-12-02
+
+The maintainer completed the fresh fortified host run for the native Watch
+consumer batch. Inspection of `build/se13-watches-owner-20261202/` confirms
+218 test commands passed with no failed commands, all three stages returned
+zero, and no input changed during the run. The test log reaches the final
+OpenOCD pre-initialization check; complete analysis processed all 143 production
+units without unsuppressed diagnostics; fortified compilation covers every C
+unit, integration and support test source.
+
+All 596 recorded source, test, configuration and documentation hashes still
+match the delivered tree. The full baseline supplements the focused LLVM 18/23,
+scalar, ownership, terminal and sanitizer evidence recorded above. The original
+development failures remain historical records.
+
+SE13 host verification is complete. This does not qualify the default frontend
+for live native Watch access, establish new hosted CI or human visual results,
+or replace physical ARM/Xtensa/RISC-V release validation. Live backend proof
+production, remaining consumers and F07 acceptance retain their separate gates.
+
+
+## SE14 native Memory implementation — 2026-12-02
+
+Implemented separate native/expression Memory drafts, exact Symbols/Watch
+transfers, reviewed destination replacement and a guarded explicit native Go
+consumer. The frontend charges shared Memory storage once; native facts and
+runtime ownership remain within their existing accounts. No default live adapter
+is qualified, and neither transfer nor navigation grants access permission.
+
+Focused evidence is retained locally in `build/se14-work-20261202/`. The host and
+tools match the preceding SE13 record. Maintained regression checks cover:
+
+- `make test-native-memory test-native-watch`: independent pane drafts, failed
+  replacement preserving prior intent, exhausted prepared capacity, transfer
+  without configuration/evaluation/read, current complete ordinary-range consent,
+  exact byte reads, queued revocation, target-unit capability loss, seven
+  malformed/partial reply modes, declared-MMIO exclusion, mode transitions and running-target transfer. Session
+  reset retains exact native intent without restoring an adapter or authority.
+  Setup capture omits native Memory/Watch intent while preserving ordinary
+  expressions. Owned model/fact/guard storage returns to zero.
+- `make test-m10-model test-setup-capture`: ordinary Memory parsing, authorization,
+  cache, partial/error/stale behavior, independent views and setup compatibility.
+- `make test-m10-native`: real-GDB ordinary Memory behavior, target-endian
+  presentation, paging/unmapped ranges, explicit refresh, input editing,
+  independent drafts, resize and terminal cleanup.
+- `make test-symbol-browser-tui test-symbol-browser-tmux`: exact Symbols and
+  native Watch transfers, reviewed destination replacement/reveal, keyboard,
+  mouse, Vim/custom bindings, narrow layouts and tmux. Outgoing traffic checks
+  reject expression evaluation, target reads/writes and execution during these
+  metadata interactions. This is automated terminal coverage, not human visual
+  acceptance.
+
+The native Memory and Watch harnesses passed ASan/UBSan with Clang:
+
+```sh
+make CC=clang BUILD_DIR=build/se14-sanitize-20261202 \
+  CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' \
+  LDFLAGS=-fsanitize=address,undefined test-native-memory test-native-watch
+```
+
+Development checks exposed an active-tab versus keyboard-focus ambiguity in the
+terminal harness. Focused tab selection now requires the actual focus styling,
+rather than treating an active tab underline as focus. Native preparation also
+selects its explicit source pane before awaiting completion. Failed logs remain
+alongside corrected runs. The existing ordinary Memory/Stack paths retain their
+behavior; native relative paging and native byte mutation are explicitly
+unsupported rather than routed through an unguarded legacy path.
+
+All six affected production units passed the repository's analyzer and bugprone
+checks with warnings treated as errors under Ubuntu LLVM 18.1.3 and LLVM 23.1.5.
+The final analyzer run recorded unchanged source/header manifests throughout both
+versions. Normal `make`, `git diff --check` and 474 local documentation reference
+checks passed. The updated normal binary is `build/the-bugger`.
+
+The authored runtime receipts establish test conditions only. They do not qualify
+a production correspondence producer, ordinary memory on a device, RSP transport
+behavior or physical bus transactions. Full fresh fortified host verification,
+complete analysis/test-source compilation, hosted CI and maintainer acceptance
+remain pending. Human visual review, live-profile qualification, SE15/SE16, F07
+acceptance and the native/physical ARM/Xtensa/RISC-V release matrix remain separate.
+
+
+## SE14 host delivery closeout — 2026-12-02
+
+The maintainer reported PASS for `build/se14-memory-owner-20261202/`. Inspection
+confirmed all 219 test commands passed, complete static analysis and fortified
+test-source compilation returned zero, and no failed commands or changed inputs
+were recorded. All 596 retained input hashes matched the delivered working tree.
+The analysis log completed all 143 production translation units.
+
+SE14 host verification is complete and maintainer continuation was authorized.
+Default live-adapter qualification, human appearance review, hosted CI and the
+physical release matrix remain separate. This does not establish F07 acceptance.
+
+
+## D04 bounded MI rejection recovery — 2026-12-02
+
+Implemented explicitly eligible Source catalog/disassembly rejection through the
+shared controller and a separate non-tree grammar validator. Ordinary parser
+limits and fail-closed asynchronous handling remain unchanged. Exact correlation
+is reserved at admission, pinned during an eligible record and retained after
+completion; no history entry is evicted to admit another request.
+
+Focused logs are retained under `build/d04-work-20261202/`:
+
+- `make test-mi test-mi-rejection test-controller`: existing grammar/corpus and
+  allocation-failure checks, byte/value/depth boundaries, fragmented records,
+  EOF, exact first-byte deadline, valid subsequent records and fatal unsafe input.
+  Controller checks cover live and timed-out requests, pinned proof across
+  retention expiry, full history, explicit admission failure and expiry reuse.
+  Retention tests advance a wrapped monotonic clock rather than waiting a minute.
+- `make build/test-code build/fake-mi` followed by
+  `build/test-code "$PWD/build/fake-mi"`: previous mixed disassembly survives
+  oversized rejection, no fallback/retry is sent, and existing Source, paging,
+  cache, stale-context and hidden/running request assertions remain enforced.
+- Parser corpus, allocation and rejection tests passed Clang ASan/UBSan using
+  `BUILD_DIR=build/d04-sanitize-20261202`, `CC=clang`,
+  `CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer'` and
+  `LDFLAGS=-fsanitize=address,undefined`.
+
+The three changed production units passed the repository analyzer/bugprone checks
+with warnings treated as errors under Ubuntu LLVM 18.1.3 and LLVM 23.1.5. Source
+hashes and stable input manifests are retained with the analyzer logs. Normal
+`make`, `git diff --check` and 399 local documentation-reference checks passed.
+Development failures remain in the same directory; corrected focused logs identify the final
+checks. Full fresh fortified host verification, complete project analysis,
+fortified test-source compilation and maintainer acceptance remain pending.
+
+These authored MI and local parser tests establish no new GDB-version, remote or
+hardware qualification. The full bounded grammar walk runs in one parser call;
+recovery limits do not promise a particular UI latency. SE15 Source actions and
+guarded DSO/Console integration have not started. F07 acceptance and release
+validation remain independent gates.
+
+
+### D04 host failure and correlation-lifetime correction — 2026-12-02
+
+The maintainer's `build/d04-rejection-owner-20261202/` run completed 220 commands
+with one failure: `test-break-native` could not obtain a new disassembly window.
+The other 219 commands, complete static analysis and fortified test-source
+compilation passed. No inputs changed during that run. The failed log reports
+`Code request unavailable; retry while stopped`; the existing native browsing
+assertion remains unchanged.
+
+Successful replies incorrectly retained consumed correlation entries, filling
+the fixed history during normal browsing. A complete valid normal or rejected
+frame now consumes its proof immediately. Timeout/cancellation still retains
+proof for unresolved replies, and active rejection remains pinned through expiry.
+The capacity, retention interval and failure contracts are unchanged. An oversized
+duplicate of a consumed reply receives no recovery permission.
+
+Focused verification is retained under `build/d04-fix-work-20261202/`:
+
+- `make test-controller` passed, including more than 128 consecutive successful
+  eligible requests, fatal oversized replay after proof consumption, saturation
+  by unresolved replies, retention expiry and active-proof pinning. Existing
+  controller lifecycle, transport and interactive harness checks also passed.
+- The unchanged failing `test-break-native` command passed against rebuilt
+  production code and the same maintained fixture sources, including sustained
+  code browsing, breakpoint CRUD, conditions, ignore counts, pending locations,
+  hardware policy and run-to cleanup.
+- The changed controller passed analyzer/bugprone checks with warnings as errors
+  under Ubuntu LLVM 18.1.3 and LLVM 23.1.5. Earlier passing full analysis and
+  test-source compilation apply to the preceding snapshot; fresh final host
+  verification of this behavioral correction remains pending.
+
+The original failure and prior passing results are preserved; they are not full
+acceptance of the corrected tree. No SE15, hardware or release qualification is
+established by this correction.
+
+
+## D04 host delivery closeout — 2026-12-02
+
+The maintainer reported PASS for `build/d04-rejection-fixed-owner-20261202/`.
+Inspection confirmed all 220 commands, complete static analysis and fortified
+test-source compilation passed, with no failed commands or changed inputs. All
+597 retained input hashes matched the delivered tree; analysis completed all
+143 production units. This closes host verification of the correlation-lifetime
+correction while preserving the preceding failure record.
+
+D04 is accepted for continuation into SE15. It establishes no additional backend,
+remote or physical qualification and does not establish F07 acceptance.
+
+## SE15 Source/actions and Console — 2026-12-02
+
+The consumer implementation separates exact retained intent from owned backend
+installations and centralizes provenance-aware Console authorization. Full host
+baseline, maintainer acceptance, backend qualification and F07 acceptance remain
+pending. No default native Source-row, breakpoint or code-read profile is enabled.
+
+Focused host checks cover the new `test-native-break` controlled-peer harness,
+controller, Code, MMIO, ordinary breakpoint, and native Watch/Memory consumers.
+The native action scenarios passed managed sets, explicit compiled-line proposals,
+per-member ignore updates, exact bounded Disassembly, malformed/out-of-range
+instruction reply rejection with prior listing retention, queued withdrawal, resource
+failure, pending-work fencing, cancellation during retirement, running refusal,
+run-to cleanup and unknown/conflicting ownership. The ordinary regression
+harnesses passed their existing assertions.
+
+Automated PTY checks passed native Console review/cancellation/keyboard approval,
+compact resizing and terminal cleanup; the same inline workflow passed through an
+isolated real tmux session. The keyboard-only debugging scenario and saved custom
+bindings/Vim-input scenarios passed. Final Symbols browser PTY checks also passed
+mouse and custom/Vim keyboard paths after shared consumer accounting changes.
+No manual visual or hardware result is
+inferred from these terminal harnesses.
+
+LLVM 18.1.3 and system LLVM 23 preflight examined the twelve changed production
+units. Both reported two easily swapped parameter lists in the private CLI
+submission and native ignore-count interfaces. Typed request structures replaced
+those scalar lists; the corrected controller, breakpoint, UI and Code scopes
+passed both analyzer versions without suppressions. Other examined units had no
+reported user-code findings. The final Code, breakpoint and UI scopes passed both
+versions again after bounded reply validation and shared consumer accounting
+changes. Complete final project analysis remains separate.
+
+Commands use the documented `test-native-break`, controller, Code/MMIO and native
+consumer targets, plus the native Console, interactions and keybinding PTY
+binaries. Full command/output logs, compiler output and analyzer traces are in
+`build/se15-work-20261202/`. Its authored metadata and peer responses verify
+contracts, not production loader behavior, real compiled-row acquisition,
+remote RSP envelopes or physical access. Other GDB versions, multithreaded
+loaders and the STM32, Xtensa and RISC-V matrix remain unverified by this work.
+Native intent serialization and reassociation remain SE16.
+
+
+### SE15 host failure and Console harness correction — 2026-12-03
+
+The maintainer's `build/se15-owner-20261202/` run recorded 221 test commands:
+213 passed and eight failed. Complete static analysis and fortified test-source
+compilation passed. No recorded inputs changed during the run; the retained
+commit is `b752f34`.
+
+All eight terminal failures stopped at the first arbitrary Console command's
+required authorization review. Five harnesses still expected immediate execution:
+RAM/MMIO, image mapping, native setup import, fullscreen Source and Stack.
+The setup, Stack and RAM scenarios also failed through tmux. These harnesses now
+explicitly approve the displayed review through the existing terminal helper.
+Their subsequent assertions remain unchanged, including authorization revocation,
+image invalidation, imported breakpoint intent, stepping and Stack rendering.
+Production behavior and the Console consent boundary are unchanged.
+
+The corrected harnesses compile with `_FORTIFY_SOURCE=3`. Input comparison against
+all 598 retained hashes initially identified only these five changed test files;
+production sources, fixtures and shared test support match the original run.
+All eight previously failing commands passed on focused rerun, including the
+three tmux variants, against the original fortified production binary. Complete
+output, command exit statuses and compilation logs are retained separately under
+`build/se15-fix-work-20261203/`; the original failed baseline remains evidence of
+the preceding snapshot. The unchanged production tree retains its passing full
+analysis evidence. Final verification and maintainer acceptance of the corrected
+tree remain pending. This work establishes no additional backend,
+remote or physical qualification.
+
+
+## SE15 host delivery closeout — 2026-12-03
+
+The maintainer reported PASS for `build/se15-fixed-owner-20261203/` at
+`501cd89`. Inspection confirmed all 221 command records passed, complete static
+analysis covered all 143 production units, and fortified test-source compilation
+passed. There were no failed commands or changed inputs; all 598 retained input
+hashes matched the delivered tree. This resolves the preceding Console harness
+failures without changing production consent behavior.
+
+SE15 is accepted within its documented consumer profile. No default live
+Source-row, breakpoint or Disassembly adapter is qualified. Production backend,
+remote and physical-target qualification, human visual review, F07 acceptance
+and release acceptance remain separate. Native-intent setup compatibility and
+explicit reassociation remain SE16.
+
+
+## SE16 native setup compatibility — 2026-12-03
+
+The implementation adds separately versioned native setup definitions, bounded
+capture, visible unreassociated intent and explicit matching/apply workflows.
+Full host validation and maintainer acceptance remain pending; no additional
+live-profile, backend, remote or physical qualification is established.
+
+Focused schema and setup-capture checks passed legacy and native roundtrips,
+full-width coordinates, strict malformed/unknown-schema rejection and bounded
+entry capacity. The controlled-peer managed-action harness passed capture,
+roundtrip, inert reload, exact reassociation, per-member ignore preservation and
+separate guarded installation. Reload/matching emitted no variable-object,
+expression-evaluation or target-memory requests. Its reference/accounting checks
+completed without retained charges. Source-set checks rejected incomplete,
+nearby and duplicate compiled locations without partially publishing associations
+or sending installation commands. A complete match succeeded; changing the
+producer's set before Install blocked mutation. The browser preparation scenario passed
+explicit Source opening from current prepared facts with recorded correspondence.
+
+The native profile PTY scenario passed retained native intent, visible
+unreassociated review and refusal to match without a current selected Symbols
+result, together with its existing ordinary setup/profile assertions. An initial
+new assertion expected an artifact-opening prompt; the observed refusal correctly
+required a current Symbols result because the pane's metadata state already
+existed. Only that expected status was corrected. Existing Symbols PTY mouse
+and custom/Vim keyboard scenarios passed.
+
+The complete native Memory save/restart/reassociation/apply workflow also passed
+Symbols PTY mouse, custom/Vim keyboard and tmux variants. No artifact was opened
+by reload, and explicit matching/draft application issued no target operations.
+The fake peer retained its exclusive trace-file invariant; separate process
+lifetimes use separate trace-file creation. These are automated terminal results,
+not manual visual or physical acceptance.
+
+Initial LLVM 18.1.3 and LLVM 23 preflight identified a condition assignment and
+interchangeable saved/model ID parameters; LLVM 23 additionally identified signed
+promotion during digest encoding. The corrections separate lookup from the
+condition, use a typed adoption request and make digest arithmetic explicitly
+unsigned. Additional pointer bookkeeping uses an explicit pointer type for
+combined size accounting. All ten changed production units were covered by both
+analyzer versions, with corrected affected scopes passing without new
+suppressions. Final capture/UI preflight retained unchanged source/header hashes
+during each run. No production consent boundary is weakened.
+
+On this Linux x86-64 host with GCC 16.2.1, a native entry occupies 12,800 bytes,
+a setup snapshot 14,462,536 bytes, and native capture capacity/replacement-peak
+accounting reserves 57,372,472 bytes plus the UI's pointer/review-revision fields.
+These are owned-capacity measurements within the existing frontend ceiling,
+not RSS guarantees or reservations of the entire ceiling. Schema/capture tests
+passed at the native entry boundary and preserved old intent on saturation.
+A native profile payload exceeding the existing 1 MiB file limit was rejected
+without changing the saved file or published profile. Skipping restoration did
+not merge hidden native entries into replacement setups. Unread Watch format
+preferences, including unsupported scalar intent, restored without reads; stale
+support made associations unavailable and cleanup returned charges to zero.
+
+Commands, compiler output, initial diagnostics and focused logs are retained under
+`build/se16-work-20261203/`. Authored metadata and controlled responses verify
+contracts; they do not prove producer/loader qualification, remote access
+properties or physical transactions. Three-board functional regression and F07
+acceptance follow the foundation gates, before merge/release.
+
+
+## SE16 host delivery closeout — 2026-12-03
+
+The maintainer reported PASS for `build/se16-owner-20261203/` at
+`bcf7bb7`. Inspection confirmed all 222 command records passed, complete static
+analysis covered all 143 production units, and fortified test-source compilation
+passed. All 599 retained input hashes match the delivered tree, with no changed
+inputs, failed commands or local modifications in the recorded snapshot.
+
+SE16 is accepted within its documented host scope. This does not establish F07
+consumer acceptance, qualify a default live adapter, remove earlier foundation
+profile limitations or provide physical-target evidence. Live-profile and F07
+qualification, the STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional regression
+matrix, and release acceptance remain outstanding before merge/release.
+
+The temporary local research archive recorded on 2026-11-12 was removed after
+SE16 acceptance. No build, production source, test or fixture depends on it.
+Its earlier inventory and digest remain historical evidence; the archive is no
+longer available at that path. Maintained fixtures and the documented research
+summaries remain, including their reproducibility limitations. New qualification
+must use fresh evidence rather than assume the removed archive can be reproduced.
+
+
+## F07 local main-image integration — 2026-12-04
+
+The production integration connects explicit Symbols Bind to helper-side process
+metadata acquisition, complete retained/executable byte comparison and full
+section-map publication. The supported runtime profile is the local Linux x86-64
+main executable under frontend-configured all-stop GDB. Source preparation now
+reconstructs complete exact compiled-location sets through the supervised decoder.
+This record covers focused host verification; final fresh fortified validation,
+hosted CI, manual visual review, F07 acceptance and the three-board matrix remain
+pending. No external board was connected for these checks.
+
+The recorded host uses Linux 7.3.6-arch1-2, GCC 16.2.1, GDB 18.1 and local
+clang-tidy 23.1.5. Focused analysis also used Ubuntu LLVM 18.1.3, matching the CI
+checker generation. Earlier development logs used Linux 7.3.4; the process/image
+checks were repeated on the current kernel. Actual native ELF fixtures include
+PIE and fixed-address executables. The linked assembly Source fixture supplies
+exactly 256 and 257 physical rows independently of compiler optimization; it is
+never executed.
+
+Reproduce the focused coverage with:
+
+```sh
+make test-symbol-native-maps test-symbol-native-process test-symbol-native-image
+make test-symbol-dwarf-provenance-native test-symbol-discovery-native
+make test-symbol-native-binding test-symbol-native-source-tui
+make test-symbol-browser-tui test-symbol-helper-native test-setup-restore
+```
+
+The recorded results under `build/f07-live-work-20261203/` include:
+
+| Coverage | Result and retained log |
+|---|---|
+| Process identity, bounded maps/auxv, complete executable comparison, real code/BSS mappings, PIE/ET_EXEC and cleanup | PASS; `kernel-profile-tests.log`, including rejection of unsupported kernel releases |
+| Source metadata and strict versioned request/result decoding | PASS; `source-locations-tests-steps.log` and `source-wire-tests.log`, including every truncation and unchanged outputs after malformed trailing rows |
+| Supervised Source discovery and existing shared search/reconstruction behavior | PASS; `source-discovery-tests.log` |
+| Actual native consumer and safety composition | PASS; `native-running-tests.log` and the kernel-gated repeat `native-final-profile-tests.log` |
+| Actual GDB Source UI: Bind, Details/Source, nearby review decline/retry, verified installation, original-row toggle, resize and exit | PASS; `source-current-ui.log` |
+| Existing Symbols mouse/custom-Vim keyboard workflows, helper fault isolation and setup restoration | PASS; `source-final-offline-ui.log`, `source-final-helper.log` and `source-restore-regression.log` |
+
+The native consumer harness instruments every public MI/CLI request family.
+Binding and inert transfers issue no target requests. Explicit Watch operations
+read exact object bytes and preserve separate Review/Apply/Verify; Memory retains
+independent range consent. Code reads are bounded and do not change PC. Source
+preparation publishes all 256 supported rows, rejects 257 without a prefix and
+preserves independent prior facts on cancellation or exhaustion. Source run-to
+reaches a new stop and retires its complete temporary set. Saved Source intent
+reloads inert and explicit complete-set reassociation issues zero MI. Independent
+opens of identical content retain distinct contexts; closing one retires only
+its owned installations. Console decline preserves ownership; approval retires
+only owned installations and irreversibly disqualifies the process. While running,
+unsafe retirement refuses transmission without interrupting; an explicit Pause
+and refreshed review permit retirement. Cleanup returns owned allocation charges
+to zero.
+
+Composition exposed three production defects: native Watch correlation cookies
+collided with Stack metadata; an open-ended restoration-job range classified native
+breakpoint work as setup restoration; and toggling an approved nearby Source line
+lost the original requested-row association. Separate cookie ranges, an exact
+restoration-job interval and retained original-row association corrected the causes
+without bypassing dispatch guards. Initial failing logs remain available. A new
+Source test initially passed a byte budget to a bounded semantic-step API; the
+producer now respects both limits. Source evidence uses shared program support
+and per-row dependencies rather than increasing the existing claim ceiling.
+
+Final review also identified kernels that temporarily removed executable write
+denial. The helper now rejects pre-6.13, release-candidate and unrecognized kernel
+releases, in addition to unsupported filesystems. A version string does not qualify
+a downstream kernel that changes the required protection contract. Actual owned
+PIE/ET_EXEC tests confirm ETXTBSY on an attempted write-only open, without truncation
+or writes; production never probes an application's executable for writing.
+
+All 18 affected production translation units passed the repository's analyzer and
+bugprone checks with LLVM 18 and 23. Subsequent App-only and kernel-gate changes
+passed both versions in their affected scopes. Each recorded run retained unchanged
+input hashes during analysis. Later differences are limited to those separately
+checked changes, comment-only header clarification, whitespace-only wrapping and test-target dependencies.
+Logs are `preflight-f07-integrated-18/23.log`,
+`preflight-f07-ui-final-18/23.log` and `preflight-kernel-profile-18/23.log`, with
+corresponding input manifests. No new suppressions were introduced. Normal `make`
+passed. Complete fortified tests, whole-project analysis and fortified test-source
+compilation are still required for the delivered snapshot.
+
+These are automated model, process, GDB and terminal assertions, not manual visual
+acceptance. The Source setup UI's asynchronous matching is covered by its model
+roundtrip and current UI/build checks; a complete interactive saved-Source workflow
+still merits manual review. DSOs/repeated loads, companion runtime association,
+remote/embedded binding profiles, other ABIs/backends and physical transactions
+remain unsupported or separately unverified. Offline metadata support is independent
+of those runtime limits. The STM32/ARM, ESP32/Xtensa and ESP32/RISC-V functional
+matrix remains required before merge and the planned v0.3.0 release.
+
+
+### F07 hosted Source-toggle regression correction — 2026-12-04
+
+Hosted run 47316258963 at `ea4040f` passed static analysis and fortified test-source
+compilation, but Tests stopped in `test-native-break`. The maintainer-provided
+excerpt shows the old assertion rejecting a set lookup at requested line 7 after
+explicit approval of compiled line 8. The production integration intentionally
+retains both associations so toggling the original Source row retires the same
+owned set; the newer actual-GDB model and terminal tests already exercise that
+behavior. The older controlled-peer test had not been updated with that change.
+
+The corrected test requires both lines to identify the same set after approval,
+requires neither line to identify an installation before approval, and rejects
+unrelated adjacent lines. Production code and authorization checks are unchanged.
+The complete focused managed-breakpoint harness passed in a fresh fortified build:
+
+```sh
+TERM=xterm-256color make BUILD_DIR=build/f07-ci-fix-20261204/fortified \
+  CPPFLAGS=-D_FORTIFY_SOURCE=3 test-native-break
+```
+
+The build/test output is retained in
+`build/f07-ci-fix-20261204/native-break-fortified.log`; the supplied failure excerpt
+and read-only hosted job metadata are retained alongside it. Passing production
+analysis remains applicable to this test-only correction. A full fresh host run
+and a new hosted Tests result remain pending; the failed hosted recipe did not
+execute later tests. No physical target was connected.
+
+
+## RISC-V RV32 regression — ESP32-C6 setup, 2026-12-06
+
+The historical records already include accepted C6 core/setup validation and
+maintainer-reported F03–F05 and v0.2.0 physical results. They do not establish
+fresh subsystem acceptance. This run adds recorded current RV32 evidence rather
+than relabeling earlier reports as newly executed checks.
+
+The connected device is the recorded ESP32-C6FH4 rev0.0, USB/JTAG serial
+`40:4C:CA:43:5D:FC`. The host uses Linux 7.3.6-arch1-2, Espressif GDB
+17.1_20260402 and Espressif OpenOCD 0.12.0-esp32-20260703 with its matching
+scripts. The existing `esp32c6.cfg` retains `ESP_RTOS hwthread`; no extra ROM
+symbols are loaded and no `qCRC`/`compare-sections` request is used. The server
+binds only localhost, GDB port 3337, with Tcl/telnet disabled and the exact probe
+serial selected. Firmware was retained throughout these checks.
+
+Initial hub-connected reads reproduced `LIBUSB_ERROR_PIPE` and later OVERFLOW,
+including a failed reconnection at 1 MHz with 256-byte GDB read packets. Those
+captures cannot establish image identity. An initial command also continued into
+the core runner after a failed comparison; that result remains provisional and
+is excluded from the final passing evidence. After direct USB reconnection,
+OpenOCD ran at its normal 24 MHz without those errors. At reset ROM entry the
+application mappings were not initialized; ordinary virtual Flash dumps did not
+match. Deliberately allowing the existing application to boot, then halting it,
+produced exact matches for all 81,044 `.flash.text` bytes and 35,560
+`.flash.rodata` bytes. Both complete comparisons matched again after the tests.
+This is an observed recovery, not proof of the hub failure's underlying cause.
+
+The verified retained ELF is `build/v0.1.4-c6/the_bugger_m17.elf`, SHA-256
+`a9a8f4fe66b51d79b061becef89fa818b0b6059ed7fa5510bcd8c8500538b508`.
+Checks used the current application based on `36465b0`, with test-harness
+corrections described below. Logs, exact physical helper sources, comparison
+manifests, commands and tested input hashes are in
+`build/c6-catchup-20261206/`.
+
+| Check | Recorded outcome |
+|---|---|
+| Core backend, including reset/halt | PASS; `core-direct.log` / `.exit`: decoded RV32 PC/opcodes, PC/register agreement, explicit SRAM/Flash, locals/aggregate, caller selection, source/instruction stepping, Step Out, hardware break/watch, Continue/Pause and resume/leave-halted reconnect. Counter advanced 7→15 under resume and stayed unchanged under leave-halted. |
+| Setup backend | PASS; `setup.log` / `.exit`: saved definitions, no restored read permissions, breakpoint restoration/failure/retry, running deferral and cancellation. |
+| Setup UI, direct and isolated tmux | PASS; `setup-tui-current.log` and `setup-tmux.log`, with exit records: review, acknowledgment, save/reopen and narrow/wide controls. |
+| Core UI, direct and isolated tmux | PASS; `core-tui-current.log` and `core-tmux.log`, with exit records: reviewed connection, explicit Console consent, hardware breakpoint, instruction step, RAM, reset cancellation, resize and terminal exit. |
+| CPU-register edit | PASS; `register-edit.log` / `.exit`: discovered T1 `t0`, ID5, 32 bits; Cancel preserved zero, Apply/Verify observed one, restoration/Verify observed zero, PC unchanged at `0x40804184`. |
+| Stack | PASS; `stack-memory-fixed.log`: explicit 32-byte sample, frame-zero anchor across caller selection, caller marker, declared-not-verified bounds, inert navigation/refollow and stale resampling. |
+| Ordinary-RAM edit | PASS; same log: reviewed four-byte interior of `fixture_buffer` at `0x40809bb0`, Cancel, Apply `12345678`, separate Verify, explicit restoration to `00000000`, and all 64 buffer bytes matching the original afterward. Neighboring bytes stayed unchanged. |
+
+The private Stack/RAM harness uses the matched fixture and its generated SRAM
+linker interval `0x40800000..0x4086e610`; this is a reviewed setup precondition,
+not automatic region detection, verified thread-stack ownership or MMIO consent.
+The original tracked Stack physical runner remains STM32-specific and was not
+misrepresented as a generic RV32 check. Its private adaptation initially checked
+a caller marker before its asynchronous completion; the corrected harness waits
+for the result. Writes use the existing application APIs, exact range consent,
+Review/Apply and separate verification, with no automatic rollback.
+
+The physical UI runners needed updates for changes since their earlier hardware
+runs. The setup test assumed left-aligned compact reviews and an obsolete toolbar
+row/offset. It now checks the complete button inside the actual dialog, and
+visible ordered toolbar controls. A background Source explanation also contained
+"Unresolved setup entries"; the test clicked that text instead of the open menu.
+The shared terminal helper now examines title candidates with actual dialog
+borders, and setup selection uses that bounded helper. The core UI test now
+explicitly approves the existing first-Console-command review. Production rendering,
+authorization and dispatch code were not changed. Fresh fortified compilation
+of the three affected test/support sources passed. Earlier failing test captures
+remain beside the passing runs.
+
+A private instrumented Symbols check opened the matched RV32 ELF without a GDB
+session. Explicit ELF searches found `fixture_counter` and `fixture_checkpoint`;
+data preparation retained exact four-byte storage at `0x4080c51c`, with zero
+MI/expression/target-read requests. Native breakpoint preparation returned
+Unsupported for this artifact/profile, and local-native binding was unavailable.
+The complete SDK DWARF query returned ResourceFailure with no new result window;
+the diagnostic continuation below identifies the exhausted account. The artifact has
+219 compilation units and 129,777 DIEs. No limit was raised and no partial catalog
+was claimed. Logs: `symbols-offline-detailed.log` and `symbols-elf-final.log`.
+These limitations are separate from the passing classic GDB physical workflows.
+
+At the initial checkpoint, fresh F03 variable editing was pending: the October fixture lacks
+`fixture_edit_scalar`. Its source is also older than the current checkout, so
+recorded Source display is not checksum-verified against current source bytes.
+A separate current ESP-IDF v6.1 RV32 fixture built successfully under
+`build/c6-catchup-20261206/current-fixture/`; its ELF contains the plain integer
+at `0x408096e8` and has SHA-256
+`2eaa2f6cf91ef7858c18c48f556d7d42eb03419354b13476ee727493f6a31ef1`.
+The binary/bootloader/partition identities are in `prepared-firmware.json`.
+The subsequent application-only update and F03 checks are recorded below.
+No security/eFuse changes, physical unplug acceptance, C6 MMIO sampling,
+RTOS/LP-core qualification or complete F07/three-board release acceptance is claimed.
+
+The focused authored ARM image-review terminal check and existing Symbols mouse
+and custom/Vim terminal checks also passed after the shared helper correction
+(`host-image-regression.log`, `host-browser-regressions.log`). Final complete
+fortified host validation remains pending for these test changes. The direct
+server log contains no transport errors. The last confirmed target state was
+halted at PC `0x4200a796`, SP `0x4080f830`; test-owned debugger/server processes
+were stopped. The prepared and existing partition tables are identical, permitting
+an application-only update at `0x10000` while retaining the existing bootloader and
+partition table. The following continuation records that update.
+
+
+### Current-fixture continuation
+
+The current fixture application was programmed at `0x10000` over the board's
+native USB serial/JTAG interface using esptool 5.5.0 at 115200 baud. The existing
+bootloader and partition table were not programmed. All 163,488 application bytes
+were written and esptool reported a matching verification hash
+(`flash-application.log`, exit zero). The application binary SHA-256 is
+`a20d9a076fb9e5d80b58e6c3e804f4e4cac1d250b62420624e0a7e9561482fa8`.
+
+After programming, OpenOCD twice failed examination with an abstract-command
+busy timeout and aborted when GDB connected to the unexamined target. A serial
+reset alone did not resolve it. Resetting the RISC-V debug module's `dmactive`
+state through the existing OpenOCD DMI interface, then repeating examination,
+recovered access. These failed captures remain in `openocd-current.log` and
+`openocd-current-recovered.log`; recovery is in `openocd-current-dmreset.log`.
+The recovery also reported a main-watchdog core reset. A subsequently started
+normal server examined the core successfully, and its test log contains no
+`Error:` diagnostics (`openocd-current-tests.log`). This does not establish a
+universal recovery procedure or a cause for the earlier USB hub failures.
+
+Both complete application Flash sections matched the new ELF before and after
+the checks: 81,050 `.flash.text` bytes and 35,560 `.flash.rodata` bytes.
+Comparison manifests are `identity-current-comparison.json` and
+`identity-current-final-comparison.json`. As before, these are ordinary complete
+byte reads and local comparisons, without `qCRC`. The final comparison explicitly
+allowed the application to boot before halting it to initialize its Flash mappings.
+
+| Current-image check | Recorded outcome |
+|---|---|
+| F03 scalar editing | PASS; `current-editing.log` / `.exit`: exact four-byte ordinary writable `fixture_edit_scalar` at `0x408096e8`, initial integer 17; Review/Cancel unchanged; expression and signed-overflow inputs refused; single Apply and separate Read verification for 42, then explicit restoration and verification of 17. PC stayed `0x4200a794`. |
+| Stack and ordinary-RAM editing | PASS; same log: frame-zero anchor, explicit 32-byte Stack sample, caller marker, declared-not-verified bounds and stale resampling; four-byte buffer change/verification/restoration, with all 64 bytes restored and neighbors unchanged. |
+| Core backend, including reset/halt | PASS; `core-current.log` / `.exit`: repeated the core procedure against the current ELF/source, including decoded compressed instructions, locals, stepping, hardware break/watch and reconnect policy. Resume advanced the counter 95→103; leave-halted retained it. |
+| F05 CPU-register editing | PASS; `register-current.log` / `.exit`: T1 `t0`, 32 bits, Cancel, Apply/Verify zero→one, restoration/Verify one→zero; PC unchanged at reset entry `0x40000000`. |
+
+The scalar and RAM profiles are exact reviewed fixture preconditions, not inferred
+RAM authority or MMIO access. Every modified scalar, register and buffer value was
+explicitly verified restored. These runs close the fresh C6 F03 fixture gap; they
+do not qualify the unsupported native runtime-binding profile or establish
+complete three-board F07 acceptance.
+
+
+A private link-time instrumented repetition of the retained SDK DWARF query
+identified a failed temporary-construction reservation during semantic proof
+(`resource-probe.log`, `resource-trace.log`). The account had 131,144,669 bytes
+charged against its 134,217,728-byte ceiling; the next proof requested 7,307,384
+bytes. The captured call stack resolves to `proof` in `dwarf_semantics.c`.
+This diagnoses the observed resource rejection without attributing it to CU
+count, relaxing a limit or treating an incomplete inventory as complete.
+The diagnostic wrapper did not alter allocation decisions. SDK-wide DWARF
+capacity remains a limitation requiring separate sizing/optimization work.
+
+Final fresh debugger state was halted at PC `0x40804184`, SP `0x4080fed0`;
+a separate explicit read confirmed `fixture_edit_scalar` still held 17
+(`final-state.log`). The test-owned server was terminated and reaped.
+
+
+## Xtensa regression — ESP32-S3 setup, 2026-12-06
+
+This run exercises the shared debugging and inspection contracts on physical
+Xtensa LX7 hardware. The test setup is the previously recorded dual-core
+ESP32-S3 QFN56 rev0.2, native USB/JTAG serial `84:FC:E6:64:27:EC`.
+Results qualify this architecture/backend/firmware configuration; they do not
+establish every Xtensa implementation or device-specific peripheral behavior.
+Historical core/setup results and maintainer-reported editing results remain
+historical evidence, separate from the fresh checks below.
+
+The host uses Linux 7.3.6-arch1-2, Xtensa GDB 17.1_20260402 and Espressif
+OpenOCD 0.12.0-esp32-20260703 with its matching scripts. The existing
+`esp32s3.cfg` retains hardware-thread awareness. GDB exposes both CPU cores;
+these contexts are not identified as FreeRTOS tasks. The test-owned server
+binds localhost port 3337 with Tcl/telnet disabled and the exact probe selected.
+The frontend is based on `36465b0`, with the terminal-harness corrections recorded
+in the preceding RV32 section. No production code was changed for this run.
+
+The current shared fixture built with ESP-IDF v6.1. The programmed partition
+table was first read over USB and matched the new build exactly. Esptool 5.5.0
+then programmed only the 170,160-byte application at `0x10000` and verified its
+hash; the bootloader and partition table were not rewritten. ELF SHA-256:
+`294aac63d2b9c70f7d551fd69c8541454231db675abc7ba7fd63695d64767868`;
+application binary SHA-256:
+`4808dd92e8d3127f5aef3b0a62257fbb55629ad5e345d0ab88664bd7761f50b2`.
+Build, readback, programming and identity manifests are retained under
+`build/xtensa-validation-20261206/`.
+
+An initial stop at ROM entry (`0x40000400`, zero SP) preceded initialized Flash
+mappings, so its virtual dumps did not match and no regression test proceeded
+on that evidence. After deliberate boot and halt, all 69,230 `.flash.text` bytes
+and 38,376 `.flash.rodata` bytes matched the ELF. Both complete sections matched
+again after the tests (`identity-booted.json`, `identity-final.json`). These use
+ordinary byte dumps and local comparisons, without `qCRC`/`compare-sections`.
+The server log contains no `Error:` diagnostics.
+
+| Shared functionality on Xtensa | Recorded outcome |
+|---|---|
+| Core backend | PASS; `core.log` / `.exit`: source/disassembly, PC/register agreement, SRAM/Flash, explicit locals/aggregate reads, caller selection, source/instruction stepping, Step Out, hardware breakpoint/watchpoint, Continue/Pause, reset and both disconnect policies. Resume advanced the counter 10→18; leave-halted retained it. |
+| Setup restoration | PASS; `setup.log` / `.exit`: retained definitions, split/tab/Source identity, unresolved entries, no restored read authority, disabled-first restoration, hardware policy, retry/removal, running deferral and cancellation. |
+| Core UI, direct and isolated tmux | PASS; `core-tui.log`, `core-tmux.log` and exit records: connection review, Console consent, hardware breakpoint, instruction stepping, Memory, reset cancellation, resize and terminal cleanup. |
+| Setup UI, direct and isolated tmux | PASS; `setup-tui.log`, `setup-tmux.log` and exit records: review, acknowledgment, save/reopen and narrow/wide controls. |
+| Scalar editing | PASS; `editing.log` / `.exit`: four-byte integer `fixture_edit_scalar` at `0x3fc906ec`, Review/Cancel, expression/overflow rejection, single Apply and separate Read verification 17→42→17; PC unchanged at `0x42009260`. |
+| Stack inspection | PASS; same log: explicit 32-byte sample, frame-zero anchor across caller selection, caller marker, declared-not-verified bounds, inert navigation/refollow and stale resampling. |
+| Ordinary-RAM editing | PASS; same log: four-byte interior of the 64-byte buffer at `0x3fc90720`, Cancel, Apply/Verify `12345678`, explicit restoration/Verify `00000000`, all 64 bytes restored and neighboring bytes unchanged. |
+| CPU-register editing | PASS; `register.log` / `.exit`: discovered T1 `a4`, ID216, 32 bits; Cancel, Apply/Verify zero→one, restoration/Verify one→zero; PC unchanged at `0x40000400`. |
+| Offline ELF discovery/preparation | PASS; `symbols-elf.log` / `.exit`: exact counter and checkpoint searches, data and code prepared facts, zero MI/expression/target-read requests. The local Linux native runtime-binding profile remains unavailable on this setup. |
+
+The private inspection harness invokes existing production APIs with exact
+fixture-object profiles and the generated SRAM interval `0x3fc88000..0x3fcdb700`.
+The interval is a reviewed fixture precondition, not verified thread-stack bounds
+or automatic RAM authorization. Commands, environment, harness sources, identities
+and full logs are retained with the evidence. Writes retain explicit review,
+application and independent verification; no automatic rollback is used.
+
+Final fresh GDB inspection confirmed both cores halted at `0x40378e3a`,
+selected T1 SP `0x3fc96e20`, scalar value 17 and the edited buffer slice restored
+to zero (`final-state.log`). The owned server was terminated and reaped.
+No MMIO, RTOS task-awareness, LP-core or physical probe-removal qualification is
+claimed. These passing shared workflows do not establish complete F07 acceptance,
+an embedded native live-action profile or the outstanding ARM release matrix.
+The final fortified host baseline for the terminal-harness changes remains pending.
+
+
+The complete SDK DWARF discovery query returned `ResourceFailure`, separately
+from the successful ELF queries (`symbols-dwarf.log`). Its private diagnostic
+wrapper recorded a refused 7,307,384-byte semantic-proof reservation with
+129,091,791 bytes already charged to the 134,217,728-byte temporary-construction
+account (`resource-trace.log`). Thus the configured SDK-wide discovery capacity
+limitation also occurs with this Xtensa artifact; no limit was raised. The probe
+reported zero MI, expression or target-read requests and completed cleanup.
+Its successful diagnostic exit records an observed resource rejection, not a
+successful DWARF search or production-sizing acceptance.
+
+
+## ARM Cortex-M regression — STM32 setup, 2026-12-06
+
+The same shared debugging and inspection contracts were exercised on ARM
+Cortex-M4 using the NUCLEO-F446RE setup, onboard ST-LINK/V2.1 serial
+`066CFF495154787867161137`. Tools were ARM GCC 16.2.0, ARM GDB 18.1 and system
+OpenOCD 0.12.0-01004-g9ea7f3d64-dirty with matching scripts and the existing
+direct DAP/SWD configuration. Results qualify this tested architecture/backend
+configuration, not all Cortex-M implementations or STM32 peripherals.
+
+The current non-LED shared fixture built successfully and OpenOCD programmed,
+verified and reset it. ELF SHA-256:
+`63671158846406cff6f370e5898d2b3199d622e68e67994b537435b53b06ec47`.
+Complete readbacks of both file-backed LOAD segments matched the ELF before and
+after testing: 744 bytes at `0x08000000` and 112 initialized-data bytes at Flash
+load address `0x080002e8`. The fixture does not enable its optional PA5 LED path.
+Logs, exact commands, harness sources and identities are retained in
+`build/arm-validation-20261206/`; the frontend/test tree is the same as in the
+preceding RV32 and Xtensa runs.
+
+The first server command used the newer Espressif port-option spelling, which
+the system OpenOCD rejected before initialization. Its failed connection capture
+is retained; the corrected server uses `gdb_port 3337`, binds localhost, disables
+Tcl/telnet and selects the exact ST-LINK serial. No test proceeded before the
+subsequent complete image comparison passed. The test server log contains no
+`Error:` diagnostics.
+
+| Shared functionality on ARM Cortex-M | Recorded outcome |
+|---|---|
+| Core backend | PASS; `core.log` / `.exit`: source/disassembly, PC/register agreement, SRAM/Flash, explicit locals/aggregate reads, caller selection, source/instruction stepping, Step Out, hardware breakpoint/watchpoint, Continue/Pause, reset and both disconnect policies. Resume advanced the counter 691→699; leave-halted retained it. |
+| Setup backend | PASS; `setup-current.log` / `.exit`, including the ARM stepping/watchpoint/reconnect extension. The initial `setup.log` failed because the invocation omitted the documented `TB_SETUP_BOARD_STEP_LOCATION`; the corrected command supplies `fixture_cycle` and uses `&fixture_counter` for the changing RAM comparison. No assertion was weakened. |
+| Core UI, direct and isolated tmux | PASS; `core-tui.log`, `core-tmux.log` and exit records: reviewed connection, Console consent, hardware breakpoint, instruction step, Memory, reset cancellation, resize and terminal cleanup. |
+| Setup UI, direct and isolated tmux | PASS; `setup-tui.log`, `setup-tmux.log` and exit records: review, acknowledgment, save/reopen and compact/wide controls. |
+| Scalar editing | PASS; `editing.log` / `.exit`: four-byte integer at `0x2000002c`, Review/Cancel, invalid-expression/overflow rejection, single Apply and separate verification 17→42→17; PC unchanged at `0x08000234`. |
+| Stack inspection | PASS; same log: explicit 32-byte sample, frame-zero anchor across caller selection, caller marker, declared-not-verified bounds, inert navigation/refollow and stale resampling. |
+| Ordinary-RAM editing | PASS; same log: four-byte slice at `0x20000060`, Cancel, Apply/Verify `12345678`, explicit restoration/Verify `00000000`, complete 64-byte buffer restored and neighbors unchanged. |
+| CPU-register editing | PASS; `register.log` / `.exit`: discovered T1 `r4`, ID4, 32 bits; Cancel, Apply/Verify zero→one, restoration/Verify one→zero; PC unchanged at `0x080001c0`. |
+| Offline discovery/preparation | PASS; `symbols-elf.log`, `symbols-dwarf.log` and exit records: ELF counter/checkpoint searches and data/code prepared facts; DWARF discovery completed successfully on this small shared fixture. Zero MI/expression/target-read requests; no embedded native runtime binding was granted. |
+
+The private inspection harness uses the exact fixture object locations and
+linker SRAM interval `0x20000000..0x20020000`. This is reviewed fixture evidence,
+not verified thread-stack ownership or general RAM/MMIO authority. All tested
+writes were independently verified and restored. Final explicit reads confirmed
+scalar 17 and the buffer slice zero. Following deliberate boot/halt, OpenOCD
+reported PC `0x0800022a`, MSP `0x2001fff0`; GDB's cached registers after the monitor
+resume were not used as fresh execution evidence. The owned server was stopped
+and reaped. No new peripheral-width, physical unplug or fault-decoder acceptance
+is claimed by these shared regression checks.
+
+This completes the recorded shared physical regression pass on ARM Cortex-M,
+Xtensa and RV32 for this batch. It does not remove the large ESP-IDF DWARF
+construction-budget limitation, qualify embedded native live actions or establish
+complete F07/release acceptance. The final fortified host baseline and full
+analysis for the terminal-harness corrections remain pending.
+
+
+## Embedded DWARF discovery correction — 2026-12-06
+
+The preceding architecture regressions exposed real discovery failures in the
+retained Xtensa and RV32 ESP-IDF artifacts. Their earlier `ResourceFailure`
+results were not accepted as successful searches. The failure was excessive
+retained capacity: each scope kept a maximum-sized relationship/context workspace,
+even when its completed proof contained only a few records.
+
+Semantic construction now reuses one bounded graph/context workspace. Before a
+scope borrows a completed proof, its exact graph nodes and context anchors are
+copied into separately owned, compact storage. Copying remains bounded by 256
+steps and 64 KiB per service call. Scratch, retained proofs and concurrent copies
+are charged together; allocation failure or cancellation exposes no completed
+prefix and releases ownership through the existing bounded cleanup. Physical
+identities, relationships and validation requirements are unchanged.
+
+Removing that exhaustion exposed a second bottleneck: the worker sent a progress
+frame after nearly every metadata transition. Large inventories then reached the
+unchanged operation deadline. Intermediate advancement reports are now coalesced
+to the configured service cadence, capped at 5 ms. Start evidence still flushes
+before work begins; only advancing counters generate progress, and the parent
+continues enforcing queue, absolute-operation, stalled-progress and cancellation
+deadlines. Short custom watchdogs also cap the worker service slice at half the
+watchdog interval (minimum one nanosecond), keeping reporting within that bound.
+The default worker slice remains 5 ms. No resource ceiling or operation deadline
+was increased.
+
+The same retained, physically matched artifacts were searched offline through the
+production helper/browser pipeline with the default policies. Each exact DWARF
+query found `fixture_counter`, published a non-historical window with one match,
+and completed cleanup. All reported zero MI, expression and target-byte requests.
+These checks did not connect to a board or require one.
+
+| Architecture / retained test artifact | Recorded successful discovery | Instrumented construction peak |
+|---|---|---|
+| Xtensa / current ESP32-S3 shared SDK fixture | 6,489 catalog records; exact query completed in 49.60 s, then 33.99 s during measurement | 102,294,279 bytes, below the unchanged 134,217,728-byte ceiling |
+| RV32 / current ESP32-C6 shared SDK fixture | 6,612 catalog records; exact query completed in 50.89 s, then 35.19 s during measurement | 104,356,903 bytes, below the same ceiling |
+| ARM Cortex-M / current STM32 shared fixture | Exact DWARF query completed in 0.064 s | No separate peak measurement in this pass |
+
+These are observations on the recorded host, not latency guarantees, RSS limits
+or proof of adequate capacity for every SDK. Measurement instrumented the catalog
+without changing allocation decisions. Cache state and host load were not held
+constant between runs. The later short-watchdog safeguard leaves the default
+handshake slice unchanged; its added configurations were verified separately by
+the helper tests. Artifact SHA-256 identities are in the preceding physical
+sections; full logs, measured states and private diagnostic sources are retained
+under `build/dwarf-capacity-fix-20261206/`.
+
+Focused verification passed:
+
+- Semantic and native semantic tests, including cross-unit relationships,
+  physical distinctions, exact resource boundaries, allocation-failure injection,
+  cancellation at each transition and complete cleanup.
+- A maintained capacity regression adds 512 unrelated DIEs. It fails the previous
+  implementation's one-MiB peak assertion and passes with the correction at
+  936,416 owned bytes. Existing exact-boundary and cancellation checks also run
+  against the enlarged inventory.
+- ASan/UBSan with leak detection and fortified compilation for the semantic
+  ownership/copying paths.
+- DWARF catalog tests and native DWARF 4/5/type-unit catalogs.
+- Helper state/protocol/deadline/fault tests, including serialized service-slice
+  bounds for default and short watchdogs, real-GDB helper-failure isolation
+  and operation-dispatch tests.
+- Browser/model and mouse/custom/Vim terminal tests; native multi-consumer
+  publication, replacement/cancellation, resource exhaustion, helper death,
+  confirmed reap and exact reconstruction tests.
+- Focused clang-analyzer/bugprone analysis of all three changed production units with
+  LLVM 18.1.3, matching hosted CI, and local LLVM 23.1.5.
+
+The earlier failed resource and deadline captures remain historical evidence;
+the successful reruns close those observed SDK discovery failures. The physical
+shared-workflow results remain applicable: the correction changes offline metadata
+ownership and progress reporting, not target access, execution or editing policy.
+It grants no embedded native runtime-binding capability or new MMIO authority.
+Final fortified full-host tests, complete analysis and test-source compilation
+remain pending for the combined corrected tree, followed by maintainer acceptance.
+
+### ELF inspection cancellation regression — 2026-12-07
+
+The fortified host run at `6528f5a`, retained under
+`build/embedded-discovery-owner-20261206/`, completed 228 test commands: 227
+passed and `test-symbol-inspect` failed. Complete static analysis and fortified
+test-source compilation passed; recorded input hashes did not change during the
+run. This was an overall failure despite the three make-stage exit codes being
+zero: the individual inspection command exited with status 1.
+
+The failed assertion waited for an intermediate progress count of at least 40
+before cancelling validation of a tiny ELF file. Coalesced progress reporting can
+legitimately finish that validation before publishing the requested intermediate
+count. That scheduling assumption did not establish a decoding or cancellation
+failure.
+
+The inspection regression now interrupts the production validation operation at
+every successive 64-byte processing boundary through completion. Each unfinished
+operation must expose no payload or descriptor; retirement must release both
+control and decoder accounting while preserving the independently retained backing
+descriptor. The test separately cancels an admitted helper request before pumping
+it, requiring a cancelled result, complete retirement and no published prefix.
+Both paths run for ELF32/64 and both byte orders. Existing malformed/unsupported
+scope, restart, resource failure and retained-byte checks remain in place.
+
+Focused fortified compilation and the corrected inspection test passed; repeated
+runs and build logs are retained under
+`build/inspect-cancellation-fix-20261207/`. Only the test and this evidence record
+changed after the original run; production code and its passing analysis evidence
+remain unchanged.
+
+The fresh fortified host run at `5418d6a` subsequently passed all 228 test
+commands, complete static analysis and fortified compilation of all test sources.
+The recorded command was:
+
+```sh
+python3 build/private-validation/run.py --run build/embedded-discovery-owner-20261207
+```
+
+The run retains separate stage logs, command exit records and input hashes under
+that directory. All three stage exits were zero, no individual command failed,
+and input hashes remained unchanged during the run and subsequent review. The
+maintainer reported PASS; inspection of the retained records confirmed it. This
+closes the host regression failure above without replacing its original evidence.
+No connected board was required for these offline checks. Hosted CI and release
+acceptance remain separate from this local result.
+
+## v0.3.0 release preparation — 2026-12-07
+
+This minor release prepares the Native Symbol Engine, its offline workspace and
+qualified native consumers, together with the responsive layout and keyboard
+interaction corrections accumulated since v0.2.0. The version header identifies
+0.3.0; the changelog describes the cumulative release. Preparation does not imply
+publication or final release acceptance.
+
+### Revisions and carried verification
+
+| Scope | Relevant revision / evidence |
+|---|---|
+| Native main-image consumer integration | `ea4040f`; the F07 integration record above covers exact binding, native byte consumers, Source sets and guarded Console transitions |
+| Hosted Source-toggle regression correction | `36465b0`; the earlier failure and corrected original-row association remain recorded above; subsequent hosted success was maintainer-reported |
+| Shared physical regression harness corrections | `765c835`; fresh ARM/Cortex-M, Xtensa and RV32 records above retain firmware identities, versions, commands, failures, recovery and cleanup |
+| Large SDK metadata construction and progress reporting | `6528f5a`; measured successful retained SDK searches and focused ownership/failure verification above |
+| Deterministic ELF inspection cancellation regression | `5418d6a`; complete fresh fortified host run passed 228 commands, full analysis and test-source compilation |
+| Host evidence closeout | `8ea5012`; confirms unchanged inputs and preserves the preceding failed baseline |
+
+The full baseline predates only subsequent evidence/release documentation and the
+0.3.0 version identifier. It is not represented as a full rerun of release
+metadata. Package-specific build, CLI and terminal checks are recorded separately.
+
+### Requirements and release boundaries
+
+The fresh host baseline covers the existing native launch/attach, MI/parser,
+execution, code/data breakpoint, register, memory, variable, frame/thread,
+profile/setup, logging, remote-server, OpenOCD ownership and terminal suites.
+The physical records exercise the same applicable core, editing, persistence,
+reset/reconnect, direct-terminal and tmux workflows on all three architectures.
+Offline SDK discovery was repeated after its resource failure was corrected.
+These supply regression evidence for FR-01–31 within their documented capability
+profiles; they do not upgrade unsupported operations or replace human review.
+
+NFR-01/04/06/07/08/12 are supported by the fresh strict fortified build,
+protocol/failure/access-policy tests, recorded architecture results and retained
+reproduction inputs. NFR-02 remains a measured operating envelope, not a universal
+latency guarantee: SDK search timings and owned allocation peaks are recorded
+above. NFR-03 has lifecycle/fault-injection and focused sanitizer evidence;
+NFR-09 retains the documented ownership and subsystem boundaries. Automated
+terminal coverage supports NFR-05/10/11, while final human visual, accessibility
+and interaction acceptance remains outstanding. No unperformed visual check is
+reported as manual PASS.
+
+Supported native runtime binding is limited to the documented local Linux x86-64
+main executable, frontend-configured all-stop GDB and qualified kernel/storage
+contract. Offline ELF/DWARF support is independent of live binding. DSO/repeated
+load targeting, remote/embedded native binding, companion runtime association,
+TLS runtime actions, general expression evaluation, compressed/split DWARF and
+other deferred format/runtime profiles remain unsupported. Existing embedded GDB
+workflows remain available. Hardware results do not establish physical bus width,
+transaction counts, automatic MMIO permission, RTOS awareness or universal target
+support. See the individual architecture records for exact exclusions.
+
+### Distribution and acceptance
+
+The distribution consists of three separately uploaded files:
+
+- `the-bugger-v0.3.0-linux-x86_64.tar.gz`
+- `the-bugger-v0.3.0-source.tar.gz`
+- `SHA256SUMS`
+
+Build and archive checks, host/library details and final checksums are retained
+under `build/v030-release-evidence/`; distribution output is
+`build/dist/v0.3.0/`. Packaging verification and its outcomes are recorded below.
+The source archive and binary metadata identify corresponding sources; prepared
+local files are not published assets. GitHub's automatic source ZIP/tar snapshots
+are additional downloads and do not contain the packaged host executable.
+
+Current hosted CI for the complete release branch, final human visual review,
+maintainer merge/release acceptance and publication remain separate gates. No
+remote branch, tag, release or published asset is changed by local preparation.
+
+### Release artifact verification
+
+`make release` passed with a separate optimized C17 build using PIE, strong stack
+protection, `_FORTIFY_SOURCE=3`, full RELRO and immediate binding. The recorded
+host is Linux 7.3.6-arch1-2 x86-64, glibc 2.44 and GCC 16.2.1. The executable's
+highest required GLIBC symbol version is 2.38; direct runtime dependencies are
+`libncursesw.so.6`, `libelf.so.1`, `libjson-c.so.5` and `libc.so.6`. This is a build
+host and ABI record, not a compatibility claim for every Linux distribution.
+
+Archive inspection passed checksums, exact corresponding source contents,
+matching GPLv3/third-party notices, all 21 tutorial pages and their local links,
+binary/source version agreement and the corresponding source hash embedded in
+`BUILD-INFO.txt`. Private instructions, local evidence and generated build files
+are excluded. ELF inspection confirmed x86-64 PIE, non-executable stack and
+RELRO/now. Invalid executable paths, mismatched executable versions and invalid
+archive epochs were rejected.
+
+The source archive was extracted outside the repository and built with `make
+-j1`, exit 0; its executable reports `the-bugger 0.3.0`. Existing CLI, terminal,
+workspace and isolated real-tmux tests passed against the extracted packaged
+executable. These include launcher and keyboard flows, responsive layouts,
+mouse/drag/split controls, color/monochrome fallback, resize and signal/exit
+terminal restoration. They are automated PTY assertions, not human visual review.
+An initial terminal invocation used an old harness compiled for version 0.2.0;
+recompilation for 0.3.0 passed. Initial external tmux invocations lacked the
+harness's `build/` capture-output directory and failed when saving the capture;
+creating that directory allowed the unchanged test to pass. The failed logs
+remain retained alongside the corrected runs.
+
+Final archive regeneration includes this evidence record. Source content and
+archive integrity are rechecked afterward; the clean source build and packaged
+terminal results apply to unchanged code, with only release documentation added.
+The normal development executable is also rebuilt for 0.3.0. Full checksums,
+archive inventories, command arguments, environment and results are retained in
+`build/v030-release-evidence/`. Final hosted CI and maintainer visual/release
+acceptance remain outstanding; no publication is claimed.
+
+
+## Concurrent BUILD registration correction — 2026-12-07
+
+The maintainer supplied a failed Tests excerpt from the develop-to-main release
+PR after the earlier feature PR passed. `test-symbol-results-native` stopped at
+its 32-consumer outcome assertion. The local `develop` merge `01fde39` has the
+same tree as release preparation `bf95bad`; a source difference between those
+revisions does not explain the differing results. The supplied excerpt does not
+establish the complete hosted run's revision, environment or later test results.
+
+Repeated focused execution reproduced the failure locally. Added phase/pane
+correlation identified revised-scope pane 28 returning Stale instead of Success
+while the helper remained Ready. Private worker tracing then captured BUILD
+handle 81 registering before handle 80. The decoder correctly rejects reused or
+older handles; the parent had incorrectly allowed scheduling and transport timing
+to reorder two new registrations. This is a production dispatch defect, not a
+reason to accept stale results in the test.
+
+The parent now fences only the registration of successive root BUILD requests.
+A later BUILD waits for earlier builds' first advancing report, completed outcome,
+or confirmed retirement without dispatch. The first advancing BUILD step follows
+header validation and handle registration before filesystem access. Start-only
+reports do not release the fence. Remaining decoding can interleave, independent
+interactive operations remain runnable, and failure/cancellation cannot strand
+later registrations. Queue capacity, deadlines, process generation checks,
+nonreuse rules and publication validation remain unchanged. There is no retry.
+
+A maintained controlled-peer regression holds the first registration while an
+independent interactive operation completes, then requires the second build to
+start before the first successful build completes. Separate cases exercise a
+failed first registration and cancellation before progress. The regression fails
+against the previous helper and passes with the correction. The 32-pane test
+retains every assertion and adds phase, pane, actual/expected outcome and helper
+state diagnostics. Private traces, negative controls, focused builds, analyzer
+logs and scheduling repetitions are retained under
+`build/results-ci-fix-20261207/`.
+
+Focused fortified helper, native discovery and retained ELF inspection tests
+passed. The corrected native multi-consumer publication test passed twelve
+repetitions, six under normal scheduling and six restricted to one CPU; individual
+exits are retained in `fixed-repeats.json`. Focused clang-analyzer/bugprone checks passed for the changed
+production unit with CI LLVM 18.1.3 and local LLVM 23.1.5. Normal build and
+reference/diff checks accompany delivery. No physical target was accessed; the
+recorded architecture regression remains applicable to the unchanged target
+access and mutation paths.
+
+The earlier complete baseline and release-archive checks predate this production
+correction. A fresh full fortified baseline, complete analysis and test-source
+compilation remain required, followed by hosted CI. Previously prepared v0.3.0
+archives must be regenerated and checked from the corrected release tree before
+publication; their earlier checksums do not identify this fix. Final human visual
+and release acceptance remain separate gates.

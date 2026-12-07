@@ -41,6 +41,11 @@ bool test_terminal_find_scrollbar(const TestTerminal *term, bool thumb, int *x, 
 void test_terminal_expect_scrollbar(TestTerminal *term, bool thumb);
 void test_terminal_expect(TestTerminal *term, const char *text);
 void test_terminal_click(TestTerminal *term, const char *text);
+/* Explicit first-command 5A consent in tests; never approves ordinary input. */
+void test_terminal_console_authorize(TestTerminal *term, bool keyboard);
+/* Locate inline input by its pane header and Go/Send action, independent of draft/placeholder text. */
+bool test_terminal_input(const TestTerminal *term, const char *action, int *x, int *y);
+void test_terminal_click_input(TestTerminal *term, const char *action);
 /* Find only within the bounded popup and scroll its list when necessary. */
 void test_terminal_menu_click(TestTerminal *term, const char *title, const char *label);
 void test_terminal_dialog_click(TestTerminal *term, const char *title, const char *label);

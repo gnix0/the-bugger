@@ -19,6 +19,11 @@ This reference lists current factory controls. Saved keybindings can change conf
 |---|---|---|
 | F5 | Continue | Toolbar Continue; starts a loaded native program or resumes when valid. |
 | F6 | Pause / Halt | Toolbar Pause/Halt; needs a relevant active target. |
+| F1 | Interaction help | Workspace `?`; complete editable map in Config → Keybinds. |
+| F2 | Content / controls | Enter the corresponding pane body; return without losing row/scroll. |
+| Shift+F10 | Selected-row actions | Direct relevant menu from Content Focus; right-click selects a row and opens it too. |
+| F4 | Peek lower partner | Toggle temporary inspection; Escape restores layout/focus. |
+| Alt+1/2/3 | Peek logical lower column | Works for temporarily hidden columns; fixed terminal sequences. |
 | F10 | Step over | Toolbar Over; source/instruction mode follows the last selected code view. |
 | F11 | Step into | Toolbar Into; fresh stopped context required. |
 | Shift+F11 | Step out | Toolbar Out; returns from execution frame, not a loop. |
@@ -62,6 +67,10 @@ Execution function-key bindings work while an ordinary inline field or Vim Norma
 | Outside click on input/review modal | Does not dismiss or activate underlying controls. |
 | Field Left/Right, Home/End | Move cursor. |
 | Field Ctrl+A / Ctrl+E | Beginning/end in ordinary editing. |
+| Ctrl+B / Ctrl+F | Left/Right fallback: move the field cursor or navigate the focused view/control. |
+| Ctrl+P / Ctrl+N | Up/Down fallback: navigate controls, lists or focused content; not Console history. |
+| Field Meta+B / Meta+F | Previous word start / next word end in ordinary editing; usually Alt+B/F. |
+| Field Ctrl+K | Delete from cursor through end in ordinary editing. |
 | Field Backspace / Delete | Delete before/under cursor. |
 | Field Ctrl+U | Clear the line. |
 | Field Tab/Shift+Tab | Change focus, not literal indentation. |
@@ -70,12 +79,50 @@ Execution function-key bindings work while an ordinary inline field or Vim Norma
 | Bracketed paste | Stay in one field; normalize tabs/newlines to spaces; discard overflow beyond 255 characters; never submit. |
 | Keybind capture Escape / Delete | Cancel capture / clear binding to None. |
 
-Vim Normal field commands are `i/a/I/A`, `h/l`, `0/$`, `w/b/e`, `x` and `j/k` for control movement. Escape leaves Insert, then local input. Enter still submits the field operation. Counts/operators/`dd`/`D` and general Emacs/Readline compatibility are not implemented; see [Vim-like input](17-customization.md#vim-like-input).
+Ordinary field editing also applies in Vim Insert. Saved Ctrl assignments take
+precedence where the assigned action applies; pane-transfer assignments apply
+outside text fields.
+
+Vim Normal field commands are `i/a/I/A`, `h/l`, `0/$`, `w/b/e`, `x`, `dd` (clear
+field), `D` (delete through end) and `j/k` for control movement. A pending `d` is
+canceled by other input, focus changes or resizing. Escape leaves Insert, then
+local input. Enter still submits the field operation. Counts, general operators,
+undo/yank and full Emacs/Readline compatibility are not implemented; see
+[Vim-like input](17-customization.md#vim-like-input).
+
+## Keymap precedence and compatibility
+
+The audit retains existing execution keys, printable pane IDs/cycling, optional
+Vim movement and field controls. Newly assigned defaults occupy previously free
+F1, F2, F4 and Shift+F10 slots. Saved thirty-entry maps keep every old assignment;
+conflicting new defaults remain None. The complete map has 34 entries.
+
+Input priority is capture/paste and fixed cleanup, applicable configured Ctrl
+bindings, local menus/editing, pane movement and action dispatch. Ordinary fields
+and Vim Insert keep printable letters. Local menu accelerators yield to configured
+keys; optional Vim `h/j/k/l` can therefore hide a conflicting local hint while
+the action remains accessible through the menu. Ctrl+H may be Backspace, Ctrl+J
+line feed and Enter carriage return; those optional aliases apply outside fields.
+Ctrl+arrows uses terminal CSI modifier sequences and can be intercepted by the
+terminal/desktop. Use retained pane IDs/cycling plus F2 when those sequences are
+unavailable. Shift+F10 must arrive as the terminal's shifted function key; it can
+be reassigned if the environment reserves it. Alt peek is a toggle because key
+release is not a reliable terminal event. Terminal/multiplexer prefixes retain
+their normal forwarding requirements.
+
+Keyboard-only paths use existing controls: launcher/session form → Review →
+Start/Connect; pane header → F2 → row → Enter/Shift+F10; row menu → Pane controls
+→ Resize dividers → Tab/arrows/Enter; lower partner toggle or peek; field →
+Review/Apply → separate Verify; Console field → Enter; q/Ctrl+Q → lifecycle
+confirmation. The full map remains in Config and the compact help/menu hints
+provide discovery without a permanent wall of shortcuts. Peripherals
+remains an unimplemented view, not keyboard-accessibility omissions to emulate.
 
 ## View actions at a glance
 
 | View | Important controls | Full reference |
 |---|---|---|
+| Symbols | Options → Artifacts, explicit Search/Enter, Previous/Next, Details; `i` in content opens details when unassigned globally | [Offline Symbols](07-source_and_disassembly.md#offline-symbols-and-recorded-source) |
 | Source | Actions, Stopped, + File, file tabs/x, fullscreen Restore | [Code browsing](07-source_and_disassembly.md) |
 | Disassembly | Actions, Mixed, `<`/`>` explicit paging, ELF mapping indicator | [Code browsing](07-source_and_disassembly.md) |
 | Breakpoints | Manage; add/enable/disable/remove/condition/ignore/hardware policy/watchpoint/Refresh | [Breakpoints](08-breakpoints_and_watchpoints.md) |
@@ -88,6 +135,14 @@ Vim Normal field commands are `i/a/I/A`, `h/l`, `0/$`, `w/b/e`, `x` and `j/k` fo
 | Console | Command/Send, Save Log | [Console](15-console_and_logs.md) |
 | Setup | Save setup, unresolved/restoration information, GDB breakpoint review, eligible RAM evidence | [Persistence](16-profiles_and_saved_setups.md) |
 
+In Content Focus, row menus show the available local accelerators: commonly `r`
+Read/Refresh, `f` format/grouping, `e` edit, `i` cached details and `a` Memory access
+review. Source/Disassembly offer `b` breakpoint, `t` Run to Selected, `s` Return
+to Stop and `z` Source fullscreen where relevant. Registers and variable menus
+show their supported transfers explicitly. Configured keys take precedence; the
+menu hides a conflicting local hint. Fields keep their literal letters. An
+accelerator opens the same review/authorization flow as the corresponding action.
+
 Controls can be clipped in narrow panes or unavailable in the current state. Widen the pane or open its menu; read prerequisites before assuming a missing action is a new global shortcut.
 
 ## Indicators and visible states
@@ -97,7 +152,7 @@ Controls can be clipped in narrow panes or unavailable in the current state. Wid
 | Loaded / PID not started / Awaiting stop | Native ELF loaded without a stopped program. Console start or set a stop and Continue. |
 | Connected | Server connected; extended-remote may have no inferior. |
 | Running / Stopped | Execution state; context can still be loading after a transition. |
-| LIVE NATIVE / OPENOCD / REMOTE | Actual connection kind; demo/theme preview explicitly uses simulated data. |
+| Linux application / Embedded target - OpenOCD / Connect to GDB server | Actual connection kind; demo/theme preview explicitly uses simulated data. |
 | CONTENT FOCUS, `*` in pane header | Keyboard targets the view body. Escape/Tab returns to controls. |
 | `>` in code | Actual stopped execution location. |
 | `~` in code / inspected caller | Selected inspection frame differs from the actual stop. |

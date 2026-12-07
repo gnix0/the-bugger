@@ -624,17 +624,29 @@ const TbRegisterEdit_t *tb_registers_edit(const TbRegisters_t *r)
 }
 
 
+bool tb_registers_edit_available(const TbRegisters_t *r, size_t row)
+{
+    if (!r || row >= r->count)
+        return false;
+
+    const TbContextSnapshot_t *s = tb_context_snapshot(r->context);
+    const TbRegister_t        *v = tb_registers_row(r, row);
+
+    return !(r->edit_waiting || r->edit_object || r->edit_broken || r->waiting ||
+        tb_context_write_blocked(r->context) || tb_context_interlocked(r->context) ||
+        tb_gdb_pending(r->gdb) || !r->octets || tb_registers_stale(r) || s->selected.level != 0 || !v ||
+        !v->fresh || !v->available || v->truncated || !r->names_complete[row] || !r->canonical_ok[row] ||
+        !r->canonical_fresh[row]);
+}
+
+
 bool tb_registers_edit_begin(TbRegisters_t *r, size_t row)
 {
     /* Caller-frame writes may alter unwound stack storage rather than a live CPU register. */
     const TbContextSnapshot_t *s = tb_context_snapshot(r->context);
     const TbRegister_t        *v = tb_registers_row(r, row);
 
-    if (r->edit_waiting || r->edit_object || r->edit_broken || r->waiting ||
-        tb_context_write_blocked(r->context) || tb_context_interlocked(r->context) ||
-        tb_gdb_pending(r->gdb) || !r->octets || tb_registers_stale(r) || s->selected.level != 0 || !v ||
-        !v->fresh || !v->available || v->truncated || !r->names_complete[row] || !r->canonical_ok[row] ||
-        !r->canonical_fresh[row]) {
+    if (!v || !tb_registers_edit_available(r, row)) {
         (void)snprintf(r->edit.message, sizeof(r->edit.message),
                        "Use a fresh frame-0 CPU register on an idle stopped target; Refresh or reconnect.");
         ++r->revision;

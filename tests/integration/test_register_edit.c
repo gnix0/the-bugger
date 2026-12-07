@@ -158,6 +158,10 @@ static void close_session(TbGdb_t *gdb)
 static void normal(const char *peer)
 {
     TbGdb_t *gdb = start(peer);
+    uint64_t admission_revision = tb_registers_revision(registers);
+    CHECK(tb_registers_edit_available(registers, 0));
+    CHECK(!tb_registers_edit_available(registers, 999));
+    CHECK(tb_registers_revision(registers) == admission_revision && !tb_gdb_pending(gdb));
     CHECK(!tb_registers_edit_begin(registers, 2));
     CHECK(!tb_registers_edit_begin(registers, 3));
     CHECK(!tb_registers_edit_begin(registers, 999));
@@ -169,7 +173,11 @@ static void normal(const char *peer)
     CHECK(!tb_registers_edit_value(registers, ""));
     CHECK(tb_registers_edit_value(registers, "0x42"));
     tb_registers_edit_cancel(registers);
+    admission_revision = tb_registers_revision(registers);
+    CHECK(!tb_registers_edit_available(registers, 0));
+    CHECK(tb_registers_revision(registers) == admission_revision);
     idle(gdb);
+    CHECK(tb_registers_edit_available(registers, 0));
     command(gdb, "-register-edit-stats", NULL);
     CHECK(writes == 0);
 

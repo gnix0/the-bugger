@@ -24,6 +24,28 @@ static void reply(const char *token, const char *body)
     (void)fflush(stdout);
 }
 
+
+static void rejection_body(const char *mode)
+{
+    if (strcmp(mode, "reject-values") == 0) {
+        fputs("v=[", stdout);
+        for (unsigned i = 0; i < TB_MI_MAX_VALUES; ++i)
+            fputs(i ? ",\"\"" : "\"\"", stdout);
+        puts("]");
+        return;
+    }
+
+    char chunk[4096];
+    memset(chunk, 'x', sizeof(chunk));
+    for (unsigned i = 0; i < TB_MI_MAX_RECORD_BYTES / sizeof(chunk); ++i)
+        (void)fwrite(chunk, 1, sizeof(chunk), stdout);
+    if (strcmp(mode, "reject-malformed") == 0)
+        puts("\\q\"");
+    else if (strcmp(mode, "reject-truncated") != 0)
+        puts("\"");
+}
+
+
 static void quoted(const char *text)
 {
     (void)putchar('"');
@@ -81,10 +103,29 @@ int main(int argc, char *argv[])
         const char *prompt = "(gdb) \r\n";
         for (size_t i = 0; prompt[i] != '\0'; ++i) { (void)putchar(prompt[i]); (void)fflush(stdout); delay(1); }
     } else { puts("(gdb)"); (void)fflush(stdout); }
+    const char *trace_path = getenv("TB_FAKE_TRACE");
+    FILE *trace = NULL;
+    if (trace_path) {
+        int descriptor = open(trace_path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600);
+        if (descriptor < 0)
+            return 4;
+        trace = fdopen(descriptor, "w");
+        if (!trace) {
+            (void)close(descriptor);
+            return 4;
+        }
+    }
     char *line = NULL;
     size_t capacity = 0;
     char held[32] = {0};
     unsigned setup = 0;
+    unsigned native_case = 0;
+    unsigned native_next = 0;
+    bool native_exists[16] = {0};
+    bool native_enabled[16] = {0};
+    bool native_hardware[16] = {0};
+    unsigned native_ignore[16] = {0};
+    unsigned long long native_address[16] = {0};
     unsigned f01_case = 0, f01_inserts = 0, f01_enables = 0, f01_queries = 0, f01_ignore = 0;
     bool f01_exists = false, f01_enabled = false, f01_condition = false, f01_hardware = false;
     int selected_thread = 7, selected_frame = 0;
@@ -95,12 +136,136 @@ int main(int argc, char *argv[])
     unsigned data_mode = 0; bool data_watch = false;
     char data_expression[512] = {0}, data_type[64] = "hw watchpoint";
     while (getline(&line, &capacity, stdin) >= 0) {
+        if (trace && (fputs(line, trace) == EOF || fflush(trace) == EOF)) {
+            free(line);
+            (void)fclose(trace);
+            return 4;
+        }
         size_t digits = strspn(line, "0123456789");
         if (digits == 0 || digits >= sizeof held) { free(line); return 3; }
         char token[32];
         memcpy(token, line, digits); token[digits] = '\0';
         char *command = line + digits;
-        if (!strcmp(mode, "f01") && !strncmp(command, "-fcase ", 7)) {
+        if (strncmp(mode, "reject-", 7) == 0 &&
+            strcmp(command, "-file-list-exec-source-files\n") == 0) {
+            if (strcmp(mode, "reject-small") == 0 || strcmp(mode, "reject-consumed") == 0) {
+                (void)snprintf(held, sizeof(held), "%s", token);
+                reply(token, "^done,files=[]");
+            } else if (strcmp(mode, "reject-held") == 0 || strcmp(mode, "reject-pressure") == 0) {
+                if (!*held)
+                    (void)snprintf(held, sizeof(held), "%s", token);
+            } else {
+                if (strcmp(mode, "reject-async") == 0)
+                    fputs("*stopped,v=\"", stdout);
+                else if (strcmp(mode, "reject-unknown") == 0)
+                    fputs("999999^done,v=\"", stdout);
+                else
+                    (void)printf("%s^done,%s", token, strcmp(mode, "reject-values") == 0 ? "" : "v=\"");
+                if (strcmp(mode, "reject-pinned") == 0) {
+                    (void)snprintf(held, sizeof(held), "%s", token);
+                } else {
+                    rejection_body(mode);
+                    if (strcmp(mode, "reject-truncated") == 0) {
+                        (void)fflush(stdout);
+                        break;
+                    }
+                }
+            }
+        } else if (strcmp(mode, "reject-pressure") == 0 && strcmp(command, "-recovery-prefix\n") == 0) {
+            (void)printf("%s^done,v=\"", held);
+        } else if (strncmp(mode, "reject-", 7) == 0 && strcmp(command, "-release\n") == 0 && *held) {
+            if (strcmp(mode, "reject-held") == 0 || strcmp(mode, "reject-consumed") == 0)
+                (void)printf("%s^done,v=\"", held);
+            rejection_body(mode);
+            held[0] = 0;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-native-case ", 13)) {
+            native_case = (unsigned)strtoul(command + 13, NULL, 10);
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-native-stop", 12)) {
+            puts("*stopped,reason=\"breakpoint-hit\",thread-id=\"7\",stopped-threads=\"all\"");
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-insert ", 14)) {
+            const char *address = strchr(command, '*');
+            if (!address || !strstr(command, "-d ") || native_next >= 16) {
+                reply(token, "^error,msg=\"invalid native insertion\"");
+                continue;
+            }
+            unsigned index = native_next++;
+            native_exists[index] = true;
+            native_address[index] = strtoull(address + 1, NULL, 0);
+            native_hardware[index] = strstr(command, "-h ") != NULL;
+            if (native_case == 3)
+                reply(token, "^done");
+            else
+                (void)printf("%s^done,bkpt={number=\"%u\"}\n", token, index + 1);
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-after ", 13)) {
+            unsigned id, ignore;
+            if (sscanf(command + 13, "%u %u", &id, &ignore) != 2 || !id || id > 16) {
+                reply(token, "^error,msg=\"invalid ignore\"");
+                continue;
+            }
+            native_ignore[id - 1] = ignore;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-enable ", 14)) {
+            unsigned id = (unsigned)strtoul(command + 14, NULL, 10);
+            if (!id || id > 16) {
+                reply(token, "^error,msg=\"invalid enable\"");
+                continue;
+            }
+            native_enabled[id - 1] = true;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-disable ", 15)) {
+            unsigned id = (unsigned)strtoul(command + 15, NULL, 10);
+            if (!id || id > 16) {
+                reply(token, "^error,msg=\"invalid disable\"");
+                continue;
+            }
+            native_enabled[id - 1] = false;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-break-delete ", 14)) {
+            unsigned id = (unsigned)strtoul(command + 14, NULL, 10);
+            if (!id || id > 16 || native_case == 1) {
+                reply(token, "^error,msg=\"retirement refused\"");
+                continue;
+            }
+            native_exists[id - 1] = false;
+            reply(token, "^done");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-data-disassemble ", 18)) {
+            if (native_case == 5 || native_case == 6) {
+                reply(token, native_case == 5
+                    ? "^done,asm_insns=[{address=\"0x1010\",opcodes=\"90\",inst=\"nop\"}]"
+                    : "^done,asm_insns=[{address=\"0x1000\",opcodes=\"9z\",inst=\"nop\"}]");
+                continue;
+            }
+            reply(token, "^done,asm_insns=[{address=\"0x1000\",func-name=\"native\",offset=\"0\","
+                "opcodes=\"90\",inst=\"nop\"},{address=\"0x1001\",func-name=\"native\",offset=\"1\","
+                "opcodes=\"90\",inst=\"nop\"}]");
+        } else if (!strcmp(mode, "se15") && !strncmp(command, "-exec-continue", 14)) {
+            puts("*running,thread-id=\"all\"");
+            reply(token, "^running");
+        } else if (!strcmp(mode, "se15") && !strcmp(command, "-break-list\n")) {
+            if (native_case == 4) {
+                reply(token, "^done,BreakpointTable={nr_rows=\"1\",body=[]}");
+                continue;
+            }
+            unsigned count = 1;
+            for (size_t i = 0; i < 16; ++i)
+                count += native_exists[i];
+            (void)printf("%s^done,BreakpointTable={nr_rows=\"%u\",body=["
+                "bkpt={number=\"900\",type=\"breakpoint\",disp=\"keep\",enabled=\"y\","
+                "addr=\"0x3000\",original-location=\"unrelated\",times=\"0\"}", token, count);
+            for (size_t i = 0; i < 16; ++i) {
+                if (!native_exists[i])
+                    continue;
+                (void)printf(",bkpt={number=\"%zu\",type=\"%s\",disp=\"keep\",enabled=\"%s\","
+                    "addr=\"0x%llx\",original-location=\"*0x%llx\",times=\"0\",ignore=\"%u\"}",
+                    i + 1, native_hardware[i] ? "hw breakpoint" : "breakpoint",
+                    native_enabled[i] ? "y" : "n", native_address[i],
+                    native_case == 2 ? 0xdeadULL : native_address[i], native_ignore[i]);
+            }
+            puts("]}");
+        } else if (!strcmp(mode, "f01") && !strncmp(command, "-fcase ", 7)) {
             f01_case = (unsigned)strtoul(command + 7 + (command[7] == '"'), NULL, 10);
             if (f01_case == 9) { f01_exists = true; }
             if (f01_case == 11) { f01_exists = false; }
@@ -563,6 +728,10 @@ int main(int argc, char *argv[])
             if (code_bad_reply) {
                 if (code_bad_reply == 1) { reply(token, "^done,asm_insns=\"invalid\""); }
                 else if (code_bad_reply == 2) { reply(token, "^done,asm_insns=[]"); }
+                else if (code_bad_reply == 4) {
+                    (void)printf("%s^done,v=\"", token);
+                    rejection_body("reject-bytes");
+                }
                 else { reply(token, "^done,asm_insns=[{address=\"0x6000\",inst=\"nop\"},{address=\"invalid\",inst=\"nop\"}]"); }
                 code_bad_reply = 0;
             } else if (code_page_error) {
@@ -659,7 +828,10 @@ int main(int argc, char *argv[])
             register_stop_held = false; reply(token, "^done");
             puts("*stopped,reason=\"breakpoint-hit\",thread-id=\"1\"");
         } else if (strcmp(command, "-stop\n") == 0) {
-            reply(token, "^done"); puts("*stopped,reason=\"breakpoint-hit\",thread-id=\"1\"");
+            reply(token, "^done");
+            if (strcmp(mode, "bp-stop-delayed") == 0)
+                delay(20);
+            puts("*stopped,reason=\"breakpoint-hit\",thread-id=\"1\"");
         } else if (strcmp(command, "-run\n") == 0) {
             reply(token, "^running"); puts("*running,thread-id=\"all\"");
             puts("*running,thread-id=\"all\"");
@@ -715,6 +887,10 @@ int main(int argc, char *argv[])
             (void)printf("%s^done,bytes=\"%zu\"\n", token, bytes);
         } else { reply(token, "^done"); }
         (void)fflush(stdout);
+    }
+    if (trace && fclose(trace) == EOF) {
+        free(line);
+        return 4;
     }
     free(line);
     return 0;

@@ -88,7 +88,11 @@ static void mouse_at(TestTerminal *term, int button, int x, int y, bool release)
 
 static void horizontal_drag(TestTerminal *term, const char *footer, int right, bool to_end)
 {
-    int x, y; CHECK(test_terminal_find(term, footer, &x, &y)); y -= 2;
+    int x, y; CHECK(test_terminal_find(term, footer, &x, &y));
+    if (strcmp(footer, "Send") == 0) {
+        CHECK(test_terminal_input(term, footer, &x, &y));
+    }
+    y -= 2;
     for (int column = x; column < right; ++column) {
         CHECK(!test_terminal_scroll_cell(term, y + 1, column, true));
         CHECK(!test_terminal_scroll_cell(term, y + 1, column, false));
@@ -101,6 +105,11 @@ static void horizontal_drag(TestTerminal *term, const char *footer, int right, b
             last = column;
             if (thumb_cell && thumb < 0) { thumb = column; }
         }
+    }
+    if (first < 0 || last - first <= 8 || thumb < 0) {
+        fprintf(stderr, "Missing horizontal track for %s at row %d, columns %d..%d\n", footer, y, x, right);
+        for (int row = 0; row < term->rows; ++row)
+            fprintf(stderr, "%s\n", term->cells[row]);
     }
     CHECK(first >= 0 && last - first > 8 && thumb >= 0);
     mouse_at(term, 0, thumb, y, false);
@@ -133,15 +142,15 @@ static void scrolling(TestTerminal *term)
     test_terminal_expect(term, "CODE_FIND_MARKER");
     horizontal_drag(term, "Actions", 46, false);
     test_terminal_lower(term, 2, true);
-    test_terminal_click(term, "Command"); test_terminal_expect(term, "LIVE | GDB / program log");
+    test_terminal_click_input(term, "Send"); test_terminal_expect(term, "LIVE | GDB / program log");
     input(term, "echo HORIZONTAL_BEGIN_abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_HORIZONTAL_END\\n");
     test_terminal_expect(term, "HORIZONTAL_BEGIN");
     CHECK(!test_terminal_find(term, "HORIZONTAL_END", NULL, NULL));
-    horizontal_drag(term, "Command", term->cols - 1, true);
+    horizontal_drag(term, "Send", term->cols - 1, true);
     test_terminal_expect(term, "HORIZONTAL_END");
     CHECK(!test_terminal_find(term, "HORIZONTAL_BEGIN", NULL, NULL));
     test_terminal_expect(term, "volatile int code_counter");
-    horizontal_drag(term, "Command", term->cols - 1, false);
+    horizontal_drag(term, "Send", term->cols - 1, false);
     test_terminal_expect(term, "HORIZONTAL_BEGIN");
     CHECK(assembly_pc(term) == pc);
     test_terminal_resize(term, 60, 200);
@@ -162,7 +171,7 @@ static void scrolling(TestTerminal *term)
 static void instruction_margin(TestTerminal *term)
 {
     test_terminal_click(term, "Disassembly");
-    test_terminal_expect(term, "instruction stepping");
+    test_terminal_expect(term, "Disassembly [step]");
     int tab_x, tab_y; CHECK(test_terminal_find(term, "Disassembly", &tab_x, &tab_y));
     int footer = -1;
     for (int row = tab_y + 3; row < term->rows - 2; ++row) {
@@ -330,7 +339,7 @@ static void direct_start(const char *binary, const char *fixture)
      * Other inspectors may correctly report stale/unread register data;
      * searching the entire workspace for STALE confuses their lifecycles. */
     test_terminal_lower(&term, 2, true);
-    test_terminal_click(&term, "Command"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start"); test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "LIVE | C/C++ | code.c");
     test_terminal_expect(&term, "LIVE | assembly: selected frame | code.c");
     test_terminal_expect(&term, "ELF:native");
@@ -352,7 +361,7 @@ static void wheel_up_listing(const char *binary, const char *fixture)
     test_terminal_click(&term, "Review session"); test_terminal_click(&term, "Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_lower(&term, 2, true);
-    test_terminal_click(&term, "Command"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start"); test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "LIVE | assembly: selected frame | session.c");
     test_terminal_expect(&term, "ELF:native");
     unsigned long long pc = assembly_pc(&term); CHECK(pc);
@@ -423,27 +432,27 @@ int main(int argc, char *argv[])
     test_terminal_expect(&term, "#define _POSIX_C_SOURCE");
     CHECK(assembly_pc(&term) == 0); /* Browsing a loaded ELF invents no PC. */
     test_terminal_lower(&term, 2, true);
-    test_terminal_click(&term, "Command"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start");
+    test_terminal_click_input(&term, "Send"); test_terminal_expect(&term, "LIVE | GDB / program log"); input(&term, "start"); test_terminal_console_authorize(&term, false);
     long long first_stop = now() + 5000;
     while (!source_pc_line(&term) && now() < first_stop) { test_terminal_pump(&term, 50); }
     CHECK(source_pc_line(&term) == 13 || source_pc_line(&term) == 14);
     test_terminal_click(&term, "Source"); /* Leave inline editing before a step binding. */
     if (source_pc_line(&term) == 13) { test_terminal_send(&term, "\033[21~"); }
     source_pc(&term, "code_counter = 1");
-    test_terminal_expect(&term, "source stepping");
+    test_terminal_expect(&term, "Source [step]");
     int source_x, source_y; CHECK(test_terminal_find(&term, "Source", &source_x, &source_y));
     unsigned long long before_focus = assembly_pc(&term); CHECK(before_focus);
     mouse_at(&term, 0, source_x + 12, source_y + 3, false);
     mouse_at(&term, 0, source_x + 12, source_y + 3, true);
     test_terminal_expect(&term, "CONTENT FOCUS");
-    test_terminal_send(&term, "\033[1;5C"); test_terminal_expect(&term, "instruction stepping");
+    test_terminal_send(&term, "\033[1;5C"); test_terminal_expect(&term, "Disassembly [step]");
     CHECK(assembly_pc(&term) == before_focus);
-    test_terminal_send(&term, "\033[1;5D"); test_terminal_expect(&term, "source stepping");
+    test_terminal_send(&term, "\033[1;5D"); test_terminal_expect(&term, "Source [step]");
     CHECK(assembly_pc(&term) == before_focus);
     test_terminal_send(&term, "\033");
     test_terminal_send(&term, "\033[21~"); source_pc(&term, "code_counter += 2");
-    test_terminal_click(&term, "Disassembly"); test_terminal_expect(&term, "instruction stepping");
-    test_terminal_click(&term, "Locals"); test_terminal_expect(&term, "instruction stepping");
+    test_terminal_click(&term, "Disassembly"); test_terminal_expect(&term, "Disassembly [step]");
+    test_terminal_click(&term, "Locals"); test_terminal_expect(&term, "Disassembly [step]");
     unsigned long long pc = assembly_pc(&term); CHECK(pc != 0);
     char previous_pc[32]; (void)snprintf(previous_pc, sizeof previous_pc, "%llx", pc);
     test_terminal_send(&term, "\033[21~");
@@ -453,8 +462,8 @@ int main(int argc, char *argv[])
     test_terminal_expect(&term, previous_pc);
     int previous_x, previous_y; CHECK(test_terminal_find(&term, previous_pc, &previous_x, &previous_y));
     CHECK(previous_x >= 45 && previous_x < 95); /* Prior instruction remains in the assembly pane. */
-    test_terminal_expect(&term, "instruction stepping");
-    test_terminal_click(&term, "Source"); test_terminal_expect(&term, "source stepping");
+    test_terminal_expect(&term, "Disassembly [step]");
+    test_terminal_click(&term, "Source"); test_terminal_expect(&term, "Source [step]");
     actions(&term, true); test_terminal_click(&term, "Find in current file"); input(&term, "CODE_FIND_MARKER");
     test_terminal_expect(&term, "Browsing source line 14");
     actions(&term, true); test_terminal_click(&term, "Go to line"); input(&term, "1");

@@ -249,8 +249,8 @@ int main(int argc, char **argv)
     test_terminal_click(&term, "Start native");
     test_terminal_expect(&term, "LIVE | Loaded");
     test_terminal_lower(&term, 2, true);
-    test_terminal_click(&term, "Command");
-    test_terminal_send(&term, "start\r");
+    test_terminal_click_input(&term, "Send");
+    test_terminal_send(&term, "start\r"); test_terminal_console_authorize(&term, false);
     test_terminal_expect(&term, "LIVE | assembly: selected frame");
     column_pairs();
     pane_track_insets();

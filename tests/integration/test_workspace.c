@@ -112,7 +112,8 @@ static void lower_columns(const char *binary)
     test_terminal_expect(&term, "HEX bytes / ASCII");
     test_terminal_resize(&term, 44, 140);
     test_terminal_expect(&term, "main.c | Cortex-M4F sample");
-    CHECK(test_terminal_find(&term, "Memory", &x, &y) && y == memory_y - 3);
+    CHECK(test_terminal_find(&term, "Memory", &x, &y));
+    CHECK(abs((y - source_y - 1) - (term.rows - 3 - y)) <= 1);
     test_terminal_click(&term, "Close Session");
     test_terminal_expect(&term, "Start a debugging session");
     test_terminal_send(&term, "\r\t\t\t\t\t\r");
@@ -165,9 +166,65 @@ static void tab_focus(const char *binary, const char *type, bool monochrome)
     test_terminal_stop(&term, 0);
 }
 
+static void responsive_navigation(const char *binary, bool monochrome)
+{
+    TestTerminal term;
+    start(&term, binary, "xterm-256color", monochrome);
+    const int widths[] = {140, 100, 80, 100, 140};
+    for (int trial = 0; trial < 5; ++trial) {
+        for (int rows = 20; rows <= 44; rows += 24) {
+            test_terminal_resize(&term, rows, widths[trial]);
+            test_terminal_expect(&term, "DEMO | Paused");
+            int columns = widths[trial] == 140 ? 3 : widths[trial] == 100 ? 2 : 1;
+            for (int selected = 0; selected < 3; ++selected) {
+                char key[2] = {(char)('1' + selected), 0};
+                test_terminal_send(&term, key);
+                for (int i = 0; i < 20; ++i) { test_terminal_pump(&term, 5); }
+                int docks = 0;
+                const char *at = term.cells[rows - 4];
+                while ((at = strstr(at, "^ ...")) != NULL) { ++docks; at += 5; }
+                if (docks != columns) {
+                    fprintf(stderr, "Dock mismatch: %dx%d, selected %d, got %d expected %d\n",
+                            term.cols, term.rows, selected, docks, columns);
+                    for (int row = 0; row < term.rows; ++row)
+                        fprintf(stderr, "%s\n", term.cells[row]);
+                }
+                CHECK(docks == columns);
+                if (columns == 3) {
+                    CHECK(!test_terminal_find(&term, "1. Source", NULL, NULL));
+                    continue;
+                }
+                int x, y;
+                CHECK(test_terminal_find(&term, "1. Source", &x, &y));
+                CHECK(strstr(term.cells[y], "2. Disassembly") && strstr(term.cells[y], "3. Registers"));
+                CHECK(!strstr(term.cells[y], "Memory") && !strstr(term.cells[y], "Locals") &&
+                      !strstr(term.cells[y], "Console"));
+                int width = (term.cols - 4) / 3;
+                int left = 1 + (term.cols - 2 - (3 * width + 2)) / 2;
+                int active = left + selected * (width + 1);
+                int other = left + ((selected + 1) % 3) * (width + 1);
+                CHECK(monochrome ? term.inverse[y][active] && !term.inverse[y][other] :
+                      term.backgrounds[y][active] != term.backgrounds[y][other]);
+                for (int cell = active; cell < active + width; ++cell) {
+                    CHECK(term.inverse[y][cell] == term.inverse[y][active]);
+                    CHECK(term.backgrounds[y][cell] == term.backgrounds[y][active]);
+                }
+                /* Padding is part of the selector, including its far edge. */
+                click_at(&term, active + width - 1, y);
+                const char *headers[] = {"> Source", "> Disassembly", "> Registers"};
+                test_terminal_expect(&term, headers[selected]);
+            }
+        }
+    }
+    test_terminal_stop(&term, 0);
+}
+
+
 int main(int argc, char *argv[])
 {
     CHECK(argc == 2);
+    responsive_navigation(argv[1], false);
+    responsive_navigation(argv[1], true);
     lower_columns(argv[1]);
     tab_focus(argv[1], "xterm-direct", false);
     tab_focus(argv[1], "xterm-256color", false);
@@ -211,7 +268,6 @@ int main(int argc, char *argv[])
     /* All seven pane headers remain available above/within the overlays. */
     CHECK(count_text(&term, "...") == 4);
     CHECK(test_terminal_find(&term, "...", &x, &y));
-    int original_menu = x;
     /* Newly split pane occupies the remaining half, ending at old outer gutter. */
     int new_menu = old_menu + 5;
     menu_at(&term, new_menu, y);
@@ -244,6 +300,12 @@ int main(int argc, char *argv[])
     test_terminal_expect(&term, "Disassembly");
     CHECK(count_text(&term, "...") == 5);
 
+    /* Major resizing redistributes both the columns and retained split ratios. */
+    CHECK(test_terminal_find(&term, "...", &x, &y));
+    const char *right_menu = strstr(term.cells[y] + x + 3, "...");
+    CHECK(right_menu);
+    new_menu = (int)(right_menu - term.cells[y]);
+
     /* Find the internal lower pane's menu by its shared x and later y. */
     int lower_y = -1;
     for (int row = y + 1; row < term.rows - 2; ++row) {
@@ -259,7 +321,7 @@ int main(int argc, char *argv[])
     test_terminal_expect(&term, "Split pane closed");
     CHECK(count_text(&term, "...") == 3);
     CHECK(test_terminal_find(&term, "...", &x, &y));
-    CHECK(x == old_menu + 5 && x > original_menu);
+    CHECK(x == new_menu);
 
     /* Add/switch/close a tab while retaining the Source tab and its state. */
     test_terminal_click(&term, "...");
@@ -273,22 +335,25 @@ int main(int argc, char *argv[])
     test_terminal_expect(&term, "main.c | Cortex-M4F sample");
 
     /* Keyboard-only mode selects a real divider and moves it one cell. */
+    int before_keyboard = x;
     menu_at(&term, x, y);
     test_terminal_click(&term, "Resize dividers");
     test_terminal_expect(&term, "Resize: Tab selects divider");
     test_terminal_send(&term, "\033OC\r");
     test_terminal_expect(&term, "Divider resizing finished.");
     CHECK(test_terminal_find(&term, "...", &x, &y));
-    CHECK(x == old_menu + 6);
+    CHECK(x == before_keyboard + 1);
     mouse(&term, 0, x + 5, y + 2, false);
     test_terminal_expect(&term, "Dragging divider");
     test_terminal_resize(&term, 24, 80);
-    test_terminal_expect(&term, "1 Source");
+    test_terminal_expect(&term, "1. Source");
     mouse(&term, 0, 20, 10, true); /* release after resize must not continue old drag */
     test_terminal_resize(&term, 44, 140);
     test_terminal_expect(&term, "Source");
     CHECK(test_terminal_find(&term, "...", &x, &y));
-    CHECK(x == old_menu + 6);
+    const char *next_menu = strstr(term.cells[y] + x + 3, "...");
+    CHECK(next_menu);
+    CHECK(abs((x + 4) - ((int)(next_menu - term.cells[y]) - x - 1)) <= 1);
     menu_at(&term, x, y);
     test_terminal_click(&term, "Close split pane");
     test_terminal_expect(&term, "Only nested split panes can close");
@@ -306,7 +371,7 @@ int main(int argc, char *argv[])
     start(&term, argv[1], "xterm-256color", false);
     test_terminal_click(&term, "0800043A");
     test_terminal_resize(&term, 20, 80);
-    test_terminal_expect(&term, "2 Asm");
+    test_terminal_expect(&term, "2. Disassembly");
     test_terminal_click(&term, "Disassembly");
     test_terminal_click(&term, "08000434"); /* Last visible row with the top margin. */
     test_terminal_send(&term, "\033OB\033OB\033OB");
@@ -350,7 +415,7 @@ int main(int argc, char *argv[])
 
     start(&term, argv[1], "vt100", true);
     /* Tab into Source menu, choose actions, then keyboard split below. */
-    for (int i = 0; i < 11; ++i) { test_terminal_send(&term, "\t"); }
+    for (int i = 0; i < 12; ++i) { test_terminal_send(&term, "\t"); }
     test_terminal_send(&term, "\r");
     test_terminal_expect(&term, "SHOW VIEW (DEMO)");
     for (int i = 0; i < 13; ++i) { test_terminal_send(&term, "\t"); }

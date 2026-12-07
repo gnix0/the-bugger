@@ -1,6 +1,8 @@
 #ifndef THE_BUGGER_SESSION_H
 #define THE_BUGGER_SESSION_H
 
+#include "symbol/runtime.h"
+#include "symbol/native_image.h"
 #include "gdb/controller.h"
 #include "model/context.h"
 #include "model/code.h"
@@ -117,7 +119,13 @@ typedef enum {
 } TbStep_e;
 
 bool tb_session_step(TbSession_t *native, TbStep_e step, bool instruction);
+/* Exact already-approved programmatic Console operation. Interactive callers
+ * open review, then approve/cancel separately; every path uses shared 5A. */
 bool tb_session_console(TbSession_t *native, const char *command);
+bool tb_session_console_review(TbSession_t *session, const char *command);
+bool tb_session_console_approve(TbSession_t *session, uint64_t identity);
+void tb_session_console_cancel(TbSession_t *session);
+TbGdbConsoleView_t tb_session_console_view(const TbSession_t *session);
 
 /* Metadata-only review of the documented physically validated MMIO setup.
  * These functions perform no hardware requests. Confirmation is the user's
@@ -141,6 +149,15 @@ int tb_session_timeout(const TbSession_t *native, int maximum_ms);
 TbSessionState_e tb_session_state(const TbSession_t *native);
 const char *tb_session_state_name(const TbSession_t *native);
 const char *tb_session_message(const TbSession_t *native);
+/* Current metadata revocation stamp for qualified native-symbol adapters. No
+ * instance is selected here: the adapter independently establishes that exact
+ * instance and its artifact/section mapping proofs. Session/image changes and
+ * execution/context transitions invalidate captured dispatches. This performs
+ * no filesystem access, debugger request, runtime resolution or authorization. */
+bool tb_session_symbol_runtime_context(const TbSession_t *session, TbSymbolRuntimeContext_t *context);
+/* Native Linux x86-64 metadata profile only. Reports current process qualification;
+ * never selects an artifact/instance, resolves a location or authorizes access. */
+bool tb_session_symbol_native_context(const TbSession_t *session, TbSymbolNativeContext_t *context);
 uint64_t tb_session_revision(const TbSession_t *native);
 size_t tb_session_log_count(const TbSession_t *native);
 const char *tb_session_log_line(const TbSession_t *native, size_t row);

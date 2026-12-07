@@ -3,6 +3,7 @@
 #include "model/images.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +23,10 @@ typedef enum {
     BREAK_RESTORE_VERIFY,
     BREAK_RESTORE_ENABLE,
     BREAK_RESTORE_RECONCILE,
-    BREAK_INTENT_RECONCILE
+    BREAK_INTENT_RECONCILE,
+    BREAK_NATIVE_MUTATE,
+    BREAK_NATIVE_LIST,
+    BREAK_NATIVE_CONTINUE
 } BreakJob_e;
 
 enum { BREAK_COOKIE = 8100 };
@@ -59,7 +63,60 @@ typedef struct {
     TbSetupBreak_t         definition;
 } RestoredBreak_t;
 
+typedef enum {
+    NATIVE_IDLE,
+    NATIVE_BASELINE,
+    NATIVE_INSERT,
+    NATIVE_IGNORE,
+    NATIVE_MODIFY_LIST,
+    NATIVE_DISABLE,
+    NATIVE_VERIFY_DISABLED,
+    NATIVE_ENABLE,
+    NATIVE_VERIFY_ENABLED,
+    NATIVE_RETIRE_LIST,
+    NATIVE_DELETE,
+    NATIVE_VERIFY_DELETED,
+    NATIVE_CONTINUE
+} NativeStep_e;
+
+typedef struct {
+    TbNativeBreakView_t      view;
+    TbSymbolPreparedFact_t  *fact;
+    TbSymbolRuntimeImages_t *images;
+    TbSymbolRuntimeBinding_t binding;
+    NativeStep_e             step;
+    uint64_t                 session;
+    bool                     retire;
+    bool                     configured;
+    unsigned                 prior_ignore;
+    char                     literal[32];
+} NativeMember_t;
+
+typedef struct {
+    uint64_t                identity;
+    TbSymbolPreparedFact_t *source;
+    uint64_t                requested_line;
+    char                    thread[32];
+    bool                    running;
+} NativeGroup_t;
+
+typedef struct {
+    TbSymbolBudget_t *account;
+    NativeMember_t    members[TB_BREAK_ROWS];
+    NativeGroup_t     groups[TB_BREAK_NATIVE_SETS];
+    size_t            active;
+} NativeState_t;
+
+typedef struct {
+    NativeState_t         *state;
+    TbNativeBreakAdapter_t adapter;
+    uint64_t               serial;
+    uint64_t               revision;
+    bool                   fenced;
+    bool                   uncertain;
+} NativeBookkeeping_t;
 struct tb_breakpoints {
+    NativeBookkeeping_t  native;
     TbGdb_t             *gdb;
     pid_t                native_pid;
     TbBreakpoint_t       rows[TB_BREAK_ROWS];
@@ -125,6 +182,29 @@ static void remember_baseline(TbBreakpoints_t *b);
 static void forget_configured(TbBreakpoints_t *b, uint64_t identity);
 static void parse_listing(TbBreakpoints_t *b, const TbMiRecord_t *record);
 static bool definition_location(const TbBreakDefinition_t *d, const TbBreakpoint_t *row);
+
+static NativeMember_t *native_backend(const TbBreakpoints_t *b, const char *id);
+static TbGdbGuardInventory_t native_inventory(void *context);
+static bool native_begin(void *context, uint64_t revision);
+static bool native_dispatch(void *context);
+static bool native_pump(TbBreakpoints_t *b);
+static bool native_event(TbBreakpoints_t *b, const TbGdbEvent_t *event, bool okay);
+static void native_destroy(TbBreakpoints_t *b);
+static void native_reset(TbBreakpoints_t *b);
+static void native_notify(TbBreakpoints_t *b, const TbGdbEvent_t *event);
+
+static void native_changed(TbBreakpoints_t *b)
+{
+    if (b->native.revision == UINT64_MAX || b->revision == UINT64_MAX) {
+        b->native.fenced = b->native.uncertain = true;
+        tb_gdb_guard_suspend(b->gdb);
+        return;
+    }
+
+    ++b->native.revision;
+    ++b->revision;
+}
+
 
 size_t tb_break_definition_count(const TbBreakpoints_t *b)
 {
@@ -268,12 +348,28 @@ static bool same_address(const char *left, const char *right)
 }
 
 
+size_t tb_break_storage_bytes(void)
+{
+    return sizeof(TbBreakpoints_t);
+}
+
+
 TbBreakpoints_t *tb_break_create(TbGdb_t *gdb)
 {
     TbBreakpoints_t *b = calloc(1, sizeof(*b));
     if (b) {
         b->gdb   = gdb;
         b->dirty = true;
+        TbGdbGuardHooks_t hooks = {
+            .view     = native_inventory,
+            .begin    = native_begin,
+            .dispatch = native_dispatch,
+            .context  = b
+        };
+        if (!tb_gdb_guard_hooks(gdb, hooks)) {
+            free(b);
+            return NULL;
+        }
     }
 
     return b;
@@ -283,6 +379,11 @@ TbBreakpoints_t *tb_break_create(TbGdb_t *gdb)
 void tb_break_destroy(TbBreakpoints_t *b)
 {
     if (b) {
+        if ((b->waiting && tb_gdb_state(b->gdb) != TB_GDB_DISCONNECTED) ||
+            !tb_gdb_guard_unhook(b->gdb, b))
+            return;
+
+        native_destroy(b);
         free(b->restored);
         free(b);
     }
@@ -294,9 +395,12 @@ void tb_break_reset(TbBreakpoints_t *b)
     TbGdb_t  *gdb      = b->gdb;
     uint64_t  revision = b->revision;
 
+    native_reset(b);
+    NativeBookkeeping_t native = b->native;
     free(b->restored);
     memset(b, 0, sizeof(*b));
     b->gdb      = gdb;
+    b->native   = native;
     b->revision = revision + 1;
     b->dirty    = true;
 }
@@ -314,12 +418,20 @@ void tb_break_refresh(TbBreakpoints_t *b)
 }
 
 
+bool tb_break_console_ready(const TbBreakpoints_t *b)
+{
+    return b && !b->definition_uncertain && !b->restore_uncertain &&
+        (b->restore_step == RESTORE_IDLE || tb_gdb_state(b->gdb) == TB_GDB_RUNNING) && !b->watch_pending &&
+        !(b->waiting && b->job != BREAK_LIST && b->job < BREAK_NATIVE_MUTATE) &&
+        !b->cleanup && !b->continue_run && !b->cleanup_failed && !b->recover_insert;
+}
+
+
 bool tb_break_busy(const TbBreakpoints_t *b)
 {
-    return b->definition_uncertain || b->restore_uncertain ||
-           (b->restore_step != RESTORE_IDLE && tb_gdb_state(b->gdb) != TB_GDB_RUNNING) || b->watch_pending ||
-           (b->waiting && b->job != BREAK_LIST) || b->cleanup || b->continue_run || b->cleanup_failed ||
-           b->recover_insert;
+    TbGdbGuardInventory_t inventory = native_inventory((void *)b);
+    return inventory.pending || inventory.uncertain || (b->waiting && b->job >= BREAK_NATIVE_MUTATE) ||
+        !tb_break_console_ready(b);
 }
 
 
@@ -547,6 +659,12 @@ bool tb_break_watch_address(TbBreakpoints_t *b, uint64_t address, unsigned bytes
 
 static bool by_id(TbBreakpoints_t *b, const char *id)
 {
+    if (native_backend(b, id)) {
+        message(b,
+            "Exact native installation: use managed retirement or native ignore count; no generic edits.");
+        return false;
+    }
+
     if (!allowed(b) || !id_valid(id) || (*b->temporary && strcmp(id, b->temporary) == 0))
         return false;
 
@@ -563,6 +681,10 @@ static bool by_id(TbBreakpoints_t *b, const char *id)
 
 bool tb_break_remove(TbBreakpoints_t *b, const char *id)
 {
+    NativeMember_t *member = native_backend(b, id);
+    if (member)
+        return tb_break_native_retire(b, member->view.set);
+
     if (!by_id(b, id))
         return false;
 
@@ -632,7 +754,7 @@ bool tb_break_condition(TbBreakpoints_t *b, const char *id, const char *conditio
 
 bool tb_break_ignore(TbBreakpoints_t *b, const char *id, const char *count)
 {
-    if (!by_id(b, id) || !count || !*count)
+    if (!count || !*count)
         return false;
 
     uint64_t value = 0;
@@ -643,6 +765,15 @@ bool tb_break_ignore(TbBreakpoints_t *b, const char *id, const char *count)
         }
         value = value * 10 + (unsigned)(count[i] - '0');
     }
+
+    NativeMember_t *member = native_backend(b, id);
+    if (member)
+        return tb_break_native_ignore(b, (TbNativeBreakIgnore_t) {
+            .identity = member->view.identity,
+            .ignore   = (unsigned)value
+        });
+    if (!by_id(b, id))
+        return false;
 
     const char *args[] = {id, count};
     if (!issue(b, BREAK_CHANGE, "-break-after", args, 2))
@@ -1014,6 +1145,7 @@ bool tb_break_event(TbBreakpoints_t *b, const TbGdbEvent_t *event)
 {
     const TbMiRecord_t *record = event->record;
 
+    native_notify(b, event);
     if (event->kind == TB_GDB_RECONCILED) {
         b->dirty        = true;
         b->cleanup      = *b->temporary != 0;
@@ -1090,7 +1222,7 @@ bool tb_break_event(TbBreakpoints_t *b, const TbGdbEvent_t *event)
         }
     }
 
-    if (event->cookie <= BREAK_COOKIE || event->cookie > BREAK_COOKIE + BREAK_INTENT_RECONCILE ||
+    if (event->cookie <= BREAK_COOKIE || event->cookie > BREAK_COOKIE + BREAK_NATIVE_CONTINUE ||
         !(event->kind == TB_GDB_REPLY || event->kind == TB_GDB_STALE || event->kind == TB_GDB_TIMEOUT ||
           event->kind == TB_GDB_CANCELLED)) {
         return false;
@@ -1103,6 +1235,8 @@ bool tb_break_event(TbBreakpoints_t *b, const TbGdbEvent_t *event)
     b->job = BREAK_NONE;
     bool okay = event->kind == TB_GDB_REPLY && record &&
                      (strcmp(record->klass, "done") == 0 || strcmp(record->klass, "running") == 0);
+    if (job >= BREAK_NATIVE_MUTATE)
+        return native_event(b, event, okay);
     if (job >= BREAK_RESTORE_INSERT)
         return restore_event(b, job, event, okay);
 
@@ -1289,7 +1423,7 @@ void tb_break_pump(TbBreakpoints_t *b)
     if (b->waiting)
         return;
 
-    if (restore_pump(b))
+    if (native_pump(b) || restore_pump(b))
         return;
 
     TbGdbState_e state = tb_gdb_state(b->gdb);
@@ -1481,7 +1615,7 @@ const TbBreakRestoration_t *tb_break_restoration(const TbBreakpoints_t *b, uint6
 bool tb_break_restoration_active(const TbBreakpoints_t *b)
 {
     return b->restore_uncertain || b->definition_uncertain ||
-           (b->waiting && b->job >= BREAK_RESTORE_INSERT) ||
+           (b->waiting && b->job >= BREAK_RESTORE_INSERT && b->job <= BREAK_INTENT_RECONCILE) ||
            (b->restore_step != RESTORE_IDLE && tb_gdb_state(b->gdb) != TB_GDB_RUNNING);
 }
 
@@ -2107,7 +2241,8 @@ static bool restore_event(TbBreakpoints_t *b, BreakJob_e job, const TbGdbEvent_t
 bool tb_break_importable(const TbBreakpoints_t *b, const char *id, TbBreakDefinition_t *d)
 {
     const TbBreakpoint_t *row = row_id(b, id);
-    if (!b->ready || b->dirty || b->waiting || !b->listing_complete || !row || !row->definition_complete ||
+    if (native_backend(b, id) || !b->ready || b->dirty || b->waiting || !b->listing_complete ||
+        !row || !row->definition_complete ||
         row->temporary || row->watchpoint) {
         return false;
     }
@@ -2255,4 +2390,1011 @@ static void forget_configured(TbBreakpoints_t *b, uint64_t identity)
         --b->restored_count;
         return;
     }
+}
+
+
+static TbGdbGuardInventory_t native_inventory(void *context)
+{
+    const TbBreakpoints_t *b         = context;
+    TbGdbGuardInventory_t  inventory = {
+        .revision = b->native.revision, .uncertain = b->native.uncertain, .fenced = b->native.fenced};
+    const NativeState_t *state = b->native.state;
+    if (!state)
+        return inventory;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        const NativeMember_t *member = &state->members[i];
+        if (!member->fact)
+            continue;
+
+        if (*member->view.backend)
+            ++inventory.installed;
+        if (member->view.state == TB_NATIVE_BREAK_PENDING || member->view.state == TB_NATIVE_BREAK_DISABLED ||
+            member->view.state == TB_NATIVE_BREAK_RETIRING)
+            ++inventory.pending;
+    }
+
+    return inventory;
+}
+
+
+static NativeMember_t *native_backend(const TbBreakpoints_t *b, const char *id)
+{
+    if (!b || !b->native.state || !id || !*id)
+        return NULL;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        NativeMember_t *member = &b->native.state->members[i];
+        if (member->fact && *member->view.backend && strcmp(member->view.backend, id) == 0)
+            return member;
+    }
+
+    return NULL;
+}
+
+
+static bool native_current(const TbBreakpoints_t *b, const NativeMember_t *member)
+{
+    TbSymbolPreparedView_t   selection;
+    TbSymbolRuntimeContext_t current;
+    const NativeGroup_t     *group = NULL;
+    if (b->native.state) {
+        for (size_t i = 0; i < TB_BREAK_NATIVE_SETS; ++i) {
+            if (b->native.state->groups[i].identity == member->view.set)
+                group = &b->native.state->groups[i];
+        }
+    }
+    TbSymbolPreparedView_t source;
+    if (group && group->source && !tb_symbol_prepared_view(group->source, &source))
+        return false;
+
+    return member->images && b->native.adapter.current &&
+           member->session == tb_gdb_generation(b->gdb).session &&
+           tb_symbol_prepared_view(member->fact, &selection) &&
+           b->native.adapter.current(b->native.adapter.context, &member->binding, &current) &&
+           tb_symbol_runtime_image_instance_current(member->images, &member->binding, current);
+}
+
+
+static bool native_dispatch(void *context)
+{
+    const TbBreakpoints_t *b = context;
+    if (b->native.fenced || b->native.uncertain || tb_gdb_guard_state(b->gdb) != TB_GDB_GUARD_QUALIFIED)
+        return false;
+
+    const NativeState_t *state = b->native.state;
+    if (!state)
+        return true;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        const NativeMember_t *member = &state->members[i];
+        if (!member->fact)
+            continue;
+        if (member->view.state == TB_NATIVE_BREAK_PENDING || member->view.state == TB_NATIVE_BREAK_DISABLED ||
+            member->retire)
+            return false;
+        if (*member->view.backend &&
+            (member->view.state != TB_NATIVE_BREAK_INSTALLED || !native_current(b, member)))
+            return false;
+    }
+
+    return true;
+}
+
+
+static void native_retirement(TbBreakpoints_t *b, NativeMember_t *member)
+{
+    if (!member->fact || member->view.state == TB_NATIVE_BREAK_RETIRED ||
+        member->view.state == TB_NATIVE_BREAK_UNAVAILABLE)
+        return;
+
+    member->retire      = true;
+    member->view.reason = "Retirement pending; logical selection retained.";
+    /* An in-flight insertion still owns its completion. Its exact returned ID
+     * must be recorded before retirement; no new insertion can pass its guard. */
+    if (!b->waiting || b->job < BREAK_NATIVE_MUTATE ||
+        &b->native.state->members[b->native.state->active] != member) {
+        member->step = NATIVE_RETIRE_LIST;
+    }
+    member->view.state = TB_NATIVE_BREAK_RETIRING;
+    native_changed(b);
+}
+
+
+static bool native_begin(void *context, uint64_t revision)
+{
+    TbBreakpoints_t *b = context;
+    if (revision != b->native.revision || b->native.uncertain)
+        return false;
+
+    b->native.fenced = true;
+    native_changed(b);
+    if (b->native.state) {
+        for (size_t i = 0; i < TB_BREAK_ROWS; ++i)
+            native_retirement(b, &b->native.state->members[i]);
+    }
+
+    return true;
+}
+
+
+static void native_member_release(NativeMember_t *member)
+{
+    tb_symbol_runtime_images_release(member->images);
+    tb_symbol_prepared_release(member->fact);
+    memset(member, 0, sizeof(*member));
+}
+
+
+static void native_destroy(TbBreakpoints_t *b)
+{
+    NativeState_t *state = b->native.state;
+    if (!state)
+        return;
+
+    TbSymbolBudget_t *account = state->account;
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i)
+        native_member_release(&state->members[i]);
+    for (size_t i = 0; i < TB_BREAK_NATIVE_SETS; ++i)
+        tb_symbol_prepared_release(state->groups[i].source);
+
+    free(state);
+    b->native.state = NULL;
+    (void)tb_symbol_budget_release(account, sizeof(NativeState_t));
+}
+
+
+static void native_reset(TbBreakpoints_t *b)
+{
+    NativeState_t *state = b->native.state;
+    if (state) {
+        for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+            NativeMember_t *member = &state->members[i];
+            if (!member->fact)
+                continue;
+
+            tb_symbol_runtime_images_release(member->images);
+            member->images          = NULL;
+            member->view.backend[0] = 0;
+            member->view.state      = TB_NATIVE_BREAK_UNAVAILABLE;
+            member->view.reason     = "Session ended; explicit reassociation required.";
+            member->step            = NATIVE_IDLE;
+            member->retire          = false;
+        }
+        for (size_t i = 0; i < TB_BREAK_NATIVE_SETS; ++i)
+            state->groups[i].running = false;
+    }
+
+    memset(&b->native.adapter, 0, sizeof(b->native.adapter));
+    b->native.fenced = b->native.uncertain = false;
+    native_changed(b);
+}
+
+
+void tb_break_native_adapter(TbBreakpoints_t *b, TbNativeBreakAdapter_t adapter)
+{
+    if (!b || native_inventory(b).installed || native_inventory(b).pending || b->native.uncertain)
+        return;
+
+    b->native.adapter = adapter;
+    native_changed(b);
+}
+
+
+static NativeGroup_t *native_group(NativeState_t *state, uint64_t identity)
+{
+    for (size_t i = 0; i < TB_BREAK_NATIVE_SETS; ++i) {
+        if (state->groups[i].identity == identity)
+            return &state->groups[i];
+    }
+
+    return NULL;
+}
+
+
+static bool native_thread(const char *thread)
+{
+    if (!thread || !*thread || strlen(thread) >= 32)
+        return false;
+
+    for (size_t i = 0; thread[i]; ++i) {
+        if (thread[i] < '0' || thread[i] > '9')
+            return false;
+    }
+
+    return thread[0] != '0';
+}
+
+
+bool tb_break_native_add(TbBreakpoints_t *b, TbNativeBreakRequest_t request, uint64_t *set)
+{
+    if (!b || !set || !request.facts || !request.count || request.count > TB_BREAK_ROWS ||
+        request.count >= UINT64_MAX - b->native.serial || (request.run_to && !native_thread(request.thread)))
+        return false;
+
+    if (b->ready && b->listing_complete &&
+        (b->count > TB_BREAK_ROWS || request.count > TB_BREAK_ROWS - b->count)) {
+        message(b, "Native breakpoint set exceeds the complete backend inventory limit.");
+        return false;
+    }
+
+    TbSymbolBudget_t *account = tb_symbol_prepared_account(request.facts[0]);
+    if (!account || (b->native.state && b->native.state->account != account) ||
+        (request.source && tb_symbol_prepared_account(request.source) != account))
+        return false;
+
+    NativeState_t *state   = b->native.state;
+    bool           created = !state;
+    if (created) {
+        if (!tb_symbol_budget_reserve(account, sizeof(NativeState_t)))
+            return false;
+
+        state = calloc(1, sizeof(*state));
+        if (!state) {
+            (void)tb_symbol_budget_release(account, sizeof(NativeState_t));
+            return false;
+        }
+        state->account = account;
+    }
+
+    size_t available = 0;
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i)
+        available += !state->members[i].fact;
+    NativeGroup_t *group = native_group(state, 0);
+    if (available < request.count || !group)
+        goto failed;
+
+    /* Reserve a bounded candidate before touching established members. Each
+     * reference and proof owner is acquired before publishing the whole set. */
+    if (request.count > SIZE_MAX / sizeof(NativeMember_t))
+        goto failed;
+    size_t candidate_bytes = request.count * sizeof(NativeMember_t);
+    if (!tb_symbol_budget_reserve(account, candidate_bytes))
+        goto failed;
+
+    NativeMember_t *candidate = calloc(request.count, sizeof(*candidate));
+    if (!candidate) {
+        (void)tb_symbol_budget_release(account, candidate_bytes);
+        goto failed;
+    }
+
+    bool   source_retained = request.source && tb_symbol_prepared_retain(request.source);
+    bool   valid           = !request.source || source_retained;
+    bool   supported       = tb_break_native_supported(b);
+    size_t prepared        = 0;
+    for (; valid && prepared < request.count; ++prepared) {
+        TbSymbolPreparedView_t  selection;
+        TbSymbolPreparedFact_t *fact = request.facts[prepared];
+        if (tb_symbol_prepared_account(fact) != account || !tb_symbol_prepared_view(fact, &selection) ||
+            selection.action != TB_SYMBOL_PREPARE_BREAKPOINT ||
+            selection.location.kind != TB_SYMBOL_PREPARE_CODE || !tb_symbol_prepared_retain(fact)) {
+            valid = false;
+            break;
+        }
+
+        NativeMember_t *member = &candidate[prepared];
+        member->fact           = fact;
+        member->view           = (TbNativeBreakView_t) {
+            .record   = selection.location.record,
+            .context  = selection.capture.context,
+            .ignore   = request.ignore_counts ? request.ignore_counts[prepared] : request.ignore,
+            .hardware = request.hardware,
+            .run_to   = request.run_to,
+            .state    = TB_NATIVE_BREAK_UNAVAILABLE,
+            .reason   = "No qualified current native breakpoint binding; intent retained."};
+        TbNativeBreakProof_t      proof = {0};
+        TbSymbolRuntimeLocation_t location;
+        if (supported && b->native.adapter.prepare(b->native.adapter.context, &selection, &proof) &&
+            proof.profile && proof.loader_qualified &&
+            tb_symbol_runtime_image_current(proof.images, &proof.binding, proof.current) &&
+            tb_symbol_runtime_resolve(fact, proof.binding, proof.current, 0, &location) ==
+                TB_SYMBOL_SUCCESS) {
+            if (!tb_symbol_runtime_images_retain(proof.images, account)) {
+                valid = false;
+                ++prepared;
+                break;
+            }
+            member->images       = proof.images;
+            member->binding      = proof.binding;
+            member->session      = tb_gdb_generation(b->gdb).session;
+            member->view.address = location.address;
+            member->view.state   = TB_NATIVE_BREAK_PENDING;
+            member->view.reason  = "Exact disabled installation pending.";
+            member->step         = NATIVE_BASELINE;
+            (void)snprintf(member->literal, sizeof(member->literal), "*0x%" PRIx64, location.address);
+        } else {
+            supported = false;
+        }
+    }
+
+    if (!valid) {
+        for (size_t i = 0; i < prepared; ++i)
+            native_member_release(&candidate[i]);
+        if (source_retained)
+            tb_symbol_prepared_release(request.source);
+        free(candidate);
+        (void)tb_symbol_budget_release(account, candidate_bytes);
+        goto failed;
+    }
+
+    uint64_t identity = ++b->native.serial;
+    group->identity   = identity;
+    group->source     = request.source;
+    if (request.run_to)
+        (void)snprintf(group->thread, sizeof(group->thread), "%s", request.thread);
+    for (size_t i = 0, next = 0; next < request.count && i < TB_BREAK_ROWS; ++i) {
+        if (state->members[i].fact)
+            continue;
+        NativeMember_t *member = &candidate[next++];
+        member->view.identity  = ++b->native.serial;
+        member->view.set       = identity;
+        if (!supported) {
+            member->view.state  = TB_NATIVE_BREAK_UNAVAILABLE;
+            member->view.reason = "Complete set lacks a qualified current binding; intent retained.";
+            member->step        = NATIVE_IDLE;
+            tb_symbol_runtime_images_release(member->images);
+            member->images = NULL;
+        }
+        state->members[i] = *member;
+    }
+
+    free(candidate);
+    (void)tb_symbol_budget_release(account, candidate_bytes);
+    b->native.state = state;
+    native_changed(b);
+    *set = identity;
+    return true;
+
+failed:
+    if (created) {
+        free(state);
+        (void)tb_symbol_budget_release(account, sizeof(NativeState_t));
+    }
+
+    return false;
+}
+
+
+bool tb_break_native_source_facts(TbBreakpoints_t *b, TbNativeSourceRequest_t request,
+    TbNativeSourceFacts_t *result)
+{
+    TbSymbolPreparedView_t selection;
+    if (!b || !result || !request.line || !b->native.adapter.source ||
+        !tb_symbol_prepared_view(request.source, &selection) ||
+        selection.action != TB_SYMBOL_PREPARE_SOURCE || !selection.location.path)
+        return false;
+
+    TbNativeSourceFacts_t candidate = {0};
+    if (!b->native.adapter.source(b->native.adapter.context, &selection, request.line, candidate.facts,
+            TB_BREAK_ROWS, &candidate.count, &candidate.line) ||
+        !candidate.count || candidate.count > TB_BREAK_ROWS || !candidate.line)
+        return false;
+
+    for (size_t i = 0; i < candidate.count; ++i) {
+        TbSymbolPreparedView_t compiled;
+        if (!tb_symbol_prepared_view(candidate.facts[i], &compiled) ||
+            compiled.action != TB_SYMBOL_PREPARE_BREAKPOINT || compiled.location.line != candidate.line ||
+            compiled.capture.context != selection.capture.context ||
+            compiled.capture.content_revision != selection.capture.content_revision ||
+            !tb_symbol_record_equal(&compiled.location.record, &selection.location.record) ||
+            !tb_symbol_record_equal(&compiled.location.source_record, &selection.location.source_record) ||
+            compiled.location.source_derivation != selection.location.source_derivation ||
+            !compiled.location.path || strcmp(compiled.location.path, selection.location.path) != 0)
+            return false;
+    }
+
+    *result = candidate;
+    return true;
+}
+
+
+bool tb_break_native_source(TbBreakpoints_t *b, TbNativeSourceRequest_t request,
+    uint64_t *set, uint64_t *proposed_line)
+{
+    TbNativeSourceFacts_t compiled;
+    if (!set || !proposed_line || !tb_break_native_source_facts(b, request, &compiled))
+        return false;
+
+    *proposed_line = compiled.line;
+    if (compiled.line != request.line && request.confirmed_line != compiled.line)
+        return false;
+
+    request.options.source = request.source;
+    request.options.facts  = compiled.facts;
+    request.options.count  = compiled.count;
+    if (!tb_break_native_add(b, request.options, set))
+        return false;
+
+    NativeGroup_t *group = native_group(b->native.state, *set);
+    if (group)
+        group->requested_line = request.line;
+    return true;
+}
+
+
+bool tb_break_native_supported(const TbBreakpoints_t *b)
+{
+    return b && b->native.adapter.prepare && b->native.adapter.current && !b->native.fenced &&
+           !b->native.uncertain && !b->interlock && b->ready && b->listing_complete &&
+           !b->dirty && !b->waiting && tb_gdb_guard_state(b->gdb) == TB_GDB_GUARD_QUALIFIED &&
+           tb_gdb_state(b->gdb) == TB_GDB_STOPPED;
+}
+
+
+bool tb_break_native_source_supported(const TbBreakpoints_t *b)
+{
+    return b && b->native.adapter.source && b->native.adapter.prepare && b->native.adapter.current &&
+           !b->native.fenced && !b->native.uncertain && !b->interlock &&
+           tb_gdb_guard_state(b->gdb) == TB_GDB_GUARD_QUALIFIED && tb_gdb_state(b->gdb) == TB_GDB_STOPPED;
+}
+
+
+uint64_t tb_break_native_source_find(const TbBreakpoints_t *b, TbSymbolPreparedFact_t *source, uint64_t line)
+{
+    TbSymbolPreparedView_t selection;
+    if (!b || !b->native.state || !tb_symbol_prepared_view(source, &selection))
+        return 0;
+
+    const NativeState_t *state = b->native.state;
+    for (size_t i = 0; i < TB_BREAK_NATIVE_SETS; ++i) {
+        const NativeGroup_t   *group = &state->groups[i];
+        TbSymbolPreparedView_t prior;
+        if (!group->source || *group->thread || !tb_symbol_prepared_view(group->source, &prior) ||
+            prior.capture.context != selection.capture.context ||
+            prior.capture.content_revision != selection.capture.content_revision ||
+            !tb_symbol_record_equal(&prior.location.record, &selection.location.record) ||
+            !tb_symbol_record_equal(&prior.location.source_record, &selection.location.source_record) ||
+            prior.location.source_derivation != selection.location.source_derivation ||
+            !prior.location.path || !selection.location.path ||
+            strcmp(prior.location.path, selection.location.path) != 0)
+            continue;
+
+        for (size_t j = 0; j < TB_BREAK_ROWS; ++j) {
+            const NativeMember_t  *member = &state->members[j];
+            TbSymbolPreparedView_t compiled;
+            if (member->view.set == group->identity && *member->view.backend &&
+                tb_symbol_prepared_view(member->fact, &compiled) &&
+                (compiled.location.line == line || group->requested_line == line))
+                return group->identity;
+        }
+    }
+
+    return 0;
+}
+
+
+bool tb_break_native_ignore(TbBreakpoints_t *b, TbNativeBreakIgnore_t request)
+{
+    if (!b || !b->native.state || b->waiting || tb_break_busy(b) || tb_gdb_state(b->gdb) != TB_GDB_STOPPED ||
+        tb_gdb_guard_state(b->gdb) != TB_GDB_GUARD_QUALIFIED)
+        return false;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        NativeMember_t *member = &b->native.state->members[i];
+        if (!member->fact || member->view.identity != request.identity ||
+            member->view.state != TB_NATIVE_BREAK_INSTALLED || !native_current(b, member))
+            continue;
+
+        TbSymbolRuntimeContext_t current;
+        TbSymbolRuntimeBinding_t binding;
+        TbSymbolRuntimeSelection_t selection = {
+            .receipt = member->binding.receipt,
+            .section = member->binding.section
+        };
+        if (!b->native.adapter.current(b->native.adapter.context, &member->binding, &current) ||
+            tb_symbol_runtime_image_binding(member->images, selection, current, &binding) != TB_SYMBOL_SUCCESS)
+            return false;
+
+        member->binding      = binding;
+        member->prior_ignore = member->view.ignore;
+        member->view.ignore  = request.ignore;
+        member->view.state   = TB_NATIVE_BREAK_PENDING;
+        member->view.reason  = "Explicit native ignore-count change pending exact ownership verification.";
+        member->configured   = false;
+        member->step         = NATIVE_MODIFY_LIST;
+        native_changed(b);
+        return true;
+    }
+
+    return false;
+}
+
+
+size_t tb_break_native_count(const TbBreakpoints_t *b)
+{
+    size_t count = 0;
+    if (b && b->native.state) {
+        for (size_t i = 0; i < TB_BREAK_ROWS; ++i)
+            count += b->native.state->members[i].fact != NULL;
+    }
+
+    return count;
+}
+
+
+bool tb_break_native_view(const TbBreakpoints_t *b, size_t ordinal, TbNativeBreakView_t *view)
+{
+    if (!b || !view || !b->native.state)
+        return false;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        const NativeMember_t *member = &b->native.state->members[i];
+        if (member->fact && !ordinal--) {
+            *view = member->view;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
+TbSymbolPreparedFact_t *tb_break_native_fact(TbBreakpoints_t *b, size_t ordinal,
+                                            TbSymbolPreparedFact_t **source)
+{
+    TbNativeBreakView_t view;
+    if (source)
+        *source = NULL;
+    if (!b || !source || !tb_break_native_view(b, ordinal, &view))
+        return NULL;
+
+    NativeMember_t *member = NULL;
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        if (b->native.state->members[i].view.identity == view.identity &&
+            b->native.state->members[i].fact) {
+            member = &b->native.state->members[i];
+            break;
+        }
+    }
+    NativeGroup_t *group = native_group(b->native.state, view.set);
+    if (!member || !group || !tb_symbol_prepared_retain(member->fact))
+        return NULL;
+    if (group->source && !tb_symbol_prepared_retain(group->source)) {
+        tb_symbol_prepared_release(member->fact);
+        return NULL;
+    }
+    *source = group->source;
+    return member->fact;
+}
+
+
+bool tb_break_native_retire(TbBreakpoints_t *b, uint64_t set)
+{
+    if (!b || !b->native.state || !set || !native_group(b->native.state, set) || b->native.uncertain)
+        return false;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        NativeMember_t *member = &b->native.state->members[i];
+        if (member->view.set == set)
+            native_retirement(b, member);
+    }
+
+    return true;
+}
+
+
+bool tb_break_native_forget(TbBreakpoints_t *b, uint64_t set)
+{
+    if (!b || !b->native.state || !set || b->native.uncertain || b->waiting)
+        return false;
+
+    NativeState_t *state = b->native.state;
+    NativeGroup_t *group = native_group(state, set);
+    if (!group)
+        return false;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        NativeMember_t *member = &state->members[i];
+        if (member->view.set == set &&
+            (*member->view.backend || member->view.state == TB_NATIVE_BREAK_PENDING ||
+             member->view.state == TB_NATIVE_BREAK_RETIRING))
+            return false;
+    }
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        if (state->members[i].view.set == set)
+            native_member_release(&state->members[i]);
+    }
+    tb_symbol_prepared_release(group->source);
+    memset(group, 0, sizeof(*group));
+    native_changed(b);
+    if (!tb_break_native_count(b))
+        native_destroy(b);
+
+    return true;
+}
+
+
+size_t tb_break_native_omissions(const TbBreakpoints_t *b)
+{
+    size_t count = 0;
+    if (b && b->native.state) {
+        for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+            const NativeMember_t *member = &b->native.state->members[i];
+            if (member->fact && !member->view.run_to)
+                ++count;
+        }
+    }
+
+    return count;
+}
+
+
+static void native_uncertain(TbBreakpoints_t *b, NativeMember_t *member, const char *reason)
+{
+    b->native.uncertain = true;
+    member->view.state  = TB_NATIVE_BREAK_UNCERTAIN;
+    member->view.reason = reason;
+    native_changed(b);
+    tb_gdb_guard_suspend(b->gdb);
+    message(b, reason);
+}
+
+
+bool tb_break_native_reconcile(TbBreakpoints_t *b)
+{
+    if (!b || !b->native.state || b->waiting || tb_gdb_state(b->gdb) != TB_GDB_STOPPED)
+        return false;
+
+    NativeState_t        *state     = b->native.state;
+    TbGdbGuardInventory_t inventory = native_inventory(b);
+    if (!inventory.installed && !inventory.pending && !inventory.uncertain) {
+        b->native.fenced = false;
+        native_changed(b);
+        return tb_gdb_guard_reconciled(b->gdb);
+    }
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        NativeMember_t *member = &state->members[i];
+        if (member->view.state == TB_NATIVE_BREAK_UNCERTAIN && !*member->view.backend)
+            return false;
+    }
+
+    b->native.uncertain = false;
+    b->native.fenced    = true;
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        NativeMember_t *member = &state->members[i];
+        if (*member->view.backend) {
+            member->retire     = true;
+            member->step       = NATIVE_RETIRE_LIST;
+            member->view.state = TB_NATIVE_BREAK_RETIRING;
+        }
+    }
+    native_changed(b);
+    return true;
+}
+
+
+static bool native_install_guard(void *context)
+{
+    TbBreakpoints_t *b = context;
+    if (!b->native.state || b->native.fenced || b->native.uncertain || b->interlock ||
+        tb_gdb_guard_state(b->gdb) != TB_GDB_GUARD_QUALIFIED || tb_gdb_state(b->gdb) != TB_GDB_STOPPED)
+        return false;
+
+    NativeMember_t           *member = &b->native.state->members[b->native.state->active];
+    TbSymbolRuntimeContext_t  current;
+    TbSymbolRuntimeLocation_t location;
+    TbGdbGeneration_t         generation = tb_gdb_generation(b->gdb);
+    return !member->retire && native_current(b, member) &&
+           b->native.adapter.current(b->native.adapter.context, &member->binding, &current) &&
+           current.generation.session == generation.session && current.generation.stop == generation.stop &&
+           current.generation.context == generation.context &&
+           tb_symbol_runtime_resolve(member->fact, member->binding, current, 0, &location) ==
+               TB_SYMBOL_SUCCESS &&
+           location.address == member->view.address;
+}
+
+
+static bool native_retire_guard(void *context)
+{
+    TbBreakpoints_t *b = context;
+    return b->native.state && !b->native.uncertain && tb_gdb_state(b->gdb) == TB_GDB_STOPPED &&
+           b->native.state->members[b->native.state->active].session == tb_gdb_generation(b->gdb).session;
+}
+
+
+static bool native_issue(TbBreakpoints_t *b, NativeMember_t *member, BreakJob_e job, const char *operation,
+                         const char *const *arguments, size_t count, bool retirement)
+{
+    b->native.state->active = (size_t)(member - b->native.state->members);
+    b->job                  = job;
+    b->waiting =
+        tb_gdb_request_guarded(b->gdb, operation, arguments, count,
+                               retirement || job == BREAK_NATIVE_CONTINUE ? TB_GDB_SESSION : TB_GDB_CONTEXT,
+                               BREAK_COOKIE + (uint64_t)job, 3000, &b->request_token,
+                               retirement ? native_retire_guard : native_install_guard, b);
+    if (!b->waiting) {
+        b->job              = BREAK_NONE;
+        member->view.state  = *member->view.backend ? TB_NATIVE_BREAK_UNCERTAIN : TB_NATIVE_BREAK_FAILED;
+        member->view.reason = "Native breakpoint command admission failed; explicit reconciliation required.";
+        if (*member->view.backend)
+            native_uncertain(b, member, member->view.reason);
+        native_changed(b);
+    }
+
+    return b->waiting;
+}
+
+
+static bool native_owned(const NativeMember_t *member, const TbBreakpoint_t *row)
+{
+    return row && row->definition_complete && !row->child && !row->pending && !row->multiple &&
+           !row->watchpoint && !row->temporary && strcmp(row->id, member->view.backend) == 0 &&
+           strcmp(row->location, member->literal) == 0 && !*row->condition &&
+           row->hardware == member->view.hardware;
+}
+
+
+static bool native_group_ready(const NativeState_t *state, uint64_t group)
+{
+    bool found = false;
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        const NativeMember_t *member = &state->members[i];
+        if (!member->fact || member->view.set != group)
+            continue;
+        found = true;
+        if (!member->configured || member->retire ||
+            (member->view.state != TB_NATIVE_BREAK_DISABLED &&
+             member->view.state != TB_NATIVE_BREAK_INSTALLED))
+            return false;
+    }
+
+    return found;
+}
+
+
+static bool native_pump(TbBreakpoints_t *b)
+{
+    NativeState_t *state = b->native.state;
+    if (!state || b->native.uncertain)
+        return b->native.uncertain;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        NativeMember_t *member = &state->members[i];
+        if (member->fact && member->images && !member->retire &&
+            member->view.state != TB_NATIVE_BREAK_RETIRED && !native_current(b, member))
+            native_retirement(b, member);
+    }
+    if (tb_gdb_state(b->gdb) != TB_GDB_STOPPED)
+        return native_inventory(b).pending != 0;
+
+    /* Retirements have priority over creation. A queued insertion completion
+     * remains serialized by b->waiting and cannot be replaced by another job. */
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+            NativeMember_t *member = &state->members[i];
+            if (!member->fact || member->retire != (pass == 0))
+                continue;
+            if (member->retire && !*member->view.backend) {
+                member->view.state  = TB_NATIVE_BREAK_RETIRED;
+                member->step        = NATIVE_IDLE;
+                member->retire      = false;
+                member->view.reason = "Retired; exact logical intent retained.";
+                native_changed(b);
+                continue;
+            }
+            if (member->view.state != TB_NATIVE_BREAK_PENDING &&
+                member->view.state != TB_NATIVE_BREAK_DISABLED &&
+                member->view.state != TB_NATIVE_BREAK_RETIRING)
+                continue;
+
+            const char *id[] = {member->view.backend};
+            if (member->step == NATIVE_BASELINE || member->step == NATIVE_MODIFY_LIST ||
+                member->step == NATIVE_VERIFY_DISABLED || member->step == NATIVE_VERIFY_ENABLED ||
+                member->step == NATIVE_RETIRE_LIST || member->step == NATIVE_VERIFY_DELETED) {
+                (void)native_issue(b, member, BREAK_NATIVE_LIST, "-break-list", NULL, 0, member->retire);
+                return true;
+            }
+            if (member->step == NATIVE_INSERT) {
+                const char *arguments[] = {"-d", "-h", member->literal};
+                const char *software[]  = {"-d", member->literal};
+                (void)native_issue(b, member, BREAK_NATIVE_MUTATE, "-break-insert",
+                                   member->view.hardware ? arguments : software,
+                                   member->view.hardware ? 3 : 2, false);
+                return true;
+            }
+            if (member->step == NATIVE_DISABLE) {
+                (void)native_issue(b, member, BREAK_NATIVE_MUTATE, "-break-disable", id, 1, false);
+                return true;
+            }
+            if (member->step == NATIVE_IGNORE) {
+                char ignore[16];
+                (void)snprintf(ignore, sizeof(ignore), "%u", member->view.ignore);
+                const char *arguments[] = {member->view.backend, ignore};
+                (void)native_issue(b, member, BREAK_NATIVE_MUTATE, "-break-after", arguments, 2, false);
+                return true;
+            }
+            if (member->step == NATIVE_ENABLE && native_group_ready(state, member->view.set)) {
+                (void)native_issue(b, member, BREAK_NATIVE_MUTATE, "-break-enable", id, 1, false);
+                return true;
+            }
+            if (member->step == NATIVE_DELETE) {
+                (void)native_issue(b, member, BREAK_NATIVE_MUTATE, "-break-delete", id, 1, true);
+                return true;
+            }
+        }
+    }
+
+    for (size_t i = 0; i < TB_BREAK_NATIVE_SETS; ++i) {
+        NativeGroup_t *group = &state->groups[i];
+        if (!group->identity || !*group->thread || group->running ||
+            !native_group_ready(state, group->identity))
+            continue;
+
+        bool            installed = true;
+        NativeMember_t *selected  = NULL;
+        for (size_t j = 0; j < TB_BREAK_ROWS; ++j) {
+            NativeMember_t *member = &state->members[j];
+            if (member->view.set == group->identity) {
+                selected  = member;
+                installed = installed && member->view.state == TB_NATIVE_BREAK_INSTALLED;
+            }
+        }
+        if (installed && selected) {
+            selected->step          = NATIVE_CONTINUE;
+            const char *arguments[] = {"--thread", group->thread};
+            group->running          = true;
+            (void)native_issue(b, selected, BREAK_NATIVE_CONTINUE, "-exec-continue", arguments, 2, false);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
+static bool native_event(TbBreakpoints_t *b, const TbGdbEvent_t *event, bool okay)
+{
+    NativeState_t *state = b->native.state;
+    if (!state || state->active >= TB_BREAK_ROWS)
+        return true;
+
+    NativeMember_t *member = &state->members[state->active];
+    NativeStep_e    step   = member->step;
+    if (!okay) {
+        if (event->kind == TB_GDB_STALE && !event->record) {
+            if (!*member->view.backend) {
+                member->view.state  = TB_NATIVE_BREAK_RETIRED;
+                member->step        = NATIVE_IDLE;
+                member->retire      = false;
+                member->view.reason = "Operation withdrawn before transmission; exact intent retained.";
+                native_changed(b);
+            } else if (tb_gdb_state(b->gdb) == TB_GDB_STOPPED &&
+                       member->session == tb_gdb_generation(b->gdb).session) {
+                member->retire     = true;
+                member->view.state = TB_NATIVE_BREAK_RETIRING;
+                member->step       = NATIVE_RETIRE_LIST;
+                native_changed(b);
+            } else {
+                native_uncertain(b, member, "Retirement needs an explicit stopped-state reconciliation.");
+            }
+        } else if (step == NATIVE_INSERT && event->record && strcmp(event->record->klass, "done") == 0 &&
+                   member->session == tb_gdb_generation(b->gdb).session) {
+            const TbMiValue_t *result = tb_mi_find(event->record->results, "bkpt");
+            char               id[32];
+            copy(id, sizeof(id), result ? tb_mi_find(result->children, "number") : NULL);
+            if (!id_valid(id) || strchr(id, '.') || !new_id(b, id)) {
+                native_uncertain(b, member, "Late insertion has unproven ownership; fresh session required.");
+            } else {
+                (void)snprintf(member->view.backend, sizeof(member->view.backend), "%s", id);
+                member->retire      = true;
+                member->view.state  = TB_NATIVE_BREAK_RETIRING;
+                member->view.reason = "Late correlated installation retained only for confirmed retirement.";
+                member->step        = NATIVE_RETIRE_LIST;
+                native_changed(b);
+            }
+        } else {
+            native_uncertain(b, member,
+                             "Native mutation outcome uncertain; transmission and execution blocked.");
+        }
+        return true;
+    }
+
+    if (step == NATIVE_INSERT) {
+        const TbMiValue_t *result = tb_mi_find(event->record->results, "bkpt");
+        char               id[32];
+        copy(id, sizeof(id), result ? tb_mi_find(result->children, "number") : NULL);
+        if (!id_valid(id) || strchr(id, '.') || !new_id(b, id)) {
+            native_uncertain(b, member,
+                             "New native breakpoint ownership is unproven; fresh session required.");
+            return true;
+        }
+        (void)snprintf(member->view.backend, sizeof(member->view.backend), "%s", id);
+        member->step = member->retire ? NATIVE_RETIRE_LIST : NATIVE_IGNORE;
+    } else if (step == NATIVE_DISABLE) {
+        member->step = member->retire ? NATIVE_RETIRE_LIST : NATIVE_IGNORE;
+    } else if (step == NATIVE_IGNORE) {
+        member->step = member->retire ? NATIVE_RETIRE_LIST : NATIVE_VERIFY_DISABLED;
+    } else if (step == NATIVE_ENABLE) {
+        member->step = member->retire ? NATIVE_RETIRE_LIST : NATIVE_VERIFY_ENABLED;
+    } else if (step == NATIVE_DELETE) {
+        member->step = NATIVE_VERIFY_DELETED;
+    } else if (step == NATIVE_CONTINUE) {
+        member->step = NATIVE_IDLE;
+    } else {
+        parse_listing(b, event->record);
+        if (!b->listing_complete) {
+            native_uncertain(b, member, "Incomplete breakpoint inventory; ownership cannot be reconciled.");
+            return true;
+        }
+        const TbBreakpoint_t *row = row_id(b, member->view.backend);
+        if (step == NATIVE_BASELINE) {
+            remember_baseline(b);
+            member->step = NATIVE_INSERT;
+        } else if (step == NATIVE_MODIFY_LIST) {
+            if (!native_owned(member, row) || !row->enabled || row->ignore != member->prior_ignore)
+                native_uncertain(b, member,
+                                 "Native ignore-count edit could not verify the selected installation.");
+            else
+                member->step = NATIVE_DISABLE;
+        } else if (step == NATIVE_VERIFY_DELETED || step == NATIVE_RETIRE_LIST) {
+            if (!row) {
+                member->view.backend[0] = 0;
+                member->view.state      = TB_NATIVE_BREAK_RETIRED;
+                member->view.reason     = "Confirmed retirement; exact logical intent retained.";
+                member->step            = NATIVE_IDLE;
+                member->retire          = false;
+            } else if (step == NATIVE_RETIRE_LIST && native_owned(member, row)) {
+                member->step = NATIVE_DELETE;
+            } else {
+                native_uncertain(b, member,
+                                 "Retirement could not establish exact owned installation absence.");
+            }
+        } else if (!native_owned(member, row) || row->ignore != member->view.ignore ||
+                   row->enabled != (step == NATIVE_VERIFY_ENABLED) ||
+                   !same_address(row->address, member->literal + 1)) {
+            native_uncertain(b, member,
+                             "Native breakpoint attributes differ; no enabling or execution permitted.");
+        } else if (step == NATIVE_VERIFY_DISABLED) {
+            member->configured  = true;
+            member->view.state  = TB_NATIVE_BREAK_DISABLED;
+            member->view.reason = "Exact disabled location verified; awaiting complete managed set.";
+            member->step        = NATIVE_ENABLE;
+        } else {
+            member->view.state  = TB_NATIVE_BREAK_INSTALLED;
+            member->view.reason = "Exact selected installation verified.";
+            member->step        = NATIVE_IDLE;
+        }
+    }
+    if (member->retire && member->view.state != TB_NATIVE_BREAK_UNCERTAIN &&
+        member->view.state != TB_NATIVE_BREAK_RETIRED && step != NATIVE_DELETE &&
+        step != NATIVE_RETIRE_LIST && step != NATIVE_VERIFY_DELETED)
+        member->step = NATIVE_RETIRE_LIST;
+
+    native_changed(b);
+    b->dirty = true;
+    return true;
+}
+
+
+static void native_notify(TbBreakpoints_t *b, const TbGdbEvent_t *event)
+{
+    if (!b->native.state || event->kind != TB_GDB_RECORD || !event->record)
+        return;
+
+    const TbMiRecord_t *record = event->record;
+    if (record->kind == TB_MI_NOTIFY && strncmp(record->klass, "breakpoint-", 11) == 0) {
+        const TbMiValue_t *breakpoint = tb_mi_find(record->results, "bkpt");
+        char id[32];
+        copy(id, sizeof(id), breakpoint ? tb_mi_find(breakpoint->children, "number")
+            : tb_mi_find(record->results, "id"));
+        NativeMember_t *member = native_backend(b, id);
+        if (member && (!b->waiting || b->job < BREAK_NATIVE_MUTATE ||
+            &b->native.state->members[b->native.state->active] != member))
+            native_retirement(b, member);
+    }
+    bool loader  = record->kind == TB_MI_NOTIFY && (strcmp(record->klass, "library-unloaded") == 0 ||
+                                                    strcmp(record->klass, "library-loaded") == 0);
+    bool stopped = record->kind == TB_MI_EXEC && strcmp(record->klass, "stopped") == 0;
+    if (!loader && !stopped)
+        return;
+
+    for (size_t i = 0; i < TB_BREAK_ROWS; ++i) {
+        NativeMember_t *member = &b->native.state->members[i];
+        NativeGroup_t  *group  = member->fact ? native_group(b->native.state, member->view.set) : NULL;
+        if (member->fact && (loader || (stopped && group && group->running)))
+            native_retirement(b, member);
+    }
+    if (loader)
+        tb_gdb_guard_suspend(b->gdb);
 }

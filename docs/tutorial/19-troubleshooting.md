@@ -109,6 +109,21 @@ Raw data and padding can decode into repeated instructions. Check whether you ex
 
 **ELF:?** means the image mapping is unverified; it does not by itself cause a **Code range unknown** startup banner. **Start/End of available instructions** appears after you try to scroll past the available instructions, then clears when you scroll back, load a new listing or resize. If a banner appears on opening the view, persists after reverse scrolling, or ordinary scrolling reaches bytes outside established code boundaries, save the Console log and [report the complete sequence](#report-a-reproducible-problem). Use [Go to a known symbol or Return to Stop](07-source_and_disassembly.md) to regain orientation; do not assume repeated decoded bytes are valid code or accept unrelated evidence to suppress a warning.
 
+### Offline Symbols has no results or stops advancing
+
+Open an artifact explicitly, select the intended primary, then commit Search.
+DWARF is the default; stripped files may need an explicitly attached companion or
+an ELF-provider query. Coverage describes examined inventories, not universal
+completeness. A historical query cannot advance after closure or membership
+changes; reopening requires a new Search. Worker restart is explicit and does not
+repeat a failed operation. Missing source preserves a previous valid preview;
+review the full recorded path or supply a deliberate local file mapping.
+
+If cleanup is blocked, use the corresponding artifact or Source cleanup retry
+action after restoring helper service. An exit diagnostic naming retained storage
+means removal was not confirmed. Preserve that diagnostic when reporting a
+failure. See [offline recovery](07-source_and_disassembly.md#companions-cancellation-and-recovery).
+
 ## Breakpoints and watchpoints
 
 ### A breakpoint is pending or resolves elsewhere
@@ -197,7 +212,7 @@ Existing files are intentionally preserved. Choose a new destination filename. O
 
 ## Know the current limits
 
-There is no automatic Flash programming, interactive program stdin, UART terminal, functional Symbols/Peripherals inspector, specialized RTOS/task/trace view, Memory search/export/compare tool, full Vim editor or command history. CPU-register and supported integer/bool/RAM editing do exist, within their documented limits. Architecture compatibility does not establish every optional feature on every board.
+There is no automatic Flash programming, interactive program stdin, UART terminal, functional Peripherals inspector, specialized RTOS/task/trace view, Memory search/export/compare tool, full Vim editor or command history. CPU-register and supported integer/bool/RAM editing do exist, within their documented limits. Architecture compatibility does not establish every optional feature on every board.
 
 ## Report a reproducible problem
 

@@ -31,6 +31,11 @@ enum {
 };
 
 typedef struct {
+    uint64_t begin;
+    uint64_t end;
+} NativeCodeSpan_t;
+
+typedef struct {
     uint64_t          address;
     uint64_t          epoch;
     TbGdbGeneration_t generation;
@@ -60,6 +65,7 @@ typedef struct {
 
 typedef struct {
     TbCodeView_t       data;
+    bool               native;
     bool               visible_source;
     bool               visible_assembly;
     bool               source_dirty;
@@ -113,6 +119,10 @@ struct tb_code {
     size_t             file_count;
     bool               files_dirty;
     bool               files_limited;
+    TbSymbolRuntimeGuard_t *native_guard;
+    TbNativeCodeRequest_t   native_request;
+    TbNativeCodeAdapter_t   native_adapter;
+    NativeCodeSpan_t        native_span;
     bool               waiting;
     bool               flavor_done;
     bool               images_dirty;
@@ -305,6 +315,12 @@ static bool valid_view(int view)
 }
 
 
+size_t tb_code_storage_bytes(void)
+{
+    return sizeof(TbCode_t);
+}
+
+
 TbCode_t *tb_code_create(TbGdb_t *gdb, TbContext_t *context)
 {
     TbCode_t *code = calloc(1, sizeof(*code));
@@ -331,6 +347,8 @@ TbCode_t *tb_code_create(TbGdb_t *gdb, TbContext_t *context)
 
 void tb_code_reset(TbCode_t *code)
 {
+    tb_symbol_runtime_guard_destroy(code->native_guard);
+    code->native_guard = NULL;
     TbGdb_t     *gdb      = code->gdb;
     TbContext_t *context  = code->context;
     uint64_t     revision = code->revision;
@@ -373,6 +391,7 @@ void tb_code_destroy(TbCode_t *code)
     if (!code)
         return;
 
+    tb_symbol_runtime_guard_destroy(code->native_guard);
     for (int i = 0; i < TB_CODE_VIEWS; ++i) {
         free(code->views[i].source);
         free(code->views[i].offsets);
@@ -1311,6 +1330,49 @@ static bool assembly_valid(const TbMiValue_t *list, bool nested, size_t *instruc
 }
 
 
+static bool native_assembly_valid(const TbMiValue_t *list, NativeCodeSpan_t span)
+{
+    uint64_t next  = span.begin;
+    bool     first = true;
+
+    if (!list || list->type != TB_MI_LIST || span.begin >= span.end)
+        return false;
+
+    for (const TbMiValue_t *item = list->children; item; item = item->next) {
+        uint64_t address;
+        const TbMiValue_t *opcodes = tb_mi_find(item->children, "opcodes");
+        if (item->type != TB_MI_TUPLE || !address_value(tb_mi_find(item->children, "address"), &address) ||
+            (first && address != span.begin) || address < next || address >= span.end ||
+            !opcodes || opcodes->type != TB_MI_STRING || !opcodes->string.length ||
+            opcodes->string.length >= sizeof(((TbInstruction_t *)0)->opcodes))
+            return false;
+
+        size_t bytes  = 0;
+        size_t cursor = 0;
+
+        while (cursor < opcodes->string.length) {
+            const unsigned char *text = (const unsigned char *)opcodes->string.data;
+            if (text[cursor] == ' ') {
+                ++cursor;
+                continue;
+            }
+            if (opcodes->string.length - cursor < 2 || !isxdigit(text[cursor]) ||
+                !isxdigit(text[cursor + 1]))
+                return false;
+            ++bytes;
+            cursor += 2;
+        }
+        if (!bytes || bytes > span.end - address)
+            return false;
+
+        next = address + bytes;
+        first = false;
+    }
+
+    return !first;
+}
+
+
 static void assembly_parse(View_t *view, const TbMiValue_t *list, const char *path, int line)
 {
     if (!list || list->type != TB_MI_LIST)
@@ -1401,8 +1463,24 @@ static bool request(TbCode_t *code, CodeJob_e job, const char *operation, const 
     code->job             = job;
     code->request_version = code->views[code->active].version;
     code->request_epoch   = code->epoch;
-    code->waiting         = tb_gdb_request(code->gdb, operation, args, count, scope,
-                                           CODE_COOKIE + (uint64_t)job, 3000, NULL);
+    bool rejectable = strcmp(operation, "-file-list-exec-source-files") == 0 ||
+                      strcmp(operation, "-data-disassemble") == 0;
+    if (job == CODE_RULE || job == CODE_CLEAR_RULES) {
+        code->waiting = tb_gdb_cli_request(
+            code->gdb,
+            (TbGdbCliCommand_t) {
+                .kind   = job == CODE_RULE ? TB_GDB_CLI_SOURCE_SET : TB_GDB_CLI_SOURCE_CLEAR,
+                .first  = code->pending_rule.from,
+                .second = code->pending_effective_rule.to
+            },
+            scope, CODE_COOKIE + (uint64_t)job, 3000, NULL);
+    } else {
+        code->waiting = rejectable
+            ? tb_gdb_request_rejectable(code->gdb, operation, args, count, scope,
+                                       CODE_COOKIE + (uint64_t)job, 3000, NULL)
+            : tb_gdb_request(code->gdb, operation, args, count, scope,
+                             CODE_COOKIE + (uint64_t)job, 3000, NULL);
+    }
 
     if (!code->waiting) {
         code->job = CODE_NONE;
@@ -1655,10 +1733,14 @@ bool tb_code_event(TbCode_t *code, const TbGdbEvent_t *event)
 
     if (event->cookie <= CODE_COOKIE || event->cookie > CODE_COOKIE + CODE_CLEAR_DIRS ||
         !(event->kind == TB_GDB_REPLY || event->kind == TB_GDB_STALE || event->kind == TB_GDB_TIMEOUT ||
-          event->kind == TB_GDB_CANCELLED)) {
+          event->kind == TB_GDB_CANCELLED || event->kind == TB_GDB_REJECTED)) {
         return false;
     }
 
+    bool native = code->native_guard != NULL;
+    bool native_valid = !native || tb_symbol_runtime_guard_check(code->native_guard);
+    tb_symbol_runtime_guard_destroy(code->native_guard);
+    code->native_guard = NULL;
     code->waiting = false;
     CodeJob_e job = (CodeJob_e)(event->cookie - CODE_COOKIE);
 
@@ -1689,7 +1771,7 @@ bool tb_code_event(TbCode_t *code, const TbGdbEvent_t *event)
         return true;
     }
 
-    if (event->kind == TB_GDB_STALE || event->kind == TB_GDB_CANCELLED) {
+    if (!native_valid || event->kind == TB_GDB_STALE || event->kind == TB_GDB_CANCELLED) {
         if (job >= CODE_DIRECTORY) {
             code->restoring = false;
             message(code, "Source profile application cancelled; review source settings.");
@@ -1719,9 +1801,12 @@ bool tb_code_event(TbCode_t *code, const TbGdbEvent_t *event)
         safe(error, sizeof(error), event->record ? tb_mi_find(event->record->results, "msg") : NULL);
 
         if (!*error)
-            (void)snprintf(error, sizeof(error), "GDB code request timed out or failed.");
+            (void)snprintf(error, sizeof(error), "%s", event->kind == TB_GDB_REJECTED
+                ? "GDB code result exceeded ordinary limits; prior listing retained. No retry sent."
+                : "GDB code request timed out or failed.");
 
-        if (job == CODE_ASSEMBLY && view->data.mixed && !view->fallback) {
+        if (!native && event->kind != TB_GDB_REJECTED && job == CODE_ASSEMBLY &&
+            view->data.mixed && !view->fallback) {
             view->fallback       = true;
             view->assembly_dirty = true;
         } else if (job == CODE_ASSEMBLY || job == CODE_SYMBOL) {
@@ -1754,7 +1839,8 @@ bool tb_code_event(TbCode_t *code, const TbGdbEvent_t *event)
         const TbMiValue_t *list    = tb_mi_find(event->record->results, "asm_insns");
         size_t             decoded = 0;
 
-        if (!assembly_valid(list, false, &decoded) || !decoded) {
+        if (!assembly_valid(list, false, &decoded) || !decoded ||
+            (native && !native_assembly_valid(list, code->native_span))) {
             cancel_precontext(view);
             if (view->data.instruction_count)
                 view->data.anchor = view->data.instructions[0].numeric;
@@ -2270,6 +2356,12 @@ void tb_code_pump(TbCode_t *code)
 
         view->assembly_dirty = view->assembly_refresh = false;
         code->active         = i;
+        if (view->native) {
+            view->data.stale = true;
+            message(code,
+                "Native code listing retained; explicitly select current code evidence to read again.");
+            continue;
+        }
 
         if (!view->have_anchor || view->data.anchor > UINT64_MAX - 256) {
             (void)snprintf(view->data.assembly_error, sizeof(view->data.assembly_error),
@@ -2562,6 +2654,7 @@ bool tb_code_address(TbCode_t *code, int id, const char *location)
     View_t *view = &code->views[id];
     cancel_precontext(view);
 
+    view->native = false;
     view->data.assembly_follow = false;
     view->data.gap_begin       = view->data.gap_end = 0;
     ++view->version;
@@ -2584,6 +2677,139 @@ bool tb_code_address(TbCode_t *code, int id, const char *location)
     view->have_anchor    = true;
     view->assembly_dirty = true;
 
+    ++code->revision;
+    return true;
+}
+
+
+static bool native_code_current(void *user, const TbSymbolRuntimeBinding_t *binding,
+                                TbSymbolRuntimeContext_t *current)
+{
+    TbCode_t              *code    = user;
+    TbNativeCodeRequest_t *request = &code->native_request;
+    if (!request->current(request->context, binding, current))
+        return false;
+
+    TbGdbGeneration_t generation = tb_gdb_generation(code->gdb);
+    return current->generation.session == generation.session && current->generation.stop == generation.stop &&
+           current->generation.context == generation.context && tb_gdb_state(code->gdb) == TB_GDB_STOPPED;
+}
+
+
+static bool native_code_authorize(void *user, const TbSymbolRuntimeLocation_t *location)
+{
+    TbCode_t *code = user;
+    return code->native_request.authorize(code->native_request.context, location);
+}
+
+
+bool tb_code_native_view(const TbCode_t *code, int view)
+{
+    return code && valid_view(view) && code->views[view].native;
+}
+
+
+bool tb_code_native_adapter(TbCode_t *code, TbNativeCodeAdapter_t adapter)
+{
+    if (!code || code->native_guard)
+        return false;
+
+    code->native_adapter = adapter;
+    return true;
+}
+
+
+bool tb_code_native_selection(TbCode_t *code, int view, TbSymbolPreparedFact_t *fact)
+{
+    TbSymbolPreparedView_t selection;
+    if (!code || !code->native_adapter.prepare || !code->native_adapter.current ||
+        !code->native_adapter.authorize || !tb_symbol_prepared_view(fact, &selection) ||
+        selection.action != TB_SYMBOL_PREPARE_DISASSEMBLY ||
+        selection.location.kind != TB_SYMBOL_PREPARE_CODE)
+        return false;
+
+    TbNativeCodeProof_t proof = {0};
+    if (!code->native_adapter.prepare(code->native_adapter.context, &selection, &proof) || !proof.profile)
+        return false;
+
+    TbNativeCodeRequest_t request = {
+        .fact      = fact,
+        .images    = proof.images,
+        .binding   = proof.binding,
+        .current   = code->native_adapter.current,
+        .authorize = code->native_adapter.authorize,
+        .context   = code->native_adapter.context
+    };
+    return tb_code_native_address(code, view, request);
+}
+
+
+bool tb_code_native_address(TbCode_t *code, int id, TbNativeCodeRequest_t request)
+{
+    TbSymbolPreparedView_t   selection;
+    TbSymbolRuntimeContext_t current;
+    if (!code || !valid_view(id) || code->waiting || code->settings_job != CODE_NONE ||
+        tb_gdb_state(code->gdb) != TB_GDB_STOPPED || !request.current || !request.authorize ||
+        !tb_symbol_prepared_view(request.fact, &selection) ||
+        selection.action != TB_SYMBOL_PREPARE_DISASSEMBLY ||
+        selection.location.kind != TB_SYMBOL_PREPARE_CODE ||
+        !request.current(request.context, &request.binding, &current))
+        return false;
+
+    TbSymbolRuntimeLocation_t location;
+    if (tb_symbol_runtime_resolve(request.fact, request.binding, current, 0, &location) != TB_SYMBOL_SUCCESS)
+        return false;
+
+    uint64_t offset = location.address - request.binding.runtime_begin;
+    if (offset >= request.binding.bytes)
+        return false;
+
+    uint64_t bytes = request.binding.bytes - offset;
+    if (bytes > 256)
+        bytes = 256;
+    if (!bytes || location.address > UINT64_MAX - bytes)
+        return false;
+
+    code->native_request          = request;
+    TbSymbolRuntimeGuard_t *guard = tb_symbol_runtime_guard_create(
+        tb_symbol_prepared_account(request.fact), request.images, request.fact, request.binding, bytes,
+        native_code_current, native_code_authorize, code);
+    if (!guard)
+        return false;
+
+    char low[32];
+    char high[32];
+    (void)snprintf(low, sizeof(low), "0x%" PRIx64, location.address);
+    (void)snprintf(high, sizeof(high), "0x%" PRIx64, location.address + bytes);
+    const char *arguments[] = {"-s", low, "-e", high, "--", "2"};
+    if (!tb_gdb_request_rejectable_guarded(code->gdb, "-data-disassemble", arguments, 6, TB_GDB_CONTEXT,
+                                           CODE_COOKIE + CODE_ASSEMBLY, 3000, NULL,
+                                           tb_symbol_runtime_guard_check, guard)) {
+        tb_symbol_runtime_guard_destroy(guard);
+        return false;
+    }
+
+    View_t *view = &code->views[id];
+    listing_store(code, id);
+    cancel_precontext(view);
+    view->native               = true;
+    view->data.assembly_follow = false;
+    view->data.anchor          = location.address;
+    view->have_anchor          = true;
+    view->data.stale           = true;
+    view->assembly_dirty       = false;
+    view->data.mixed           = false;
+    ++view->version;
+    code->active          = id;
+    code->job             = CODE_ASSEMBLY;
+    code->waiting         = true;
+    code->request_version = view->version;
+    code->request_epoch   = code->epoch;
+    code->native_guard    = guard;
+    code->native_span = (NativeCodeSpan_t) {
+        .begin = location.address,
+        .end   = location.address + bytes
+    };
     ++code->revision;
     return true;
 }
@@ -2984,6 +3210,9 @@ static bool assembly_page(TbCode_t *code, int id, int direction, bool scroll)
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 bool tb_code_assembly_page(TbCode_t *code, int id, int direction)
 {
+    if (valid_view(id) && code->views[id].native)
+        return false;
+
     return assembly_page(code, id, direction, false);
 }
 
@@ -2992,6 +3221,9 @@ bool tb_code_assembly_page(TbCode_t *code, int id, int direction)
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 bool tb_code_assembly_scroll(TbCode_t *code, int id, int direction)
 {
+    if (valid_view(id) && code->views[id].native)
+        return false;
+
     return assembly_page(code, id, direction, true);
 }
 
@@ -3135,28 +3367,6 @@ bool tb_code_restore_settings(TbCode_t *code, const char *const dirs[], size_t c
 
 
 /* Quote for GDB CLI's argument parser, independently of MI C-string encoding. */
-static bool cli_quote(char *out, size_t capacity, const char *text)
-{
-    size_t at = 0;
-    out[at++] = '"';
-
-    for (size_t i = 0; text[i]; ++i) {
-        if (at + 3 >= capacity)
-            return false;
-
-        if (text[i] == '"' || text[i] == '\\')
-            out[at++] = '\\';
-
-        out[at++] = text[i];
-    }
-
-    out[at++] = '"';
-    out[at]   = '\0';
-
-    return true;
-}
-
-
 bool tb_code_add_rule(TbCode_t *code, const char *from, const char *to)
 {
     if (tb_context_interlocked(code->context) && !code->restoring)
@@ -3187,22 +3397,12 @@ bool tb_code_add_rule(TbCode_t *code, const char *from, const char *to)
         return false;
     }
 
-    char quoted_from[TB_CODE_PATH * 2 + 3], quoted_to[TB_CODE_PATH * 2 + 3], command[TB_CODE_PATH * 4 + 32];
-
-    if (!cli_quote(quoted_from, sizeof(quoted_from), from) ||
-        !cli_quote(quoted_to, sizeof(quoted_to), effective)) {
-        return false;
-    }
-
-    (void)snprintf(command, sizeof(command), "set substitute-path %s %s", quoted_from, quoted_to);
     (void)snprintf(code->pending_rule.from, sizeof(code->pending_rule.from), "%s", from);
     (void)snprintf(code->pending_rule.to, sizeof(code->pending_rule.to), "%s", to);
 
     code->pending_effective_rule = code->pending_rule;
     memcpy(code->pending_effective_rule.to, effective, strlen(effective) + 1);
-    const char *const args[] = {"console", command};
-
-    return request(code, CODE_RULE, "-interpreter-exec", args, 2, TB_GDB_SESSION);
+    return request(code, CODE_RULE, "-interpreter-exec", NULL, 0, TB_GDB_SESSION);
 }
 
 
@@ -3214,9 +3414,7 @@ bool tb_code_clear_settings(TbCode_t *code)
     if (code->waiting || code->settings_job != CODE_NONE)
         return false;
 
-    const char *const args[] = {"console", "unset substitute-path"};
-
-    return request(code, CODE_CLEAR_RULES, "-interpreter-exec", args, 2, TB_GDB_SESSION);
+    return request(code, CODE_CLEAR_RULES, "-interpreter-exec", NULL, 0, TB_GDB_SESSION);
 }
 
 
@@ -3253,4 +3451,10 @@ const char *tb_code_effective_directory(const TbCode_t *code, size_t index)
 const TbSourceRule_t *tb_code_effective_rule(const TbCode_t *code, size_t index)
 {
     return index < code->rule_count ? &code->effective_rules[index] : NULL;
+}
+
+
+uint64_t tb_code_image_revision(const TbCode_t *code)
+{
+    return code ? tb_images_revision(code->images) : 0;
 }

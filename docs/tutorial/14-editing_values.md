@@ -100,3 +100,21 @@ For a completed but uncertain backend reply:
 Reconciliation records what was observed; it does not undo the write. If the original variable scope is gone, begin a new session. A timed-out, canceled or otherwise lost write completion also requires a new session before further editing, even if a later value appears to match: GDB may still complete the earlier write.
 
 When reconnecting, inspect the actual target contents before deciding what to do next. The new connection does not restore old RAM or registers. For a lost connection or unexpected result, retain [Console logs](15-console_and_logs.md) and report the destination, old/proposed/observed values and complete action sequence without exposing sensitive target data.
+
+
+## Native scalar Watch boundary
+
+Native definitions transferred from Symbols retain exact identity and separate
+scalar metadata. Their byte consumer supports integer/bool/enum, pointer-object
+and IEEE binary32/binary64 storage, but live Read/Edit needs a separately
+qualified adapter; none is enabled by default. Ordinary expression editing keeps
+its existing integer/bool limits.
+
+For a qualified adapter, native edits use the same Review/Apply and separate
+explicit Read verification sequence. Enum names or other representable integer
+values are accepted; unnamed values are labelled. Float input rounds directly to
+target precision, nearest-even, with finite overflow rejected. Explicit `inf`,
+`-inf`, `nan` and `-nan` are supported; typed NaNs use canonical quiet bits.
+Formatting sampled exceptional bits never changes them. A pointer edit changes
+the pointer object's bytes, never its pointee. These capabilities grant no access
+permission and do not qualify MMIO or unknown memory as ordinary storage.

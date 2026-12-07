@@ -12,6 +12,11 @@
 #include "tui/setup_capture.h"
 #include "tui/setup_restore.h"
 #include "model/images.h"
+#include "symbol/helper.h"
+#include "symbol/artifact.h"
+#include "model/symbol_browser.h"
+#include "model/symbol_adapters.h"
+#include "symbol/wire.h"
 
 #include <curses.h>
 #include <errno.h>
@@ -29,7 +34,10 @@
 enum {
     MAX_CONTROLS = 1024,
     FIELD_SIZE   = 256,
-    FORM_FIELDS  = 9
+    FORM_FIELDS  = 9,
+    SYMBOL_TEXT_PAGE = 256,
+    SYMBOL_TEXT_ROW = 16,
+    KEYBIND_HALF = (TB_BIND_COUNT + 1) / 2
 };
 
 /* Application key codes, separate from ncurses' standard/extended keys. */
@@ -39,7 +47,12 @@ enum {
     CONTENT_UP,
     CONTENT_RIGHT,
     SGR_MOUSE,
-    PASTE_BEGIN
+    PASTE_BEGIN,
+    WORD_BACK,
+    WORD_FORWARD,
+    PEEK_FIRST,
+    PEEK_SECOND,
+    PEEK_THIRD
 };
 
 typedef enum {
@@ -91,7 +104,18 @@ typedef enum {
     STACK_NAMES_PAGE,
     STACK_POINTS_PAGE,
     STACK_BOUNDS,
-    STACK_GUARD_PAGE
+    STACK_GUARD_PAGE,
+    ROW_MENU,
+    HELP_MENU,
+    TRANSFER_REVIEW,
+    ROW_DETAILS,
+    SYMBOL_MENU,
+    SYMBOL_ARTIFACTS,
+    SYMBOL_DETAILS,
+    SYMBOL_INPUT,
+    CONSOLE_REVIEW,
+    NATIVE_SOURCE_REVIEW,
+    NATIVE_BREAK_MENU
 } Page_e;
 
 typedef enum {
@@ -134,6 +158,10 @@ typedef enum {
 } CodeAction_e;
 
 typedef enum {
+    INTERACTION,
+    TRANSFER_ACTION,
+    DETAILS_ACTION,
+    MENU_NOTE,
     CONFIG_OPEN,
     THEME_ACTION,
     KEY_ACTION,
@@ -166,6 +194,9 @@ typedef enum {
     POPUP_SCROLLBAR,
     COMMAND_FIELD,
     COMMAND_SEND,
+    CONSOLE_REVIEW_ACTION,
+    NATIVE_SOURCE_ACTION,
+    NATIVE_BREAK_ACTION,
     SAVE_OPEN,
     INPUT_SUBMIT,
     CLOSE_ACCEPT,
@@ -188,6 +219,7 @@ typedef enum {
     REGISTER_FORMAT,
     REGISTER_EDIT_ACTION,
     MEMORY_ACTION,
+    SYMBOL_ACTION,
     MEMORY_FIELD,
     MEMORY_RANGE_ACTION,
     MEMORY_RANGE_PICK,
@@ -252,6 +284,8 @@ typedef struct {
     ControlKind_e kind;
     int           value;
     int           pane;
+    int           shortcut;
+    const char   *unavailable;
 } PopupItem_t;
 
 
@@ -266,6 +300,118 @@ typedef struct {
     int         index;
     bool        toggle;
 } Field_t;
+
+typedef enum {
+    SYMBOL_OFFLINE,
+    SYMBOL_OPTIONS,
+    SYMBOL_ARTIFACT_LIST,
+    SYMBOL_OPEN,
+    SYMBOL_SELECT,
+    SYMBOL_CLOSE,
+    SYMBOL_RESTART,
+    SYMBOL_CLEANUP,
+    SYMBOL_DISCOVER,
+    SYMBOL_ATTACH,
+    SYMBOL_DETACH,
+    SYMBOL_NAME,
+    SYMBOL_PATH,
+    SYMBOL_SEARCH,
+    SYMBOL_MODE,
+    SYMBOL_CASE,
+    SYMBOL_PROVIDER,
+    SYMBOL_KIND,
+    SYMBOL_ROLE,
+    SYMBOL_ORIGIN,
+    SYMBOL_SCOPE,
+    SYMBOL_PREVIOUS,
+    SYMBOL_NEXT,
+    SYMBOL_RECONSTRUCT,
+    SYMBOL_CANCEL,
+    SYMBOL_DETAIL,
+    SYMBOL_SECTION,
+    SYMBOL_ITEM_NEXT,
+    SYMBOL_ITEM_PREVIOUS,
+    SYMBOL_TEXT_NEXT,
+    SYMBOL_TEXT_PREVIOUS,
+    SYMBOL_SOURCE,
+    SYMBOL_MAPPING,
+    SYMBOL_RETURN,
+    SYMBOL_SOURCE_CANCEL,
+    SYMBOL_ARTIFACT_PREVIOUS,
+    SYMBOL_ARTIFACT_NEXT,
+    SYMBOL_OPEN_CANCEL,
+    SYMBOL_COMPANION_CANCEL,
+    SYMBOL_SOURCE_OPTIONS,
+    SYMBOL_SOURCE_CLEANUP,
+    SYMBOL_COVERAGE,
+    SYMBOL_ARTIFACT_INFO,
+    SYMBOL_ATTACH_ID,
+    SYMBOL_WATCH,
+    SYMBOL_MEMORY,
+    SYMBOL_BREAKPOINT,
+    SYMBOL_RUN_TO,
+    SYMBOL_NATIVE_BREAKS,
+    SYMBOL_CODE_BREAK,
+    SYMBOL_CODE_VIEW,
+    SYMBOL_BIND
+} SymbolAction_e;
+
+typedef struct {
+    TbSymbolBrowserSearch_t draft;
+    char                    name[TB_SYMBOL_BROWSER_TEXT + 1];
+    char                    path[TB_SYMBOL_BROWSER_TEXT + 1];
+    uint64_t                publication;
+    uint64_t                begin;
+    uint64_t                source;
+    uint64_t                pane_identity;
+    uint64_t                revision;
+    uint64_t                detail_context;
+    TbSymbolRecordId_t      detail_record;
+    TbSymbolRecordId_t      watch_record;
+    TbView_e                watch_target;
+    uint64_t               watch_query;
+    uint64_t               watch_previous;
+    uint64_t               setup_identity;
+    uint64_t               setup_revision;
+    int                    watch_row;
+    bool                   watch_pending;
+    bool                   setup_source_pending;
+    char                   watch_label[256];
+    bool                    query_visible;
+    bool                    query_historical;
+    bool                    source_visible;
+    bool                    source_historical;
+    int                     saved_scroll;
+    int                     saved_row;
+    int                     saved_horizontal;
+    bool                    preview;
+    bool                    all;
+    TbSymbolOutcome_e       query_outcome;
+    TbSymbolOutcome_e       detail_outcome;
+    TbSymbolOutcome_e       source_outcome;
+    TbSymbolOutcome_e       bind_outcome;
+} SymbolPane_t;
+
+typedef struct {
+    TbSymbolBudget_t      storage;
+    TbSymbolHelper_t     *helper;
+    TbSymbolArtifacts_t  *artifacts;
+    TbSymbolBrowser_t    *browser;
+    TbSymbolArtifactIds_t identities;
+    SymbolPane_t         *panes[TB_MAX_PANES];
+    int                   pane;
+    int                   input;
+    int                   detail_section;
+    size_t                detail_item;
+    size_t                detail_byte;
+    size_t                artifact_page;
+    uint64_t              selected;
+    uint64_t              cleanup_grace_ms;
+    bool                  offline;
+    bool                  closing;
+    char                  status[256];
+} SymbolFrontend_t;
+
 
 // one heap-owned application object; field grouping follows subsystem ownership.
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
@@ -292,6 +438,32 @@ typedef struct {
     TbDemo_t   demo;
     TbLayout_t layout;
     Form_t     forms[3];
+    struct {
+        TbSymbolPreparedFact_t *source;
+        uint64_t snapshot;
+        uint64_t line;
+        uint64_t proposed;
+        TbSymbolRuntimeContext_t runtime;
+        uint64_t pane_identity;
+        int pane;
+        bool run_to;
+        bool hardware;
+        bool preparing;
+        bool ready;
+        char thread[32];
+    } native_source;
+    TbSetupNative_t *setup_native_review;
+    uint64_t         setup_native_draft_revision;
+    uint64_t         setup_native_revision;
+    uint64_t native_break_selected;
+    size_t native_break_page;
+    int        console_review_pane;
+    size_t     console_review_offset;
+    size_t     console_review_location;
+    bool       console_review_locations;
+    bool       console_review_pending;
+    bool       console_review_insert;
+    bool       console_review_restore;
     int        session;
     int        focus;
     int        count;
@@ -305,6 +477,44 @@ typedef struct {
     bool       resizing;
     bool       keyboard_focus;
     bool       synchronized_output;
+    bool       redraw_pending;
+    WINDOW    *input_window;
+    int        row_pane;
+    struct {
+        uint64_t          identity;
+        uint64_t          revision;
+        TbView_e          view;
+        int               row;
+        TbSessionState_e  state;
+        TbGdbGeneration_t generation;
+    } row_context;
+    struct {
+        char text[32768];
+        int  offset;
+    } details;
+    struct {
+        bool       active;
+        TbLayout_t layout;
+        int        pane;
+        int        content;
+        int        fullscreen;
+        Control_t  control;
+        int        lower;
+        int        execution_pane;
+        bool       instruction_mode;
+    } peek;
+    struct {
+        TbView_e          view;
+        int               source;
+        TbView_e          source_view;
+        int               row;
+        uint64_t          identity;
+        TbGdbGeneration_t generation;
+        char              text[FIELD_SIZE];
+        TbSymbolPreparedFact_t *native;
+        uint64_t          native_definition;
+        uint64_t          destinations[TB_MAX_PANES];
+    } transfer;
     struct {
         bool               active;
         int                from;
@@ -358,6 +568,7 @@ typedef struct {
     bool             vim_history[128];
     bool             field_insert;
     bool             field_tracking;
+    bool             field_delete_pending;
     Control_t        field_identity;
     Page_e           field_page;
     bool             paste_active;
@@ -367,13 +578,15 @@ typedef struct {
     Page_e           paste_page;
     Control_t        paste_control;
     char             status[160];
+    SymbolFrontend_t symbols;
+
     TbSession_t     *debugger;
     bool             demo_mode;
     bool             live;
     bool             leave_session;
     bool             exit_after_close;
     bool             follow_log[TB_MAX_PANES];
-    wchar_t          input[FIELD_SIZE];
+    wchar_t          input[TB_CODE_PATH];
     bool             instruction_mode;
     int              code_pane;
     int              file_page;
@@ -404,6 +617,7 @@ typedef struct {
     int  break_pane;
     int  break_action;
     int  memory_pane;
+    bool memory_return_workspace;
     int  variable_pane;
     struct {
         bool              open;
@@ -503,6 +717,28 @@ typedef struct {
     bool                  restore_confirmed;
 } App_t;
 
+static SymbolPane_t *symbol_pane(App_t *app, int pane);
+static bool symbol_preview(const App_t *app, int pane);
+static void symbol_choices(App_t *app);
+static void draw_symbol_pane(App_t *app, int pane, TbRect_t rect);
+static void prepare_symbol_pane(App_t *app, int pane, TbRect_t rect);
+static void symbol_action(App_t *app, Control_t control);
+static const char *symbol_unavailable(const App_t *app, Control_t control);
+static void symbol_input_submit(App_t *app, const char *text);
+static bool symbol_service(App_t *app);
+static bool field_utf8(const wchar_t *value, char *target, size_t capacity);
+
+static void draw_vim_fields(App_t *app, bool underlay);
+static void interaction(App_t *app, Control_t control);
+static void transfer_destinations(App_t *app);
+static void transfer_action(App_t *app, Control_t control);
+static bool content_accelerator(App_t *app, wint_t key, bool special);
+static const char *action_unavailable(const App_t *app, Control_t control);
+static int action_shortcut(Control_t control);
+static const char *variable_edit_label(const App_t *app, int pane);
+static void row_choices(App_t *app);
+static void row_details(App_t *app, int pane);
+static void help_choices(App_t *app);
 static bool start_session(App_t *app);
 static bool profile_capture(App_t *app);
 static bool profile_load(App_t *app, const TbProfile_t *profile);
@@ -516,6 +752,7 @@ static bool prepare_paths(App_t *app);
 static TbScroll_t axis_scroll(int total, int visible, int offset);
 static void draw_setup(App_t *app);
 static bool setup_capture(App_t *app);
+static const TbSetupNative_t *setup_native_entry(App_t *app, uint64_t identity);
 // action code and entry index come from separate control fields.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 static void setup_activate(App_t *app, int action, int entry);
@@ -526,7 +763,7 @@ static bool editing_page(const App_t *app)
            app->page == CODE_FILES || app->page == BREAK_INPUT || app->page == MEMORY_INPUT ||
            app->page == WATCH_INPUT || app->page == DATA_WATCH_INPUT || app->page == PROFILE_TEXT ||
            app->page == MEMORY_RANGE_INPUT || app->page == STACK_INPUT || app->page == VARIABLE_EDIT ||
-           app->page == REGISTER_EDIT;
+           app->page == REGISTER_EDIT || app->page == SYMBOL_INPUT;
 }
 
 
@@ -556,7 +793,7 @@ static bool contextual_page(Page_e current)
 {
     return current == RESET_CONFIRM || current == SAVE_INPUT || current == CLOSE_CONFIRM ||
            (current >= CODE_MENU && current <= DATA_WATCH_INPUT) ||
-           (current >= MEMORY_RANGES && current <= STACK_GUARD_PAGE);
+           (current >= MEMORY_RANGES && current <= NATIVE_BREAK_MENU);
 }
 
 
@@ -564,12 +801,27 @@ static bool dropdown_page(Page_e current)
 {
     return current == CODE_MENU || current == MEMORY_MENU || current == VARIABLE_MENU ||
            current == BREAK_MENU || current == STACK_MENU || current == STACK_NAMES_PAGE ||
-           current == STACK_POINTS_PAGE;
+           current == STACK_POINTS_PAGE || current == ROW_MENU || current == HELP_MENU ||
+           current == TRANSFER_REVIEW || current == SYMBOL_MENU || current == SYMBOL_ARTIFACTS ||
+           current == SYMBOL_DETAILS || current == NATIVE_BREAK_MENU;
 }
 
 
 static void page(App_t *app, Page_e next)
 {
+    if (app->page == NATIVE_SOURCE_REVIEW && next != NATIVE_SOURCE_REVIEW) {
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source = NULL;
+    }
+    if (app->page == CONSOLE_REVIEW && next != CONSOLE_REVIEW && app->debugger) {
+        tb_session_console_cancel(app->debugger);
+        app->console_review_pending = false;
+        app->console_review_restore = true;
+    }
+    if (app->page == TRANSFER_REVIEW && next != TRANSFER_REVIEW) {
+        tb_symbol_prepared_release(app->transfer.native);
+        app->transfer.native = NULL;
+    }
     memset(app->assembly_boundary, 0, sizeof(app->assembly_boundary));
     if (app->page == REGISTER_EDIT && next != REGISTER_EDIT && app->debugger) {
         TbRegisters_t *registers = tb_session_registers(app->debugger);
@@ -607,9 +859,10 @@ static void page(App_t *app, Page_e next)
     app->popup.offset   = 0;
     app->popup.drag     = -1;
 
-    app->status[0]      = 0;
-    app->key_drag_grab  = app->script_drag_grab = -1;
-    app->field_tracking = app->field_insert = false;
+    app->status[0]            = 0;
+    app->key_drag_grab        = app->script_drag_grab = -1;
+    app->field_tracking       = app->field_insert = false;
+    app->field_delete_pending = false;
 
     app->theme_menu   = 0;
     app->page         = next;
@@ -801,6 +1054,9 @@ static void workspace_message(const App_t *app, char text[256])
         (void)snprintf(text, 256,
                        app->session ? "LIVE | %s | target %s | %.159s" : "LIVE | %s | PID %s | %.159s",
                        tb_session_state_name(app->debugger), target, operation_message(app));
+    } else if (app->symbols.offline) {
+        (void)snprintf(text, 256, "OFFLINE | retained metadata and inert intent | %.159s",
+                       operation_message(app));
     } else {
         (void)snprintf(text, 256, "DEMO | %s | PC 0x%08X | %.16s | %.159s",
                        app->demo.running ? "Running / stale" : "Paused",
@@ -860,16 +1116,22 @@ static TbRect_t menu_card(App_t *app, int width, int height)
 
 static int paragraph_chunk(const char *text, int width)
 {
-    int count = (int)strlen(text);
-    if (count > width) {
-        count = width;
-        while (count > 0 && text[count] != ' ')
-            --count;
-        if (!count)
-            count = width;
-    }
+    if (width < 1)
+        return *text ? 1 : 0;
 
-    return count;
+    int count = 0;
+    while (count < width && text[count] && text[count] != '\n')
+        ++count;
+    if (text[count] == '\n')
+        return count ? count : 1;
+    if (!text[count])
+        return count;
+
+    int boundary = count;
+    while (boundary > 0 && text[boundary] != ' ')
+        --boundary;
+
+    return boundary ? boundary : count;
 }
 
 
@@ -878,7 +1140,7 @@ static int paragraph_rows(const char *text, int width)
     int rows = 0;
     while (*text) {
         text += paragraph_chunk(text, width);
-        while (*text == ' ')
+        while (*text == ' ' || *text == '\n')
             ++text;
         ++rows;
     }
@@ -984,7 +1246,7 @@ static void menu_paragraph(TbRect_t card, int row, int lines, const char *text, 
         (void)snprintf(part, sizeof(part), "%.*s", count, text);
         tb_text(card.y + row + line, card.x + 2, width, style, 0, part);
         text += count;
-        while (*text == ' ')
+        while (*text == ' ' || *text == '\n')
             ++text;
     }
 }
@@ -1045,8 +1307,9 @@ static void button(App_t *app, int y, int x, int width, const char *label, Contr
         x     += padding;
         width  = length < width ? length : width;
     }
+    bool unavailable = action_unavailable(app, app->controls[index]) != NULL;
     tb_text(y, x, width, index == app->focus ? TB_SELECTED : TB_SURFACE,
-            index == app->focus ? A_UNDERLINE | A_BOLD : 0, label);
+            (index == app->focus ? A_UNDERLINE | A_BOLD : 0U) | (unavailable ? A_DIM : 0U), label);
 }
 
 
@@ -1232,6 +1495,43 @@ static void wide_text(int y, int x, int width, const wchar_t *text, size_t start
 }
 
 
+/* The control, fill, placeholder and caret use exactly the same field rectangle. */
+static void inline_field(App_t *app, TbRect_t rect, ControlKind_e kind, int pane,
+                         const wchar_t *value, size_t cursor, const char *placeholder)
+{
+    int  control = add_control(app, rect, kind, 0, pane);
+    bool focused = control >= 0 && control == app->focus;
+    tb_fill(rect, focused ? TB_SELECTED : TB_SURFACE);
+
+    size_t start = 0;
+    int    cells = 0;
+    for (size_t at = cursor; at > 0; --at) {
+        int width = wcwidth(value[at - 1]);
+        cells += width > 0 ? width : 1;
+        if (cells >= rect.w) {
+            start = at;
+            break;
+        }
+    }
+    if (*value) {
+        wide_text(rect.y, rect.x, rect.w, value, start, focused);
+    } else {
+        TbStyle_e style = focused ? TB_SELECTED : TB_SURFACE;
+        tb_text(rect.y, rect.x, rect.w, style, A_DIM, placeholder);
+    }
+
+    if (focused) {
+        int x = rect.x;
+        for (size_t at = start; at < cursor; ++at) {
+            int width = wcwidth(value[at]);
+            x += width > 0 ? width : 1;
+        }
+        app->command_caret_y = rect.y;
+        app->command_caret_x = x;
+    }
+}
+
+
 static void draw_header(App_t *app, const char *subtitle)
 {
     if (app->popup.active) {
@@ -1355,6 +1655,7 @@ static void draw_launcher(App_t *app)
 
     int actions = top + height - 1;
     button(app, actions, left + 2, 12, "[ Config ]", CONFIG_OPEN, 0, 0);
+    button(app, rule + 2, left + width - 23, 21, "[ Offline artifacts ]", SYMBOL_ACTION, 0, 0);
     if (app->previewed)
         button(app, actions, left + 15, width - 28, "[ Return to preview ]", BACK, 0, 0);
 
@@ -1666,7 +1967,7 @@ static int keybind_chrome(void)
 
 static int keybind_rows(void)
 {
-    int total = COLS >= 112 ? 15 : TB_BIND_COUNT;
+    int total = COLS >= 112 ? KEYBIND_HALF : TB_BIND_COUNT;
     int rows  = (selection_menu_limit() - keybind_chrome()) / 3;
 
     return rows < 1 ? 1 : rows < total ? rows : total;
@@ -1685,7 +1986,7 @@ static void keybind_select(App_t *app, int action)
         return;
 
     int rows  = keybind_rows();
-    int local = COLS >= 112 ? action % 15 : action;
+    int local = COLS >= 112 ? action % KEYBIND_HALF : action;
 
     if (local < app->key_scroll)
         app->key_scroll = local;
@@ -1695,14 +1996,14 @@ static void keybind_select(App_t *app, int action)
 
     app->key_selected = action;
     app->count        = 0;      /* Rebuild focus for rows entering the viewport. */
-    app->focus        = (COLS >= 112 ? action / 15 * rows : 0) + local - app->key_scroll;
+    app->focus        = (COLS >= 112 ? action / KEYBIND_HALF * rows : 0) + local - app->key_scroll;
 }
 
 
 static void keybind_scroll(App_t *app, int offset)
 {
     int rows    = keybind_rows();
-    int total   = COLS >= 112 ? 15 : TB_BIND_COUNT;
+    int total   = COLS >= 112 ? KEYBIND_HALF : TB_BIND_COUNT;
     int maximum = total - rows;
 
     app->key_scroll = offset < 0 ? 0 : offset > maximum ? maximum : offset;
@@ -1798,7 +2099,7 @@ static void draw_keybinds(App_t *app)
 
     bool dual  = COLS >= 112, compact = COLS < 64, dense = LINES < 26;
     int  rows  = keybind_rows();
-    int  total = dual ? 15 : TB_BIND_COUNT;
+    int  total = dual ? KEYBIND_HALF : TB_BIND_COUNT;
 
     if (app->key_scroll > total - rows)
         app->key_scroll = total - rows;
@@ -1832,7 +2133,7 @@ static void draw_keybinds(App_t *app)
         tb_text(top + (dense ? 3 : 5), x, table_width - key_width, TB_CYAN, A_BOLD, "Action");
         tb_text(top + (dense ? 3 : 5), key_x + 1, key_width - 2, TB_CYAN, A_BOLD, "Key");
         for (int row = 0; row < rows; ++row) {
-            int action = table * 15 + app->key_scroll + row;
+            int action = table * KEYBIND_HALF + app->key_scroll + row;
             int y      = top + first_row + row * 3;
 
             if (action < 0 || action >= TB_BIND_COUNT)
@@ -2194,12 +2495,44 @@ static TbScroll_t axis_scroll(int total, int visible, int offset)
 }
 
 
+static bool native_model_view(const App_t *app, TbView_e view)
+{
+    return app->live || (app->symbols.offline && (view == TB_WATCHES || view == TB_MEMORY));
+}
+
+
+static const char *variable_edit_label(const App_t *app, int pane)
+{
+    const TbDemoPane_t *tile = &app->demo.panes[pane];
+    TbView_e view = tile->tabs[tile->active];
+    const TbVariable_t *row = tb_variables_row(tb_session_variables(app->debugger),
+        view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES, (size_t)tile->row[view]);
+
+    return row && row->native ? "Review native scalar edit" : "Edit selected integer/bool";
+}
+
+
 static TbScroll_t workspace_scroll(const App_t *app, const TbDemoPane_t *pane, int visible)
 {
-    if (!app->live)
-        return tb_demo_scrollbar(&app->demo, pane, visible);
-
     int index = (int)(pane - app->demo.panes);
+    TbView_e selected_view = pane->tabs[pane->active];
+    if (selected_view == TB_SYMBOLS) {
+        TbSymbolMergedView_t window;
+        bool historical;
+        int rows = tb_symbol_browser_view(app->symbols.browser, (size_t)index, &window, &historical)
+            ? (int)(window.end - window.begin) : 0;
+        return axis_scroll(rows, app->body_height[index], pane->scroll[selected_view]);
+    }
+    if (symbol_preview(app, index)) {
+        TbSourcePreviewView_t source;
+        int rows = tb_symbol_browser_source_view(app->symbols.browser, (size_t)index, &source)
+            ? (int)source.lines : 0;
+        return axis_scroll(rows, app->body_height[index], pane->scroll[selected_view]);
+    }
+    if (app->symbols.offline && selected_view != TB_WATCHES && selected_view != TB_MEMORY)
+        return axis_scroll(0, visible, 0);
+    if (!native_model_view(app, selected_view))
+        return tb_demo_scrollbar(&app->demo, pane, visible);
     /* A prepared zero-row viewport must not borrow the fallback pane height. */
     if (app->body_width[index] > 0)
         visible = app->body_height[index];
@@ -2387,11 +2720,13 @@ static int body_top(const App_t *app, int pane)
     const TbDemoPane_t *p    = &app->demo.panes[pane];
     TbView_e            view = p->tabs[p->active];
 
-    if (app->live && view == TB_SOURCE && tb_code_tab_count(tb_session_code(app->debugger), pane) > 1)
+    if (!symbol_preview(app, pane) && app->live && view == TB_SOURCE &&
+        tb_code_tab_count(tb_session_code(app->debugger), pane) > 1)
         return 3;
 
-    return app->live && view == TB_MEMORY ? 4
-        : app->live && (view == TB_LOCALS || view == TB_WATCHES) ? 3
+    return view == TB_SYMBOLS ? 3
+        : native_model_view(app, view) && view == TB_MEMORY ? 4
+        : native_model_view(app, view) && (view == TB_LOCALS || view == TB_WATCHES) ? 3
         : 2;
 }
 
@@ -2598,7 +2933,7 @@ static int assembly_rows(const TbCodeView_t *view)
 
 static void code_focus(App_t *app, int pane)
 {
-    if (!app->live)
+    if (!app->live || pane < 0 || pane >= TB_MAX_PANES || symbol_preview(app, pane))
         return;
 
     TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
@@ -2611,7 +2946,7 @@ static void code_focus(App_t *app, int pane)
 
 static void select_pane(App_t *app, int pane)
 {
-    if (!tb_layout_has_pane(&app->layout, pane))
+    if (pane < 0 || pane >= TB_MAX_PANES || !tb_layout_has_pane(&app->layout, pane))
         return;
 
     int root = tb_layout_root(&app->layout, pane);
@@ -2625,9 +2960,13 @@ static void select_pane(App_t *app, int pane)
 
 static void reset_lower(App_t *app)
 {
+    app->peek.active = false;
     memset(app->assembly_columns, 0, sizeof(app->assembly_columns));
     memset(app->layout.lower_open, 0, sizeof(app->layout.lower_open));
     memset(app->layout.lower_height, 0, sizeof(app->layout.lower_height));
+    app->layout.height_adjusted = false;
+    app->layout.height_reference = 0;
+    app->layout.equal_heights = false;
     for (int i = 0; i < 3; ++i)
         app->layout.lower_order[i] = i;
 
@@ -2643,6 +2982,11 @@ static bool selected_location(App_t *app, char *location, size_t capacity, const
     TbDemoPane_t       *pane = &app->demo.panes[id];
     const TbCodeView_t *code = tb_code_view(tb_session_code(app->debugger), id);
     TbBreakpoints_t    *b    = tb_session_breakpoints(app->debugger);
+
+    if (app->instruction_mode && tb_code_native_view(tb_session_code(app->debugger), id)) {
+        status(app, "Native Disassembly rows need exact action facts; select code in Symbols instead.");
+        return false;
+    }
 
     if (!app->instruction_mode) {
         unsigned line = pane->row[TB_SOURCE] >= 0 ? (unsigned)pane->row[TB_SOURCE] + 1 : 0;
@@ -2674,8 +3018,174 @@ static bool selected_location(App_t *app, char *location, size_t capacity, const
 }
 
 
+static void native_source_cancel(App_t *app, int pane)
+{
+    tb_symbol_browser_compile_cancel(app->symbols.browser, (size_t)pane);
+    if (app->native_source.pane == pane && (app->native_source.preparing || app->native_source.ready)) {
+        app->native_source.preparing = false;
+        app->native_source.ready = false;
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source = NULL;
+    }
+}
+
+
+static bool native_source_context(const App_t *app, TbSymbolRuntimeContext_t *runtime)
+{
+    TbSymbolNativeContext_t current;
+    if (!runtime || !tb_symbol_native_profiles_context(
+            tb_symbol_browser_native_profiles(app->symbols.browser), &current))
+        return false;
+    *runtime = current.current;
+    return true;
+}
+
+
+static bool native_source_current(App_t *app, int pane, const TbSourcePreviewView_t *preview, uint64_t line)
+{
+    TbSymbolRuntimeContext_t current;
+    const TbSymbolRuntimeContext_t *captured = &app->native_source.runtime;
+    return app->native_source.snapshot == preview->raw.identity && app->native_source.line == line &&
+        app->native_source.pane_identity == app->layout.identities[pane] &&
+        native_source_context(app, &current) && current.stopped &&
+        current.generation.session == captured->generation.session &&
+        current.generation.stop == captured->generation.stop &&
+        current.generation.context == captured->generation.context && current.process == captured->process &&
+        current.instance == captured->instance && current.instance_revision == captured->instance_revision &&
+        current.mappings_revision == captured->mappings_revision &&
+        current.target_revision == captured->target_revision;
+}
+
+
+static bool native_source_action(App_t *app, int pane, bool run_to, uint64_t confirmed)
+{
+    if (!app->live || pane < 0 || pane >= TB_MAX_PANES || !symbol_preview(app, pane))
+        return false;
+
+    TbSourcePreviewView_t preview;
+    TbBreakpoints_t      *breaks = tb_session_breakpoints(app->debugger);
+    if (!tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &preview) || preview.historical ||
+        !tb_break_native_source_supported(breaks)) {
+        status(app,
+               "Exact native Source action unavailable: current compiled-row and runtime profile required.");
+        return false;
+    }
+
+    int row = app->demo.panes[pane].row[TB_SOURCE];
+    if (row < 0 || (size_t)row >= preview.lines)
+        return false;
+
+    if (app->native_source.preparing) {
+        status(app, "Exact compiled-location preparation is pending; Cancel is available in Source options.");
+        return false;
+    }
+    TbSymbolPreparedFact_t *source = NULL;
+    uint64_t                line   = (uint64_t)row + 1;
+    bool prepared = app->native_source.ready;
+    app->native_source.ready = false;
+    if (confirmed || prepared) {
+        if (!native_source_current(app, pane, &preview, line)) {
+            status(app, "Source selection or review is stale; select the exact current row and request again.");
+            return false;
+        }
+        source = app->native_source.source;
+        if (!tb_symbol_prepared_retain(source))
+            return false;
+    } else if (tb_symbol_browser_prepare_preview(app->symbols.browser, (size_t)pane, preview.raw.identity,
+                                                 &source) != TB_SYMBOL_SUCCESS) {
+        status(app, "Source selection evidence is no longer current.");
+        return false;
+    }
+
+    uint64_t                   existing = !run_to ? tb_break_native_source_find(breaks, source, line) : 0;
+    if (!existing && !confirmed && !prepared) {
+        TbSymbolRuntimeContext_t runtime;
+        if (!native_source_context(app, &runtime)) {
+            tb_symbol_prepared_release(source);
+            status(app, "A qualified stopped native runtime profile is required; no debugger operation sent.");
+            return false;
+        }
+        TbSymbolOutcome_e outcome = tb_symbol_browser_compile_source(app->symbols.browser, (size_t)pane,
+            source, line);
+        if (outcome != TB_SYMBOL_SUCCESS) {
+            tb_symbol_prepared_release(source);
+            status(app, "Exact compiled-location preparation unavailable; no debugger operation sent.");
+            return false;
+        }
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source = source;
+        app->native_source.snapshot = preview.raw.identity;
+        app->native_source.line = line;
+        app->native_source.pane = pane;
+        app->native_source.pane_identity = app->layout.identities[pane];
+        app->native_source.run_to = run_to;
+        app->native_source.hardware = app->break_hardware;
+        app->native_source.runtime = runtime;
+        app->native_source.preparing = true;
+        status(app,
+            "Preparing exact compiled Source locations; no target access or breakpoint mutation yet.");
+        return true;
+    }
+    const TbContextSnapshot_t *context  = tb_context_snapshot(tb_session_context(app->debugger));
+    uint64_t                   set      = 0;
+    uint64_t                   proposed = 0;
+    TbNativeSourceRequest_t request = {
+        .source         = source,
+        .line           = line,
+        .confirmed_line = confirmed,
+        .options = {
+            .thread   = confirmed ? app->native_source.thread : context->selected_thread,
+            .hardware = confirmed || prepared ? app->native_source.hardware : app->break_hardware,
+            .run_to   = run_to
+        }
+    };
+    bool okay = existing ? tb_break_native_retire(breaks, existing)
+        : tb_break_native_source(breaks, request, &set, &proposed);
+    if (!okay && proposed && proposed != line && !confirmed) {
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source   = source;
+        app->native_source.snapshot = preview.raw.identity;
+        app->native_source.line     = line;
+        app->native_source.proposed = proposed;
+        app->native_source.pane     = pane;
+        app->native_source.run_to   = run_to;
+        TbSymbolRuntimeContext_t runtime;
+        if (!native_source_context(app, &runtime)) {
+            tb_symbol_prepared_release(source);
+            app->native_source.source = NULL;
+            return false;
+        }
+        app->native_source.runtime = runtime;
+        app->native_source.hardware = request.options.hardware;
+        app->native_source.pane_identity = app->layout.identities[pane];
+        (void)snprintf(app->native_source.thread, sizeof(app->native_source.thread), "%s",
+                       context->selected_thread);
+        page(app, NATIVE_SOURCE_REVIEW);
+        return true;
+    }
+
+    tb_symbol_prepared_release(source);
+    if (prepared) {
+        tb_symbol_prepared_release(app->native_source.source);
+        app->native_source.source = NULL;
+    }
+    status(
+        app,
+        okay
+            ? existing
+                  ? "Retiring exact compiled-location set; logical intent retained."
+                  : "Exact compiled-location set prepared; inspect per-member installation status "
+                    "in Breakpoints."
+            : "Exact compiled locations unavailable; no name or nearby-line fallback was used.");
+    return okay;
+}
+
+
 static bool toggle_breakpoint(App_t *app)
 {
+    if (symbol_preview(app, app->demo.pane))
+        return native_source_action(app, app->demo.pane, false, 0);
+
     char                  location[8192];
     const TbBreakpoint_t *existing = NULL;
     TbBreakLocation_t     where;
@@ -3158,7 +3668,7 @@ static void frame_display_begin(App_t *app, int target)
     (void)snprintf(app->frame_display.thread, sizeof(app->frame_display.thread), "%s", c->selected_thread);
     for (int i = 0; i < TB_MAX_PANES; ++i) {
         const TbDemoPane_t *p = &app->demo.panes[i];
-        if (!exposed_pane(app, i))
+        if (!exposed_pane(app, i) || symbol_preview(app, i))
             continue;
 
         TbView_e v = p->tabs[p->active];
@@ -3267,6 +3777,10 @@ static void frame_display_present(App_t *app)
 
 static void select_context_row(App_t *app, int pane_index)
 {
+    if (pane_index < 0 || pane_index >= TB_MAX_PANES || symbol_preview(app, pane_index))
+        return;
+    if (app->demo.panes[pane_index].tabs[app->demo.panes[pane_index].active] == TB_SYMBOLS)
+        return;
     if (!app->live || app->frame_display.active)
         return;
 
@@ -3387,13 +3901,22 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
         const TbContextSnapshot_t *s     = tb_context_snapshot(tb_session_context(app->debugger));
 
         (void)snprintf(
-            header, sizeof(header), "%s | T%s frame %d | * changed ? read required ! unavailable%s",
+            header, sizeof(header), "%s | T%s frame %d%s",
             tb_session_state(app->debugger) != TB_SESSION_STOPPED || s->stale ? "STALE"
                 : stale ? "READ REQUIRED"
                 : "LIVE",
             s->selected_thread, s->selected.level, tb_variables_limited(v, kind) ? " | limited" : "");
-        tb_text(rect.y + 1, rect.x + 1, rect.w - 2, *error || stale ? TB_ORANGE : TB_MUTED, 0,
-                *error ? error : header);
+        if (!app->live && view == TB_WATCHES)
+            (void)snprintf(header, sizeof(header),
+                           "Native Watch intent; runtime binding and Read remain separate");
+        TbVariableEditState_e edit = tb_variables_edit_state(v);
+        bool needs_verification = index == app->variable_pane &&
+            (edit == TB_VARIABLE_EDIT_UNCERTAIN || edit == TB_VARIABLE_EDIT_PENDING ||
+             (edit == TB_VARIABLE_EDIT_ACKNOWLEDGED && stale));
+        tb_text(rect.y + 1, rect.x + 1, rect.w - 2,
+                needs_verification || *error || stale ? TB_ORANGE : TB_MUTED, 0,
+                needs_verification && *tb_variables_edit_error(v) ? tb_variables_edit_error(v)
+                    : *error ? error : header);
         tb_text(rect.y + 2, rect.x + 1, rect.w - 2, TB_MUTED, 0,
                 "    Name                     Type               Value");
 
@@ -3492,52 +4015,16 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
     if (view == TB_MEMORY) {
         TbMemory_t           *memory      = tb_session_memory(app->debugger);
         const TbMemoryView_t *data        = tb_memory_view(memory, index);
-        int                   label       = rect.w >= 25 ? 8 : 1;
-        int                   field_x     = rect.x + label;
-        int                   field_width = rect.w - label - 5;
-
-        tb_text(rect.y + 1, rect.x + 1, label - 1, TB_CYAN, 0, "Address");
-
-        int field = add_control(app, (TbRect_t) {
-            field_x,
-            rect.y + 1,
-            field_width,
-            1
-        }, MEMORY_FIELD, 0, index);
-        bool focused = field == app->focus;
-
-        tb_fill((TbRect_t) {
-            field_x,
-            rect.y + 1,
-            field_width,
-            1
-        }, focused ? TB_SELECTED : TB_SURFACE);
-
-        size_t cursor      = app->memory_cursor[index];
-        size_t field_start = 0;
-        int    cells       = 0;
-
-        for (size_t p = cursor; p > 0; --p) {
-            int width = wcwidth(app->memory_input[index][p - 1]);
-            cells += width > 0 ? width : 1;
-            if (cells >= field_width) {
-                field_start = p;
-                break;
-            }
-        }
-
-        wide_text(rect.y + 1, field_x, field_width, app->memory_input[index], field_start, focused);
+        TbMemoryDraft_t draft;
+        inline_field(app, (TbRect_t) {
+            .x = rect.x + 1,
+            .y = rect.y + 1,
+            .w = rect.w - 6,
+            .h = 1
+        }, MEMORY_FIELD, index, app->memory_input[index], app->memory_cursor[index],
+                     tb_memory_draft(memory, index, &draft) && draft.kind == TB_MEMORY_DRAFT_NATIVE
+                         ? draft.text : "Enter memory address...");
         button(app, rect.y + 1, rect.x + rect.w - 4, 3, "Go", MEMORY_ACTION, 0, index);
-        if (focused) {
-            int x = field_x;
-            for (size_t p = field_start; p < cursor; ++p) {
-                int width = wcwidth(app->memory_input[index][p]);
-                x += width > 0 ? width : 1;
-            }
-
-            app->command_caret_y = rect.y + 1;
-            app->command_caret_x = x;
-        }
 
         bool            stale = tb_memory_stale(memory, index);
         char            header[384];
@@ -3553,6 +4040,15 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
                            : order == TB_MEMORY_BIG ? "BE"
                            : "byte order unknown",
                        data->expression, (long long)data->offset, data->length);
+        if (tb_memory_draft(memory, index, &draft) && draft.kind == TB_MEMORY_DRAFT_NATIVE)
+            (void)snprintf(header, sizeof(header),
+                           "%sNative draft C%llu:%llu:0x%llx | Go: object storage %uB",
+                           data->native && data->native_context == draft.context &&
+                               tb_symbol_record_equal(&data->native_record, &draft.record)
+                                   ? "" : "DRAFT ONLY | ",
+                           (unsigned long long)draft.record.content_id,
+                           (unsigned long long)draft.record.section_index,
+                           (unsigned long long)draft.record.record_offset, data->length);
         if (*data->error)
             (void)snprintf(header, sizeof(header), "%s | %s", stale ? "STALE" : "LIVE", data->error);
 
@@ -3568,9 +4064,12 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
         }
 
         tb_text(rect.y + 2, rect.x + 1, rect.w - 2, *data->error || stale ? TB_ORANGE : TB_MUTED, 0, header);
-        tb_text(rect.y + 3, rect.x + 1, rect.w - 2, TB_MUTED, 0,
-                data->mmio ? "Declared address   Width  Sample (no register metadata)"
-                    : "Address             Hex bytes                                        ASCII");
+        char columns[128];
+        tb_memory_header(memory, index, columns, sizeof(columns));
+        size_t header_offset = (size_t)app->horizontal[index][view];
+        if (header_offset > strlen(columns))
+            header_offset = strlen(columns);
+        tb_text(rect.y + 3, rect.x + 1, app->body_width[index], TB_MUTED, 0, columns + header_offset);
 
         TbScroll_t scroll = workspace_scroll(app, pane, rect.h - 3);
         for (int i = 0; i < scroll.visible && i + scroll.offset < scroll.total; ++i) {
@@ -3582,14 +4081,19 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
                 offset = strlen(text);
 
             tb_text(rect.y + 4 + i, rect.x + 1, app->body_width[index], stale ? TB_MUTED : TB_CYAN,
-                    data->mmio && pane->row[TB_MEMORY] == i + scroll.offset ? A_UNDERLINE : 0, text + offset);
+                    app->content_pane == index && pane->row[TB_MEMORY] == i + scroll.offset
+                        ? A_UNDERLINE : 0, text + offset);
             if (!stale) {
-                tb_text(rect.y + 4 + i, rect.x + 1, app->body_width[index], TB_PANEL, 0, text + offset);
+                tb_text(rect.y + 4 + i, rect.x + 1, app->body_width[index], TB_PANEL,
+                        app->content_pane == index && pane->row[TB_MEMORY] == i + scroll.offset
+                            ? A_UNDERLINE : 0,
+                        text + offset);
                 if (offset < 18) {
                     tb_text(rect.y + 4 + i, rect.x + 1,
                             18 - (int)offset < app->body_width[index] ? 18 - (int)offset
                                 : app->body_width[index],
-                            TB_PURPLE, 0, text + offset);
+                            TB_PURPLE, app->content_pane == index && pane->row[TB_MEMORY] == i + scroll.offset
+                                ? A_UNDERLINE : 0, text + offset);
                 }
 
                 const char *ascii = strchr(text, '|');
@@ -3598,8 +4102,9 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
                     int    x     = start > offset ? (int)(start - offset) : 0;
 
                     if (x < app->body_width[index]) {
-                        tb_text(rect.y + 4 + i, rect.x + 1 + x, app->body_width[index] - x, TB_MUTED, 0,
-                                text + (offset > start ? offset : start));
+                        tb_text(rect.y + 4 + i, rect.x + 1 + x, app->body_width[index] - x, TB_MUTED,
+                                app->content_pane == index && pane->row[TB_MEMORY] == i + scroll.offset
+                                    ? A_UNDERLINE : 0, text + (offset > start ? offset : start));
                     }
                 }
             }
@@ -3616,6 +4121,8 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
         int x = data->mmio ? 13 : 11;
         button(app, rect.y + rect.h - 1, rect.x + x, rect.w - x - 1 < 9 ? rect.w - x - 1 : 9, " Options ",
                MEMORY_ACTION, 6, index);
+        if (rect.w >= x + 20)
+            button(app, rect.y + rect.h - 1, rect.x + x + 10, 9, " Access ", MEMORY_ACTION, 8, index);
         return;
     }
 
@@ -3681,51 +4188,15 @@ static void draw_native_pane(App_t *app, int index, TbRect_t rect)
             tb_text(rect.y + 2 + i, rect.x + 1, app->body_width[index], TB_PANEL, 0, text + offset);
         }
 
-        int y           = rect.y + rect.h - 1 - console_footer_rows(view, rect.h);
-        int label       = rect.w >= 25 ? 8 : 1;
-        int field_x     = rect.x + label;
-        int field_width = rect.w - label - 6;
-        int field = add_control(app, (TbRect_t) {
-            rect.x + 1,
-            y,
-            rect.w - 7,
-            1
-        }, COMMAND_FIELD, 0, index);
-        bool focused = field == app->focus;
-
-        tb_text(y, rect.x + 1, label - 1, TB_CYAN, 0, "Command");
-        tb_fill((TbRect_t) {
-            field_x,
-            y,
-            field_width,
-            1
-        }, focused ? TB_SELECTED : TB_SURFACE);
-
-        size_t cursor = app->command_cursor[index];
-        size_t start  = 0;
-        int    cells  = 0;
-
-        for (size_t p = cursor; p > 0; --p) {
-            int width = wcwidth(app->command_input[index][p - 1]);
-            cells += width > 0 ? width : 1;
-            if (cells >= field_width) {
-                start = p;
-                break;
-            }
-        }
-
-        wide_text(y, field_x, field_width, app->command_input[index], start, focused);
+        int y = rect.y + rect.h - 1 - console_footer_rows(view, rect.h);
+        inline_field(app, (TbRect_t) {
+            .x = rect.x + 1,
+            .y = y,
+            .w = rect.w - 7,
+            .h = 1
+        }, COMMAND_FIELD, index, app->command_input[index], app->command_cursor[index],
+                     "Enter GDB command...");
         button(app, y, rect.x + rect.w - 5, 4, "Send", COMMAND_SEND, 0, index);
-        if (focused) {
-            int x = field_x;
-            for (size_t p = start; p < cursor; ++p) {
-                int width = wcwidth(app->command_input[index][p]);
-                x += width > 0 ? width : 1;
-            }
-
-            app->command_caret_x = x;
-            app->command_caret_y = y;
-        }
 
         button(app, rect.y + rect.h - 1, rect.x + 1, rect.w - 2 < 10 ? rect.w - 2 : 10, " Save Log ",
                SAVE_OPEN, 0, index);
@@ -3790,6 +4261,7 @@ static bool exposed_control(const App_t *app, Control_t control)
 
 static void toggle_lower(App_t *app, int lower)
 {
+    app->peek.active = false;
     if (lower < 0 || lower >= 3)
         return;
 
@@ -3801,6 +4273,59 @@ static void toggle_lower(App_t *app, int lower)
     app->menu         = -1;
     app->content_pane = pane;
     app->focus        = 0;
+}
+
+
+static void draw_column_navigation(App_t *app, int y)
+{
+    int left      = 1;
+    int available = COLS - 2;
+
+    if (app->layout.count > TB_DEFAULT_PANES) {
+        button(app, y + 1, left, 8, "< Prev", PREVIOUS_PANE, 0, 0);
+        button(app, y + 1, COLS - 9, 8, "Next >", NEXT_PANE, 0, 0);
+
+        char                description[96];
+        const TbDemoPane_t *pane = &app->demo.panes[app->demo.pane];
+
+        (void)snprintf(description, sizeof(description), "Pane %d | %.30s | %d total",
+                       app->demo.pane + 1, tb_view_names[pane->tabs[pane->active]], app->layout.count);
+        tb_text(y + 1, 10, COLS - 20, TB_MUTED, 0, description);
+    }
+
+    int width = (available - 2) / 3;
+    left += (available - (3 * width + 2)) / 2;
+
+    int selected = tb_layout_root(&app->layout, app->demo.pane) % 3;
+    for (int column = 0; column < 3; ++column) {
+        int                 pane  = app->layout.root_focus[column];
+        const TbDemoPane_t *model = &app->demo.panes[pane];
+        char                label[80];
+
+        (void)snprintf(label, sizeof(label), "%d. %s", column + 1, tb_view_names[model->tabs[model->active]]);
+
+        TbRect_t box = {
+            .x = left + column * (width + 1),
+            .y = y,
+            .w = width,
+            .h = 1
+        };
+        int       control = add_control(app, box, FOCUS_PANE, pane, pane);
+        bool      active  = selected == column;
+        TbStyle_e style = active ? TB_ACTIVE_TAB : TB_TAB;
+
+        tb_fill(box, style);
+
+        int length  = (int)strlen(label);
+        int padding = length < width ? (width - length) / 2 : 0;
+
+        tb_text(y, box.x + padding, width - padding, style,
+                (active ? A_BOLD : 0U) | (control == app->focus ? A_UNDERLINE : 0U), label);
+        if (column < 2) {
+            tb_style(TB_BORDER, 0);
+            (void)mvaddch(y, box.x + width, ACS_VLINE);
+        }
+    }
 }
 
 
@@ -3831,8 +4356,31 @@ static void draw_lower_bars(App_t *app)
             1
         }, FOCUS_PANE, pane, pane);
 
+        char text[96];
+        const char *attention = "";
+        TbView_e view = p->tabs[p->active];
+        if (app->live && view == TB_MEMORY) {
+            const TbMemoryView_t *memory = tb_memory_view(tb_session_memory(app->debugger), pane);
+            attention = memory->pending || memory->register_pending ? " [pending]"
+                : *memory->error || *memory->register_error ? " [!]"
+                : memory->configured && tb_memory_stale(tb_session_memory(app->debugger), pane)
+                ? " [stale]" : "";
+        } else if (app->live && (view == TB_LOCALS || view == TB_WATCHES)) {
+            TbVariableView_e kind = view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES;
+            TbVariables_t *variables = tb_session_variables(app->debugger);
+            size_t count = tb_variables_count(variables, kind);
+            for (size_t row = 0; row < count; ++row) {
+                const TbVariable_t *value = tb_variables_row(variables, kind, row);
+                if (value && !value->fresh) {
+                    attention = " [unread]";
+                    break;
+                }
+            }
+        }
+        (void)snprintf(text, sizeof(text), "%s%s", tb_view_names[view],
+                       (int)(strlen(tb_view_names[view]) + strlen(attention)) < bar.w - 7 ? attention : "");
         tb_text(bar.y, bar.x, bar.w - 7, app->focus == label ? TB_ACTIVE_TAB : TB_TAB,
-                app->focus == label ? A_UNDERLINE : 0, tb_view_names[p->tabs[p->active]]);
+                app->focus == label ? A_UNDERLINE : 0, text);
         button(app, bar.y, bar.x + bar.w - 7, 1, app->layout.lower_open[lower] ? "_" : "^", LOWER_TOGGLE,
                lower, pane);
         button(app, bar.y, bar.x + bar.w - 5, 4, "...", MENU, 0, pane);
@@ -3862,7 +4410,11 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
         int  tab = (pane->active + pass) % pane->count;
         char label[64];
 
-        (void)snprintf(label, sizeof(label), " %s ", tb_view_names[pane->tabs[tab]]);
+        bool stepping = app->live && !symbol_preview(app, pane_index) &&
+                        pane_index == app->execution_pane && tab == pane->active &&
+            pane->tabs[tab] == (app->instruction_mode ? TB_DISASSEMBLY : TB_SOURCE);
+        (void)snprintf(label, sizeof(label), " %s%s ", tb_view_names[pane->tabs[tab]],
+                       stepping ? " [step]" : "");
 
         int width     = (int)strlen(label);
         int available = rect.x + rect.w - (lower >= 0 ? 8 : 6) - x;
@@ -3899,7 +4451,9 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
                 : pane_index == app->demo.pane ? ">"
                 : " ");
     if (app->fullscreen_source == pane_index) {
-        tb_text(rect.y, rect.x + 1, rect.w - 16, TB_ACTIVE_TAB, A_BOLD, "Source | fullscreen");
+        tb_text(rect.y, rect.x + 1, rect.w - 16, TB_ACTIVE_TAB, A_BOLD,
+                app->live && app->execution_pane == pane_index && !app->instruction_mode
+                    ? "Source | fullscreen [step]" : "Source | fullscreen");
         button(app, rect.y, rect.x + rect.w - 14, 13, "[ Restore ]", CODE_ACTION, CODE_FULLSCREEN,
                pane_index);
     } else {
@@ -3913,7 +4467,11 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
         if (!exposed_pane(app, pane_index))
             return;
 
-        if (app->live)
+        bool model_view = native_model_view(app, pane->tabs[pane->active]);
+        bool native_metadata = pane->tabs[pane->active] == TB_SYMBOLS || symbol_preview(app, pane_index);
+        if (native_metadata)
+            prepare_symbol_pane(app, pane_index, rect);
+        else if (model_view)
             prepare_scrollbars(app, pane_index, rect);
         else
             resize_viewport(app, pane_index, rect.h - 3);
@@ -3922,17 +4480,22 @@ static void draw_pane(App_t *app, int pane_index, TbRect_t rect)
                           (TbRect_t) {
                               rect.x + 1,
                               rect.y + body_top(app, pane_index),
-                              app->live ? app->body_width[pane_index] : rect.w - 3,
-                              app->live ? app->body_height[pane_index] : rect.h - 3
+                              model_view || native_metadata ? app->body_width[pane_index] : rect.w - 3,
+                              model_view || native_metadata ? app->body_height[pane_index] : rect.h - 3
                           },
                           BODY, 0, pane_index);
-        if (app->live) {
+        if (native_metadata) {
+            draw_symbol_pane(app, pane_index, rect);
+        } else if (app->symbols.offline && !model_view) {
+            tb_text(rect.y + 2, rect.x + 1, rect.w - 2, TB_MUTED, 0,
+                    "Offline workspace. Choose Symbols to inspect an artifact.");
+        } else if (model_view) {
             draw_native_pane(app, pane_index, rect);
         } else {
             tb_render_demo(&app->demo, pane_index, rect);
         }
 
-        if (app->live) {
+        if (model_view || native_metadata) {
             draw_scrollbars(app, pane_index, rect);
             return;
         }
@@ -3965,38 +4528,29 @@ static int toolbar_last_row(char actions[7][64], int reserve)
 }
 
 
-static void draw_workspace_status(const App_t *app, int notice_y, int target_y)
+static void draw_workspace_status(const App_t *app, int y)
 {
+    char description[192];
+    bool owner_visible = app->live && app->execution_pane >= 0 && app->execution_pane < TB_MAX_PANES &&
+        exposed_pane(app, app->execution_pane) && !symbol_preview(app, app->execution_pane) &&
+        app->panes[app->execution_pane].w >=
+            (app->instruction_mode ? 30 : 25) &&
+        app->demo.panes[app->execution_pane].tabs[app->demo.panes[app->execution_pane].active] ==
+            (app->instruction_mode ? TB_DISASSEMBLY : TB_SOURCE);
+    (void)snprintf(description, sizeof(description), "%s%s%s",
+                   app->symbols.offline ? "Offline artifacts | no debugger" : session_names[app->session],
+                   app->symbols.offline ? "" : !app->live ? " | DEMO debugger values simulated"
+                       : owner_visible ? "" : " | ",
+                   !app->live || owner_visible ? ""
+                       : app->instruction_mode ? "instruction stepping (code pane hidden)"
+                       : "source stepping (code pane hidden)");
     tb_fill((TbRect_t) {
-        0,
-        notice_y,
-        COLS,
-        1
-    }, TB_NOTICE);
-    tb_text(notice_y, 1, COLS - 2, TB_NOTICE, 0,
-            app->live ? (app->session == 1
-                ? (app->instruction_mode
-                                 ? "LIVE OPENOCD | instruction stepping | live code, context and console"
-                                 : "LIVE OPENOCD | source stepping | live code, context and console")
-                : app->session == 2
-                ? (app->instruction_mode
-                                 ? "LIVE REMOTE | instruction stepping | live code, context and console"
-                                 : "LIVE REMOTE | source stepping | live code, context and console")
-                : app->instruction_mode
-                ? "LIVE NATIVE | instruction stepping | live code, context and console"
-                : "LIVE NATIVE | source stepping | live code, context and console")
-                : "DEMO / VISUAL REFERENCE  |  All values simulated. No debugger connected.");
-    tb_fill((TbRect_t) {
-        0,
-        target_y,
-        COLS,
-        1
+        .x = 0,
+        .y = y,
+        .w = COLS,
+        .h = 1
     }, TB_CHROME);
-    tb_text(target_y, 1, COLS - 20, TB_TARGET, 0, session_names[app->session]);
-    tb_text(target_y, COLS - 18, 17, TB_STATE, A_BOLD,
-            app->live ? tb_session_state_name(app->debugger)
-                : app->demo.running ? "Running / stale"
-                : "Paused (demo)");
+    tb_text(y, 1, COLS - 2, TB_TARGET, 0, description);
 }
 
 
@@ -4024,7 +4578,7 @@ static void draw_workspace(App_t *app)
 
     /* Keep the toolbar's row budget while making room for the closing controls. */
     int baseline_row   = toolbar_last_row(actions, 18);
-    int trailing_width = app->live ? 32 : 24;
+    int trailing_width = app->live ? 36 : 28;
     for (int i = 6; i >= 0 && toolbar_last_row(actions, trailing_width) > baseline_row; --i)
         (void)snprintf(actions[i], sizeof(actions[i]), " %s ", short_names[i]);
 
@@ -4049,6 +4603,7 @@ static void draw_workspace(App_t *app)
         x += width + 1;
     }
 
+    button(app, toolbar_top, COLS - (app->live ? 35 : 27), 3, " ? ", INTERACTION, TB_BIND_HELP, -1);
     if (app->live)
         button(app, toolbar_top, COLS - 31, 7, " Setup ", SETUP_ACTION, 0, 0);
 
@@ -4056,8 +4611,6 @@ static void draw_workspace(App_t *app)
     button(app, toolbar_top, COLS - 7, 6, " Quit ", QUIT, 0, 0);
 
     int notice_y = ++y;
-    int target_y = ++y;
-
     ++y;
 
     TbRect_t area = {
@@ -4090,7 +4643,7 @@ static void draw_workspace(App_t *app)
     /* Reuse the existing pre-pane blank row without moving the layout.
      * Compact layouts need that row for their pane selector. */
     int status_gap = COLS >= 124 && (tiled || fullscreen) ? 1 : 0;
-    draw_workspace_status(app, notice_y + status_gap, target_y + status_gap);
+    draw_workspace_status(app, notice_y + status_gap);
     if (app->live) {
         bool threads = false, frames = false, registers = false, locals = false, watches = false;
         for (int i = 0; i < app->layout.count; ++i) {
@@ -4116,39 +4669,16 @@ static void draw_workspace(App_t *app)
             bool     visible = exposed_pane(app, pane);
             TbView_e view    = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
 
-            tb_code_visible(tb_session_code(app->debugger), pane, visible && view == TB_SOURCE,
+            tb_code_visible(tb_session_code(app->debugger), pane,
+                            visible && view == TB_SOURCE && !symbol_preview(app, pane),
                             visible && view == TB_DISASSEMBLY);
             tb_memory_visible(tb_session_memory(app->debugger), pane, visible && view == TB_MEMORY);
             tb_stack_visible(tb_session_stack(app->debugger), pane, visible && view == TB_STACK);
         }
     }
 
-    if (!tiled) {
-        const char *const labels[] = {"1 Source", "2 Asm", "3 Regs", "4 Mem", "5 Locals", "6 Log"};
-        if (app->layout.count == TB_DEFAULT_PANES) {
-            for (int i = 0; i < TB_DEFAULT_PANES; ++i) {
-                int pane = app->layout.order[i];
-                if (pane == i) {
-                    button(app, y, i * 8, 8, labels[i], FOCUS_PANE, pane, 0);
-                } else {
-                    char label[32];
-                    (void)snprintf(label, sizeof(label), "%d %.5s", pane + 1,
-                                   tb_view_names[app->demo.panes[pane].tabs[app->demo.panes[pane].active]]);
-                    button(app, y, i * 8, 8, label, FOCUS_PANE, pane, 0);
-                }
-            }
-        } else {
-            button(app, y, 1, 8, "< Prev", PREVIOUS_PANE, 0, 0);
-
-            char label[96];
-            (void)snprintf(
-                label, sizeof(label), "Pane %d | %.30s | %d total", app->demo.pane + 1,
-                tb_view_names[app->demo.panes[app->demo.pane].tabs[app->demo.panes[app->demo.pane].active]],
-                app->layout.count);
-            tb_text(y, 10, COLS - 20, TB_MUTED, 0, label);
-            button(app, y, COLS - 9, 8, "Next >", NEXT_PANE, 0, 0);
-        }
-    }
+    if (!tiled && !fullscreen)
+        draw_column_navigation(app, y);
 
     for (int layer = 0; layer < TB_DEFAULT_PANES; ++layer) {
         int root = layer < 3 || !app->layout.overlays ? layer : app->layout.lower_order[layer - 3] + 3;
@@ -4214,17 +4744,27 @@ static void draw_workspace(App_t *app)
         draw_lower_bars(app);
 
     char footer[256];
+    char help[24];
+    char content[24];
+    char actions_key[24];
+    char hints[256];
     workspace_message(app, footer);
-    draw_footer_spaced(
-        footer,
-        app->content_pane >= 0
-            ? "CONTENT FOCUS | Ctrl+arrows: pane | Esc: controls | arrows / custom keys: browse | Ctrl+Q "
-            "quit app"
-            : fullscreen ? "Source fullscreen | Esc or Restore: tiled workspace | Ctrl+Q quit app"
-            : app->resizing ? "Resize: Tab selects divider | arrows move | Enter / Esc finish"
-            : app->live ? "Console: Command + Enter / Send | Save Log | Ctrl+Q quit app"
-            : "DEMO | ... pane actions | drag dividers | q launcher | Ctrl+Q quit app",
-        TB_HINT_TEXT, TB_HINT_TEXT, true);
+    tb_keybind_name(app->preferences.keys[TB_BIND_HELP], help, sizeof(help));
+    tb_keybind_name(app->preferences.keys[TB_BIND_CONTENT], content, sizeof(content));
+    tb_keybind_name(app->preferences.keys[TB_BIND_ROW_MENU], actions_key, sizeof(actions_key));
+    if (app->resizing) {
+        (void)snprintf(hints, sizeof(hints),
+                       "Resize: Tab selects divider | arrows move | Enter / Esc finish");
+    } else if (app->peek.active) {
+        (void)snprintf(hints, sizeof(hints), "PEEK | Esc restores layout/focus | %s actions | %s help",
+                       actions_key, help);
+    } else if (app->content_pane >= 0) {
+        (void)snprintf(hints, sizeof(hints), "CONTENT FOCUS | %s actions | Esc controls | %s help",
+                       actions_key, help);
+    } else {
+        (void)snprintf(hints, sizeof(hints), "Controls | %s content | %s help | Ctrl+Q quit", content, help);
+    }
+    draw_footer_spaced(footer, hints, TB_HINT_TEXT, TB_HINT_TEXT, true);
 
     TbRect_t frame_panes[TB_MAX_PANES + 3];
     memcpy(frame_panes, app->panes, sizeof(app->panes));
@@ -4284,7 +4824,7 @@ static void image_review_text(const char *text, TbRect_t card, int offset, int *
 
         ++*row;
         text += count;
-        while (*text == ' ')
+        while (*text == ' ' || *text == '\n')
             ++text;
     }
 }
@@ -4699,6 +5239,20 @@ static void draw_input(App_t *app)
                 "Catalog metadata only; no configuration script is executed.");
     }
 
+    if (app->page == SYMBOL_INPUT) {
+        static const char *const labels[] = {
+            "Open artifact: complete absolute ELF path", "Search text (empty browses the committed scope)",
+            "Source path filter (empty clears)", "Attach companion: complete absolute path",
+            "GNU discovery: additional absolute root (empty uses standard locations)",
+            "Source mapping: complete absolute local file path",
+            "Attach companion: complete absolute build-ID candidate path"
+        };
+        draw_header(app, "Native metadata / offline Source");
+        tb_text(top + 1, left, width, TB_CYAN, A_BOLD, labels[app->symbols.input]);
+        tb_text(top + 3, left, width, TB_MUTED, 0,
+                "Explicit local operation. No GDB evaluation, target read, or live action.");
+    }
+
     TbRect_t field = {
         left,
         top + 5,
@@ -4727,7 +5281,12 @@ static void draw_input(App_t *app)
         tb_text(top + 7, left, width, TB_ORANGE, 0, app->memory_input_error);
 
     button(app, top + card.h - 2, left, 14,
-           profile_text || app->page == SCRIPT_FILTER || app->page == MEMORY_RANGE_INPUT ? "[ Apply ]"
+           app->page == SYMBOL_INPUT ? (app->symbols.input == 0 ? "[ Open ]"
+               : app->symbols.input == 1 ? "[ Search ]"
+               : app->symbols.input == 3 || app->symbols.input == 6 ? "[ Attach ]"
+               : app->symbols.input == 4 ? "[ Discover ]"
+               : app->symbols.input == 5 ? "[ Browse ]" : "[ Apply ]")
+               : profile_text || app->page == SCRIPT_FILTER || app->page == MEMORY_RANGE_INPUT ? "[ Apply ]"
                : data_watch ? "[ Create ]"
                : watch ? "[ Add ]"
                : memory_edit ? (app->memory_edit_confirm ? "[ Apply ]" : "[ Review ]")
@@ -5240,24 +5799,2084 @@ static void popup_item(App_t *app, const char *label, ControlKind_e kind, int va
         return;
 
     PopupItem_t *item = &app->popup.items[app->popup.count++];
+    *item = (PopupItem_t) {0};
     (void)snprintf(item->label, sizeof(item->label), "%s", label);
     item->kind  = kind;
     item->value = value;
     item->pane  = pane;
+    Control_t control = {
+        .kind  = kind,
+        .value = value,
+        .pane  = pane
+    };
+    item->shortcut = action_shortcut(control);
+    for (int i = 0; item->shortcut && i < TB_BIND_COUNT; ++i) {
+        if (app->preferences.keys[i] == item->shortcut)
+            item->shortcut = 0;
+    }
+    item->unavailable = action_unavailable(app, control);
+}
+
+
+static const char *symbol_outcome(TbSymbolOutcome_e outcome)
+{
+    static const char *const names[] = {
+        "pending", "ready", "unsupported", "cancelled", "stale", "resource exhausted", "malformed", "failed"};
+
+    return (unsigned)outcome < sizeof(names) / sizeof(names[0]) ? names[outcome] : "unavailable";
+}
+
+
+static SymbolPane_t *symbol_pane(App_t *app, int pane)
+{
+    if (pane < 0 || pane >= TB_MAX_PANES || !app->symbols.browser)
+        return NULL;
+    if (app->symbols.panes[pane])
+        return app->symbols.panes[pane];
+    if (!tb_symbol_budget_reserve(&app->symbols.storage, sizeof(SymbolPane_t)))
+        return NULL;
+
+    SymbolPane_t *state = calloc(1, sizeof(*state));
+    if (!state) {
+        (void)tb_symbol_budget_release(&app->symbols.storage, sizeof(*state));
+        return NULL;
+    }
+    TbSymbolSearchRequest_t defaults;
+    tb_symbol_search_defaults(&defaults);
+    state->pane_identity            = app->layout.identities[pane];
+    state->revision                 = 1;
+    state->bind_outcome             = TB_SYMBOL_UNSUPPORTED;
+    state->draft.selected           = app->symbols.selected;
+    state->draft.origin             = TB_SYMBOL_COMPANION_ORIGIN_ALL;
+    state->draft.filters.kinds      = defaults.kinds;
+    state->draft.filters.roles      = defaults.roles;
+    state->draft.filters.provenance = defaults.provenance;
+    state->draft.filters.origins    = defaults.origins;
+    state->draft.filters.name.mode  = TB_SYMBOL_MATCH_SUBSTRING;
+    state->draft.filters.path.mode  = TB_SYMBOL_MATCH_SUBSTRING;
+    app->symbols.panes[pane]        = state;
+
+    return state;
+}
+
+
+static bool symbol_preview(const App_t *app, int pane)
+{
+    return pane >= 0 && pane < TB_MAX_PANES && app->symbols.panes[pane] &&
+           app->symbols.panes[pane]->preview &&
+           app->demo.panes[pane].tabs[app->demo.panes[pane].active] == TB_SOURCE;
+}
+
+
+static void symbol_note(App_t *app, const char *text)
+{
+    popup_item(app, text, MENU_NOTE, 0, app->symbols.pane);
+}
+
+
+static void symbol_menu_item(App_t *app, const char *text, SymbolAction_e action)
+{
+    popup_item(app, text, SYMBOL_ACTION, action, app->symbols.pane);
+}
+
+
+/* Byte summaries are escaped before rendering. Original lengths and coordinates
+ * remain available in Details; display text never becomes an action argument. */
+static void symbol_text(char *target, size_t capacity, TbSymbolMatchText_t text, size_t offset)
+{
+    if (offset > text.bytes)
+        offset = text.bytes;
+    size_t count = text.bytes - offset;
+    if (count > 256)
+        count = 256;
+    tb_code_safe(target, capacity, count ? (const char *)text.data + offset : "", count);
+}
+
+
+static void prepare_symbol_pane(App_t *app, int index, TbRect_t rect)
+{
+    if (index < 0 || index >= TB_MAX_PANES)
+        return;
+    int height                    = rect.h - body_top(app, index) - 1;
+    app->body_width[index]        = rect.w - 3;
+    app->horizontal_scroll[index] = (TbScroll_t) {0};
+    TbSourcePreviewView_t source;
+    if (symbol_preview(app, index) &&
+        tb_symbol_browser_source_view(app->symbols.browser, (size_t)index, &source)) {
+        int      columns = source.columns > INT_MAX ? INT_MAX : (int)source.columns;
+        int      visible = rect.w - 10;
+        TbRect_t track   = pane_scrollbar_track(app, index, true);
+        app->horizontal_scroll[index] =
+            tb_scrollbar_layout(axis_scroll(columns, visible, app->horizontal[index][TB_SOURCE]), track.w);
+        app->horizontal[index][TB_SOURCE] = app->horizontal_scroll[index].offset;
+        if (columns > visible)
+            height = height > 1 ? height - 2 : 0;
+    }
+    resize_viewport(app, index, height > 0 ? height : 0);
+}
+
+
+static void draw_symbol_pane(App_t *app, int index, TbRect_t rect)
+{
+    if (index < 0 || index >= TB_MAX_PANES)
+        return;
+    TbDemoPane_t *pane   = &app->demo.panes[index];
+    SymbolPane_t *state  = app->symbols.panes[index];
+    bool          source = symbol_preview(app, index);
+    int           top    = source ? 2 : 3;
+    int           height = app->body_height[index];
+
+    if (source) {
+        TbSourcePreviewView_t preview;
+        if (!tb_symbol_browser_source_view(app->symbols.browser, (size_t)index, &preview)) {
+            tb_text(rect.y + 1, rect.x + 1, rect.w - 2, TB_ORANGE, 0,
+                    tb_symbol_browser_source_error(app->symbols.browser, (size_t)index));
+        } else {
+            char header[256];
+            (void)snprintf(
+                header, sizeof(header), "%s | %s%s%s | line %llu | %s",
+                preview.historical ? "HISTORICAL" : "OFFLINE SOURCE",
+                preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MATCH      ? "MD5 matches displayed bytes"
+                : preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MISMATCH ? "MD5 MISMATCH"
+                                                                            : "recorded, unverified",
+                preview.raw.complete ? "" : " | byte limit", preview.line_limit ? " | line limit" : "",
+                (unsigned long long)preview.selected_line,
+                symbol_outcome(tb_symbol_browser_source_outcome(app->symbols.browser, (size_t)index)));
+            tb_text(rect.y + 1, rect.x + 1, rect.w - 2,
+                    preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MISMATCH ? TB_ORANGE : TB_MUTED, 0,
+                    header);
+            TbScroll_t scroll = workspace_scroll(app, pane, height);
+            for (int i = 0; i < height && i + scroll.offset < scroll.total; ++i) {
+                TbSymbolMatchText_t line;
+                if (!tb_symbol_browser_source_text(app->symbols.browser,
+                                                   (TbSymbolBrowserPosition_t) {
+                                                       .pane = (size_t)index,
+                                                       .item = (size_t)(i + scroll.offset),
+                                                   },
+                                                   &line))
+                    continue;
+                size_t offset = (size_t)app->horizontal[index][TB_SOURCE];
+                if (offset > line.bytes)
+                    offset = line.bytes;
+                const char *text = (const char *)line.data + offset;
+                char        number[24];
+                (void)snprintf(number, sizeof(number), "%6d ", i + scroll.offset + 1);
+                attr_t selected = pane->row[TB_SOURCE] == i + scroll.offset ? A_REVERSE : 0;
+                tb_text(rect.y + top + i, rect.x + 1, 7, TB_MUTED, selected, number);
+                tb_text(rect.y + top + i, rect.x + 8, rect.w - 10, TB_PANEL, selected, text);
+            }
+        }
+        button(app, rect.y + rect.h - 1, rect.x + 1, rect.w > 20 ? 18 : rect.w - 2, " Source options ",
+               SYMBOL_ACTION, SYMBOL_SOURCE_OPTIONS, index);
+        return;
+    }
+
+    char                draft[1100];
+    char                header[1200];
+    TbSymbolMatchText_t name = {
+        .data  = (const unsigned char *)(state ? state->name : ""),
+        .bytes = state ? strlen(state->name) : 0,
+    };
+    symbol_text(draft, sizeof(draft), name, 0);
+    (void)snprintf(header, sizeof(header), "Draft: %s%s", *draft ? draft : "<empty browse>",
+                   name.bytes > 256 ? " [summary]" : "");
+    button(app, rect.y + 1, rect.x + 1, rect.w - 2, header, SYMBOL_ACTION, SYMBOL_NAME, index);
+
+    TbSymbolMergedView_t window;
+    bool                 historical;
+    bool available = tb_symbol_browser_view(app->symbols.browser, (size_t)index, &window, &historical);
+    if (available) {
+        (void)snprintf(header, sizeof(header), "%s | %llu-%llu / %llu | %s",
+                       historical ? "HISTORICAL" : "RETAINED METADATA",
+                       (unsigned long long)(window.end > window.begin ? window.begin + 1 : 0),
+                       (unsigned long long)window.end, (unsigned long long)window.total,
+                       symbol_outcome(tb_symbol_browser_query_outcome(app->symbols.browser, (size_t)index)));
+    } else {
+        (void)snprintf(header, sizeof(header), "Search explicitly | %s",
+                       symbol_outcome(tb_symbol_browser_query_outcome(app->symbols.browser, (size_t)index)));
+    }
+    tb_text(rect.y + 2, rect.x + 1, rect.w - 2, TB_MUTED, 0, header);
+    TbScroll_t scroll = workspace_scroll(app, pane, height);
+    for (int i = 0; i < height && i + scroll.offset < scroll.total; ++i) {
+        TbSymbolWindowRow_t  row;
+        TbSymbolWindowView_t scope;
+        size_t               member;
+        if (!tb_symbol_browser_row(app->symbols.browser,
+                                   (TbSymbolBrowserPosition_t) {
+                                       .pane = (size_t)index,
+                                       .item = (size_t)(i + scroll.offset),
+                                   },
+                                   &member, &scope, &row))
+            continue;
+        int  field = row.fields[TB_SYMBOL_INDEX_QUALIFIED].available ? TB_SYMBOL_INDEX_QUALIFIED
+                     : row.fields[TB_SYMBOL_INDEX_NAME].available    ? TB_SYMBOL_INDEX_NAME
+                                                                     : TB_SYMBOL_INDEX_LINKAGE;
+        char label[1100];
+        char path[1100];
+        symbol_text(label, sizeof(label), row.fields[field].text, 0);
+        symbol_text(path, sizeof(path), row.fields[TB_SYMBOL_INDEX_SOURCE_PATH].text, 0);
+        char text[2400];
+        (void)snprintf(text, sizeof(text), "%s%s | %s%s:%llu | %s C%llu S%llu +0x%llx",
+                       *label ? label : "<unnamed>", row.fields[field].truncated ? " [truncated]" : "", path,
+                       row.source_ambiguous    ? " [ambiguous]"
+                       : row.source_incomplete ? " [partial]"
+                                               : "",
+                       (unsigned long long)row.line,
+                       row.identity.kind == TB_SYMBOL_RECORD_DIE      ? "DIE"
+                       : row.identity.kind == TB_SYMBOL_RECORD_SYMTAB ? "symtab"
+                                                                      : "dynsym",
+                       (unsigned long long)row.identity.content_id,
+                       (unsigned long long)row.identity.section_index,
+                       (unsigned long long)row.identity.record_offset);
+        size_t offset = (size_t)app->horizontal[index][TB_SYMBOLS];
+        size_t bytes  = strlen(text);
+        if (offset > bytes)
+            offset = bytes;
+        tb_text(rect.y + top + i, rect.x + 1, rect.w - 3, historical ? TB_MUTED : TB_PANEL,
+                pane->row[TB_SYMBOLS] == i + scroll.offset ? A_REVERSE : 0, text + offset);
+    }
+    int                  y         = rect.y + rect.h - 1;
+    const char *const    labels[]  = {" Search ", " Options ", " < ", " > "};
+    const SymbolAction_e actions[] = {SYMBOL_SEARCH, SYMBOL_OPTIONS, SYMBOL_PREVIOUS, SYMBOL_NEXT};
+    int                  x         = rect.x + 1;
+    for (size_t i = 0; i < 4; ++i) {
+        int width = (int)strlen(labels[i]);
+        if (x + width > rect.x + rect.w - 1)
+            break;
+        button(app, y, x, width, labels[i], SYMBOL_ACTION, actions[i], index);
+        x += width;
+    }
+}
+
+
+static const char *symbol_name_status(uint64_t status)
+{
+    static const char *const names[] = {
+        "pending",     "ready",     "partial",          "missing dependency",  "unsupported",
+        "conflicting", "malformed", "resource failure", "operational failure", "invalid",
+        "cancelled"};
+
+    return status < sizeof(names) / sizeof(names[0]) ? names[status] : "unavailable";
+}
+
+
+static const char *symbol_signature_status(uint64_t status)
+{
+    static const char *const names[] = {"pending",
+                                        "ready",
+                                        "partial",
+                                        "unsupported",
+                                        "conflicting",
+                                        "missing dependency",
+                                        "malformed",
+                                        "resource failure",
+                                        "operational failure",
+                                        "invalid",
+                                        "cancelled"};
+
+    return status < sizeof(names) / sizeof(names[0]) ? names[status] : "unavailable";
+}
+
+
+static const char *symbol_source_status(uint64_t status)
+{
+    static const char *const names[] = {"pending",          "ready",
+                                        "partial",          "absent",
+                                        "conflicting",      "missing dependency",
+                                        "unsupported",      "malformed",
+                                        "resource failure", "operational failure",
+                                        "invalid",          "cancelled"};
+
+    return status < sizeof(names) / sizeof(names[0]) ? names[status] : "unavailable";
+}
+
+
+static void symbol_detail_choices(App_t *app)
+{
+    int pane = app->symbols.pane;
+    if (app->symbols.detail_section == 9) {
+        SymbolPane_t             *state    = app->symbols.panes[pane];
+        TbSymbolBrowserArtifact_t artifact = {0};
+        bool                      found    = false;
+        for (size_t i = 0; state && i < tb_symbol_browser_count(app->symbols.browser); ++i) {
+            if (tb_symbol_browser_artifact(app->symbols.browser, i, &artifact) &&
+                artifact.context == state->draft.selected) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            symbol_note(app, "Selected context is closed or unavailable; reopening does not retarget it.");
+            return;
+        }
+        char text[160];
+        (void)snprintf(text, sizeof(text), "Context %llu; %llu admitted bytes; %s",
+                       (unsigned long long)artifact.context, (unsigned long long)artifact.bytes,
+                       symbol_outcome(artifact.outcome));
+        symbol_note(app, text);
+        symbol_note(app, "Frozen retained bytes; atomic source-acquisition coherence remains unproven.");
+        if (artifact.limitations)
+            symbol_note(
+                app,
+                "Section-name/role coverage is limited. Search coverage applies only to examined scopes.");
+        size_t length = strlen(artifact.origin);
+        size_t offset = app->symbols.detail_byte < length ? app->symbols.detail_byte : length;
+        size_t end    = length - offset > SYMBOL_TEXT_PAGE ? offset + SYMBOL_TEXT_PAGE : length;
+        (void)snprintf(text, sizeof(text), "Complete origin bytes %zu-%zu / %zu", offset, end, length);
+        symbol_note(app, text);
+        while (offset < end) {
+            size_t bytes = end - offset;
+            if (bytes > SYMBOL_TEXT_ROW)
+                bytes = SYMBOL_TEXT_ROW;
+            tb_code_safe(text, sizeof(text), artifact.origin + offset, bytes);
+            symbol_note(app, text);
+            offset += bytes;
+        }
+        if (app->symbols.detail_byte)
+            symbol_menu_item(app, "Previous origin page", SYMBOL_TEXT_PREVIOUS);
+        if (end < length)
+            symbol_menu_item(app, "Next origin page", SYMBOL_TEXT_NEXT);
+        return;
+    }
+    if (app->symbols.detail_section == 8) {
+        char text[160];
+        symbol_menu_item(app, "Section: Captured inventory coverage (cycle)", SYMBOL_SECTION);
+        TbSymbolDiscoveryReceipt_t receipt;
+        size_t                     member = app->symbols.detail_item;
+        if (!tb_symbol_browser_coverage(app->symbols.browser,
+                                        (TbSymbolBrowserPosition_t) {
+                                            .pane = (size_t)pane,
+                                            .item = member,
+                                        },
+                                        &receipt)) {
+            symbol_note(app,
+                        "No current coverage receipt for this member; empty/historical/unavailable scope.");
+        } else {
+            (void)snprintf(text, sizeof(text),
+                           "Member %zu: C%llu content %llu | origin %u provider %u records %llu", member + 1,
+                           (unsigned long long)receipt.capture.context,
+                           (unsigned long long)receipt.capture.content, receipt.origin, receipt.provenance,
+                           (unsigned long long)receipt.records);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text),
+                           "DWARF: %zu/%zu scopes unsupported; %zu available, %zu unsupported units",
+                           receipt.dwarf.sources.unsupported_scopes, receipt.dwarf.sources.scopes,
+                           receipt.dwarf.sources.available_units, receipt.dwarf.sources.unsupported_units);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text),
+                           "%zu dependent units; %zu unsupported records; partial names %zu, Sources %zu",
+                           receipt.dwarf.sources.dependent_units, receipt.dwarf.unsupported_records,
+                           receipt.dwarf.partial_names, receipt.dwarf.partial_sources);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text),
+                           "ELF: %llu tables validated, %llu unsupported; %llu unsupported entries",
+                           (unsigned long long)receipt.elf.validated_tables,
+                           (unsigned long long)receipt.elf.unsupported_tables,
+                           (unsigned long long)receipt.elf.unsupported_entries);
+            symbol_note(app, text);
+            symbol_note(
+                app,
+                "Coverage applies to these examined scopes; it never implies artifact-wide completeness.");
+            TbSymbolDiscoveryReceipt_t next;
+            if (member && member < SIZE_MAX)
+                symbol_menu_item(app, "Previous inventory", SYMBOL_ITEM_PREVIOUS);
+            if (member < SIZE_MAX && tb_symbol_browser_coverage(app->symbols.browser,
+                                                                (TbSymbolBrowserPosition_t) {
+                                                                    .pane = (size_t)pane,
+                                                                    .item = member + 1,
+                                                                },
+                                                                &next))
+                symbol_menu_item(app, "Next inventory", SYMBOL_ITEM_NEXT);
+        }
+        return;
+    }
+    TbSymbolDetailView_t detail;
+    bool                 historical;
+    if (!tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical)) {
+        symbol_note(app,
+                    symbol_outcome(tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane)));
+        return;
+    }
+    char text[160];
+    (void)snprintf(text, sizeof(text), "%s | context %llu content %llu | %s",
+                   historical ? "HISTORICAL" : "METADATA ONLY", (unsigned long long)detail.capture.context,
+                   (unsigned long long)detail.record.content_id,
+                   symbol_outcome(tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane)));
+    symbol_note(app, text);
+    (void)snprintf(text, sizeof(text), "Physical kind %u; section %llu", detail.record.kind,
+                   (unsigned long long)detail.record.section_index);
+    symbol_note(app, text);
+    (void)snprintf(text, sizeof(text), "Unit 0x%llx; record 0x%llx",
+                   (unsigned long long)detail.record.unit_offset,
+                   (unsigned long long)detail.record.record_offset);
+    symbol_note(app, text);
+    static const char *const sections[] = {"Overview",
+                                           "Ordinary name",
+                                           "Qualified name",
+                                           "Raw linkage name",
+                                           "Descriptive signature",
+                                           "Source derivations",
+                                           "Relationships",
+                                           "Concrete inline references (selected CU)",
+                                           "Captured inventory coverage"};
+    int                      section    = app->symbols.detail_section;
+    (void)snprintf(text, sizeof(text), "Section: %s (cycle)", sections[section]);
+    symbol_menu_item(app, text, SYMBOL_SECTION);
+    TbSymbolMatchText_t field = {0};
+    size_t              count = 0;
+    size_t              item  = app->symbols.detail_item;
+    if (section >= 1 && section <= 4) {
+        field = detail.fields[section - 1];
+    } else if (section == 5) {
+        count = detail.sources;
+        TbSymbolDetailSource_t source;
+        if (tb_symbol_browser_detail_source(app->symbols.browser,
+                                            (TbSymbolBrowserPosition_t) {
+                                                .pane = (size_t)pane,
+                                                .item = item,
+                                            },
+                                            &source)) {
+            field = source.path;
+            (void)snprintf(text, sizeof(text), "Source %zu/%zu line %llu column %llu derivation %llu%s%s",
+                           item + 1, count, (unsigned long long)source.line,
+                           (unsigned long long)source.column, (unsigned long long)source.derivation,
+                           source.ambiguous ? " ambiguous" : "", source.partial ? " partial" : "");
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Metadata %s; %s", symbol_source_status(source.status),
+                           source.md5_available ? "recorded MD5 available" : "no recorded MD5");
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Owner content %llu; section %llu",
+                           (unsigned long long)source.owner.content_id,
+                           (unsigned long long)source.owner.section_index);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Owner unit 0x%llx; record 0x%llx",
+                           (unsigned long long)source.owner.unit_offset,
+                           (unsigned long long)source.owner.record_offset);
+            symbol_note(app, text);
+            symbol_menu_item(app, "Browse this exact recorded source (local file access)", SYMBOL_SOURCE);
+            symbol_menu_item(app, "Browse with explicitly reviewed local file mapping...", SYMBOL_MAPPING);
+        }
+    } else if (section == 6) {
+        count = detail.relationships;
+        TbSymbolDetailRelation_t relation;
+        if (tb_symbol_browser_detail_relation(app->symbols.browser,
+                                              (TbSymbolBrowserPosition_t) {
+                                                  .pane = (size_t)pane,
+                                                  .item = item,
+                                              },
+                                              &relation)) {
+            (void)snprintf(text, sizeof(text), "Relationship %zu/%zu kind %u", item + 1, count,
+                           relation.kind);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "From C%llu S%llu U%llx R%llx",
+                           (unsigned long long)relation.source.content_id,
+                           (unsigned long long)relation.source.section_index,
+                           (unsigned long long)relation.source.unit_offset,
+                           (unsigned long long)relation.source.record_offset);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "To C%llu S%llu U%llx R%llx",
+                           (unsigned long long)relation.target.content_id,
+                           (unsigned long long)relation.target.section_index,
+                           (unsigned long long)relation.target.unit_offset,
+                           (unsigned long long)relation.target.record_offset);
+            symbol_note(app, text);
+        }
+    } else if (section == 8) {
+        return;
+    } else if (section == 7) {
+        count = detail.inline_instances;
+        TbSymbolDetailInline_t instance;
+        if (tb_symbol_browser_detail_inline(app->symbols.browser,
+                                            (TbSymbolBrowserPosition_t) {
+                                                .pane = (size_t)pane,
+                                                .item = item,
+                                            },
+                                            &instance)) {
+            (void)snprintf(text, sizeof(text), "Instance %zu/%zu C%llu S%llu U%llx R%llx", item + 1, count,
+                           (unsigned long long)instance.record.content_id,
+                           (unsigned long long)instance.record.section_index,
+                           (unsigned long long)instance.record.unit_offset,
+                           (unsigned long long)instance.record.record_offset);
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Parent R%llx; origin R%llx (%s)",
+                           (unsigned long long)instance.parent.record_offset,
+                           (unsigned long long)instance.origin.record_offset,
+                           instance.origin_available ? "available" : "unresolved");
+            symbol_note(app, text);
+            (void)snprintf(text, sizeof(text), "Call file/line/column: %llu/%llu/%llu | statuses %u/%u/%u",
+                           (unsigned long long)instance.coordinates[0],
+                           (unsigned long long)instance.coordinates[1],
+                           (unsigned long long)instance.coordinates[2], instance.status[0],
+                           instance.status[1], instance.status[2]);
+            symbol_note(app, text);
+        }
+        symbol_note(app,
+                    detail.flags & (unsigned)TB_SYMBOL_DETAIL_INLINE_EXAMINED
+                        ? "Exact references in selected compilation unit; no standalone entry-point claim."
+                        : "Inline inventory not examined / unsupported.");
+    } else {
+        static const char *const kinds[] = {"other", "function", "data", "inline instance"};
+        static const char *const roles[] = {"other", "definition", "declaration", "inline instance"};
+        (void)snprintf(
+            text, sizeof(text), "%s; %s",
+            (unsigned)detail.kind < sizeof(kinds) / sizeof(kinds[0]) ? kinds[detail.kind] : "unknown kind",
+            (unsigned)detail.role < sizeof(roles) / sizeof(roles[0]) ? roles[detail.role] : "unknown role");
+        symbol_note(app, text);
+        (void)snprintf(text, sizeof(text), "Names: %s",
+                       detail.record.kind == TB_SYMBOL_RECORD_DIE ? symbol_name_status(detail.name_status)
+                                                                  : "ELF linkage only");
+        symbol_note(app, text);
+        (void)snprintf(text, sizeof(text), "Signature: %s",
+                       detail.record.kind == TB_SYMBOL_RECORD_DIE
+                           ? (detail.kind == TB_SYMBOL_ENTITY_FUNCTION
+                                  ? symbol_signature_status(detail.signature_status) : "not applicable")
+                           : "not provided by ELF");
+        symbol_note(app, text);
+        (void)snprintf(text, sizeof(text), "Source: %s",
+                       detail.record.kind == TB_SYMBOL_RECORD_DIE ? symbol_source_status(detail.source_status)
+                                                                  : "not provided by ELF");
+        symbol_note(app, text);
+        (void)snprintf(text, sizeof(text), "%zu source derivations, %zu relationships, %zu inline references",
+                       detail.sources, detail.relationships, detail.inline_instances);
+        symbol_note(app, text);
+        int                  selected = app->demo.panes[pane].row[TB_SYMBOLS];
+        TbSymbolWindowRow_t  row;
+        TbSymbolWindowView_t scope;
+        size_t               member;
+        if (selected >= 0 &&
+            tb_symbol_browser_row(app->symbols.browser,
+                                  (TbSymbolBrowserPosition_t) {
+                                      .pane = (size_t)pane,
+                                      .item = (size_t)selected,
+                                  },
+                                  &member, &scope, &row) &&
+            scope.cursor.capture.context == detail.capture.context &&
+            tb_symbol_record_equal(&row.identity, &detail.record)) {
+            (void)snprintf(text, sizeof(text), "Matched fields:%s%s%s",
+                           row.matched_fields & (unsigned)TB_SYMBOL_SEARCH_NAME ? " ordinary" : "",
+                           row.matched_fields & (unsigned)TB_SYMBOL_SEARCH_QUALIFIED ? " qualified" : "",
+                           row.matched_fields & (unsigned)TB_SYMBOL_SEARCH_LINKAGE ? " linkage" : "");
+            symbol_note(app, text);
+        }
+        symbol_note(
+            app, "Names/signatures do not prove expression selection, runtime mapping or access permission.");
+    }
+    if (count > 1) {
+        symbol_menu_item(app, "Previous item", SYMBOL_ITEM_PREVIOUS);
+        symbol_menu_item(app, "Next item", SYMBOL_ITEM_NEXT);
+    }
+    if (section >= 1 && section <= 5) {
+        size_t offset = app->symbols.detail_byte;
+        if (offset > field.bytes)
+            offset = field.bytes;
+        (void)snprintf(
+            text, sizeof(text), "Raw bytes %zu-%zu / %zu (escaped, no truncation of retained field)", offset,
+            field.bytes - offset > SYMBOL_TEXT_PAGE ? offset + SYMBOL_TEXT_PAGE : field.bytes, field.bytes);
+        symbol_note(app, text);
+        for (unsigned i = 0; i < 16 && offset < field.bytes; ++i) {
+            size_t bytes = field.bytes - offset;
+            if (bytes > SYMBOL_TEXT_ROW)
+                bytes = SYMBOL_TEXT_ROW;
+            tb_code_safe(text, sizeof(text), (const char *)field.data + offset, bytes);
+            symbol_note(app, text);
+            offset += bytes;
+        }
+        if (app->symbols.detail_byte)
+            symbol_menu_item(app, "Previous text page", SYMBOL_TEXT_PREVIOUS);
+        if (offset < field.bytes)
+            symbol_menu_item(app, "Next text page", SYMBOL_TEXT_NEXT);
+    }
+}
+
+
+static void symbol_choices(App_t *app)
+{
+    int           pane  = app->symbols.pane;
+    SymbolPane_t *state = symbol_pane(app, pane);
+    if (!state) {
+        symbol_note(app, "Symbol Engine unavailable: frontend budget exhausted.");
+        return;
+    }
+    if (app->page == SYMBOL_DETAILS) {
+        (void)snprintf(app->popup.title, sizeof(app->popup.title), "Native symbol details");
+        symbol_detail_choices(app);
+    } else if (app->page == SYMBOL_ARTIFACTS) {
+        (void)snprintf(app->popup.title, sizeof(app->popup.title), "Open artifacts (frozen bytes)");
+        size_t count = tb_symbol_browser_count(app->symbols.browser);
+        for (size_t i = app->symbols.artifact_page; i < count && i < app->symbols.artifact_page + 8; ++i) {
+            TbSymbolBrowserArtifact_t artifact;
+            if (!tb_symbol_browser_artifact(app->symbols.browser, i, &artifact))
+                continue;
+            char escaped[1100];
+            symbol_text(escaped, sizeof(escaped),
+                        (TbSymbolMatchText_t) {
+                            .data  = (const unsigned char *)artifact.origin,
+                            .bytes = strlen(artifact.origin),
+                        },
+                        0);
+            char label[160];
+            (void)snprintf(label, sizeof(label), "%sC%llu %lluB %s | %.90s",
+                           artifact.primary                            ? "companion "
+                           : artifact.context == state->draft.selected ? "* "
+                                                                       : "",
+                           (unsigned long long)artifact.context, (unsigned long long)artifact.bytes,
+                           artifact.state == TB_SYMBOL_BROWSER_OPEN          ? "open"
+                           : artifact.state == TB_SYMBOL_BROWSER_OPENING     ? "opening"
+                           : artifact.state == TB_SYMBOL_BROWSER_UNAVAILABLE ? "invalid backing"
+                           : artifact.state == TB_SYMBOL_BROWSER_BLOCKED     ? "cleanup blocked"
+                                                                             : "closing",
+                           escaped);
+            popup_item(app, label, SYMBOL_ACTION, SYMBOL_SELECT, (int)i);
+        }
+        if (!count)
+            symbol_note(app, "No artifacts. Open explicitly; changing tabs never discovers files.");
+        symbol_menu_item(app, "Open artifact...", SYMBOL_OPEN);
+        symbol_menu_item(app, "Close selected primary and its companion", SYMBOL_CLOSE);
+        symbol_menu_item(app, "Discover local GNU companion...", SYMBOL_DISCOVER);
+        symbol_menu_item(app, "Attach selected companion path (debuglink CRC)...", SYMBOL_ATTACH);
+        symbol_menu_item(app, "Attach selected companion path (build-ID)...", SYMBOL_ATTACH_ID);
+        symbol_menu_item(app, "Selected artifact: complete origin and limits", SYMBOL_ARTIFACT_INFO);
+        symbol_menu_item(app, "Detach selected primary's companion", SYMBOL_DETACH);
+        symbol_menu_item(app, "Cancel artifact Open", SYMBOL_OPEN_CANCEL);
+        symbol_menu_item(app, "Cancel companion operation", SYMBOL_COMPANION_CANCEL);
+        symbol_menu_item(app, "Explicitly restart failed helper (no automatic retry)", SYMBOL_RESTART);
+        symbol_menu_item(app, "Retry selected artifact cleanup", SYMBOL_CLEANUP);
+        symbol_menu_item(app, "Retry blocked Source backing cleanup", SYMBOL_SOURCE_CLEANUP);
+        if (app->symbols.artifact_page)
+            symbol_menu_item(app, "Previous artifacts", SYMBOL_ARTIFACT_PREVIOUS);
+        if (app->symbols.artifact_page + 8 < count)
+            symbol_menu_item(app, "Next artifacts", SYMBOL_ARTIFACT_NEXT);
+        symbol_note(app, tb_symbol_browser_status(app->symbols.browser));
+    } else if (symbol_preview(app, pane)) {
+        (void)snprintf(app->popup.title, sizeof(app->popup.title), "Offline Source");
+        symbol_note(app,
+            "Recorded source bytes; compiled-location actions require an independent qualified profile.");
+        symbol_menu_item(app, "Toggle exact compiled breakpoint set at selected row", SYMBOL_BREAKPOINT);
+        symbol_menu_item(app, "Run to exact compiled set at selected row", SYMBOL_RUN_TO);
+        symbol_menu_item(app, "Managed native breakpoint status and retirement", SYMBOL_NATIVE_BREAKS);
+        TbSourcePreviewView_t preview;
+        if (tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &preview)) {
+            symbol_note(
+                app, preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MATCH
+                         ? "Recorded MD5 matches the exact complete retained source bytes."
+                     : preview.correspondence == TB_SYMBOL_SOURCE_CHECK_MISMATCH
+                         ? "SOURCE CHECKSUM MISMATCH: displayed bytes differ from the compiled file record."
+                         : "Recorded Source browsing: displayed-byte correspondence is unverified.");
+            if (!preview.raw.complete || preview.line_limit)
+                symbol_note(app, "Source display is limited by the existing byte/line ceilings.");
+            char text[160];
+            (void)snprintf(
+                text, sizeof(text), "Context %llu; content %llu; source snapshot %llu; %zu raw bytes",
+                (unsigned long long)preview.artifact.context, (unsigned long long)preview.record.content_id,
+                (unsigned long long)preview.raw.identity, preview.raw.bytes);
+            symbol_note(app, text);
+            size_t length = strlen(preview.local_path);
+            size_t offset = app->symbols.detail_byte < length ? app->symbols.detail_byte : length;
+            size_t end    = length - offset > SYMBOL_TEXT_PAGE ? offset + SYMBOL_TEXT_PAGE : length;
+            (void)snprintf(text, sizeof(text), "Complete local path bytes %zu-%zu / %zu", offset, end,
+                           length);
+            symbol_note(app, text);
+            while (offset < end) {
+                size_t bytes = end - offset;
+                if (bytes > SYMBOL_TEXT_ROW)
+                    bytes = SYMBOL_TEXT_ROW;
+                tb_code_safe(text, sizeof(text), preview.local_path + offset, bytes);
+                symbol_note(app, text);
+                offset += bytes;
+            }
+            if (app->symbols.detail_byte)
+                symbol_menu_item(app, "Previous path page", SYMBOL_TEXT_PREVIOUS);
+            if (end < length)
+                symbol_menu_item(app, "Next path page", SYMBOL_TEXT_NEXT);
+        }
+        symbol_note(app, tb_symbol_browser_source_error(app->symbols.browser, (size_t)pane));
+        symbol_menu_item(app, "Cancel pending Source work", SYMBOL_SOURCE_CANCEL);
+        symbol_menu_item(app, "Retry Source backing cleanup", SYMBOL_SOURCE_CLEANUP);
+        symbol_menu_item(app, "Close offline Source preview", SYMBOL_RETURN);
+    } else {
+        (void)snprintf(app->popup.title, sizeof(app->popup.title), "Symbols: draft query controls");
+        symbol_menu_item(app, "Artifacts: Open / Close / companions / recovery", SYMBOL_ARTIFACT_LIST);
+        symbol_menu_item(app, "Selected data to native Watch intent (no read)", SYMBOL_WATCH);
+        symbol_menu_item(app, "Selected data to Memory draft (no access)", SYMBOL_MEMORY);
+        symbol_menu_item(app, "Add exact selected code breakpoint intent", SYMBOL_CODE_BREAK);
+        symbol_menu_item(app, "Disassemble exact selected standalone code location", SYMBOL_CODE_VIEW);
+        symbol_menu_item(app, "Bind selected image to stopped native process (no target access)", SYMBOL_BIND);
+        symbol_menu_item(app, "Edit name query (Enter commits Search)...", SYMBOL_NAME);
+        symbol_menu_item(app, "Edit source-path filter (does not search)...", SYMBOL_PATH);
+        char              label[160];
+        const char *const modes[] = {"Exact", "Prefix", "Substring"};
+        (void)snprintf(label, sizeof(label), "Matching: %s", modes[state->draft.filters.name.mode]);
+        symbol_menu_item(app, label, SYMBOL_MODE);
+        symbol_menu_item(app,
+                         state->draft.filters.name.ascii_insensitive ? "Case: deterministic ASCII-insensitive"
+                                                                     : "Case: sensitive",
+                         SYMBOL_CASE);
+        symbol_menu_item(app,
+                         state->draft.filters.provenance == TB_SYMBOL_SEARCH_DWARF
+                             ? "Provider: DWARF (default)"
+                             : "Provider: ELF .symtab + .dynsym",
+                         SYMBOL_PROVIDER);
+        symbol_menu_item(app,
+                         state->draft.filters.kinds == 3   ? "Kind: functions + nonlocal data"
+                         : state->draft.filters.kinds == 1 ? "Kind: functions"
+                                                           : "Kind: nonlocal data",
+                         SYMBOL_KIND);
+        symbol_menu_item(app,
+                         state->draft.filters.roles == 1 ? "Roles: definitions only"
+                                                         : "Roles: definitions + declarations (opt-in)",
+                         SYMBOL_ROLE);
+        symbol_menu_item(app,
+                         state->draft.origin == TB_SYMBOL_COMPANION_ORIGIN_ALL ? "Origin: primary + companion"
+                         : state->draft.origin == TB_SYMBOL_COMPANION_ORIGIN_PRIMARY
+                             ? "Origin: primary only"
+                             : "Origin: companion only",
+                         SYMBOL_ORIGIN);
+        (void)snprintf(label, sizeof(label), "Scope: %s C%llu",
+                       state->all ? "All Open (fixed on Search)" : "selected primary",
+                       (unsigned long long)state->draft.selected);
+        symbol_menu_item(app, label, SYMBOL_SCOPE);
+        symbol_menu_item(app, "Search / commit complete draft", SYMBOL_SEARCH);
+        symbol_menu_item(app, "Cancel this pane's pending query/details", SYMBOL_CANCEL);
+        symbol_menu_item(app, "Details for selected physical record", SYMBOL_DETAIL);
+        symbol_menu_item(app, "Captured coverage and limitations", SYMBOL_COVERAGE);
+        symbol_menu_item(app, "Reconstruct this captured window (after explicit helper restart)",
+                         SYMBOL_RECONSTRUCT);
+    }
+    symbol_menu_item(app, "Back to workspace", SYMBOL_OPTIONS);
+}
+
+
+static void symbol_edit(App_t *app, int operation, const char *initial)
+{
+    app->symbols.input = operation;
+    size_t count       = mbstowcs(app->input, initial ? initial : "", TB_CODE_PATH);
+    if (count == (size_t)-1 || count >= TB_CODE_PATH) {
+        app->input[0] = 0;
+        status(app, "This path cannot be edited in the current locale; enter a complete local mapping.");
+    }
+    page(app, SYMBOL_INPUT);
+    app->cursor = wcslen(app->input);
+}
+
+
+static void symbol_source_request(App_t *app, const char *mapping)
+{
+    int                  pane    = app->symbols.pane;
+    SymbolPane_t        *state   = symbol_pane(app, pane);
+    size_t               ordinal = app->symbols.detail_section == 5 ? app->symbols.detail_item : 0;
+    TbSymbolDetailView_t detail;
+    bool                 historical;
+    if (!state || !tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical) ||
+        historical || (app->symbols.detail_section != 5 && detail.sources != 1)) {
+        status(app, "Choose one exact Source derivation in Details before browsing.");
+        return;
+    }
+    TbSymbolOutcome_e outcome = tb_symbol_browser_source(app->symbols.browser,
+                                                         (TbSymbolBrowserPosition_t) {
+                                                             .pane = (size_t)pane,
+                                                             .item = ordinal,
+                                                         },
+                                                         mapping, (size_t)pane);
+    if (outcome == TB_SYMBOL_SUCCESS) {
+        if (!state->preview) {
+            state->source           = 0;
+            state->saved_scroll     = app->demo.panes[pane].scroll[TB_SOURCE];
+            state->saved_row        = app->demo.panes[pane].row[TB_SOURCE];
+            state->saved_horizontal = app->horizontal[pane][TB_SOURCE];
+        }
+        state->preview = true;
+        app->demo.pane = pane;
+        tb_demo_view(&app->demo, TB_SOURCE);
+        page(app, WORKSPACE);
+    }
+    status(app, outcome == TB_SYMBOL_SUCCESS ? "Opening recorded Source snapshot through helper..."
+                                             : symbol_outcome(outcome));
+}
+
+
+static void symbol_input_submit(App_t *app, const char *text)
+{
+    int           pane  = app->symbols.pane;
+    SymbolPane_t *state = symbol_pane(app, pane);
+    if (!state)
+        return;
+    size_t            bytes   = strlen(text);
+    TbSymbolOutcome_e outcome = TB_SYMBOL_SUCCESS;
+    if (app->symbols.input == 0) {
+        TbSymbolAdmission_e admission = tb_symbol_browser_open(app->symbols.browser, text);
+        if (admission != TB_SYMBOL_ADMITTED) {
+            status(app, admission == TB_SYMBOL_BUSY ? "Artifact management busy; retry explicitly."
+                        : admission == TB_SYMBOL_UNAVAILABLE
+                            ? "Helper unavailable; restart explicitly."
+                            : "Open requires a complete absolute path and available admission resources.");
+            return;
+        }
+        page(app, WORKSPACE);
+        status(app, "Opening artifact through supervised helper...");
+        return;
+    }
+    if (app->symbols.input == 1 || app->symbols.input == 2) {
+        if (bytes > TB_SYMBOL_BROWSER_TEXT) {
+            status(app, "Query/filter exceeds 1024 raw bytes; nothing was truncated or committed.");
+            return;
+        }
+        char *destination = app->symbols.input == 1 ? state->name : state->path;
+        memcpy(destination, text, bytes + 1);
+        if (app->symbols.input == 1) {
+            symbol_action(app, (Control_t) {
+                                   .kind  = SYMBOL_ACTION,
+                                   .value = SYMBOL_SEARCH,
+                                   .pane  = pane,
+                               });
+            return;
+        }
+        page(app, WORKSPACE);
+        status(app, "Path-filter draft updated. Search explicitly to commit it.");
+        return;
+    }
+    if (app->symbols.input == 3 || app->symbols.input == 6) {
+        outcome = tb_symbol_browser_attach(app->symbols.browser, state->draft.selected, text,
+                                           app->symbols.input == 3 ? TB_SYMBOL_COMPANION_BY_DEBUGLINK
+                                                                   : TB_SYMBOL_COMPANION_BY_BUILD_ID);
+    } else if (app->symbols.input == 4) {
+        outcome =
+            tb_symbol_browser_discover(app->symbols.browser, state->draft.selected, *text ? text : NULL);
+    } else if (app->symbols.input == 5) {
+        symbol_source_request(app, text);
+        return;
+    }
+    if (outcome == TB_SYMBOL_SUCCESS)
+        page(app, WORKSPACE);
+    status(app, outcome == TB_SYMBOL_SUCCESS ? tb_symbol_browser_status(app->symbols.browser)
+                                             : symbol_outcome(outcome));
+}
+
+
+static void symbol_action(App_t *app, Control_t control)
+{
+    const char *unavailable = symbol_unavailable(app, control);
+    if (unavailable) {
+        status(app, unavailable);
+        return;
+    }
+    if (control.value == SYMBOL_OFFLINE) {
+        app->symbols.offline = true;
+        app->live            = false;
+        app->previewed       = true;
+        reset_lower(app);
+        app->demo.pane = 0;
+        tb_demo_view(&app->demo, TB_SYMBOLS);
+        page(app, WORKSPACE);
+        status(app, "Offline artifacts: Options > Artifacts > Open. No debugger is started.");
+        return;
+    }
+    if (!app->symbols.browser) {
+        status(app, "Symbol Engine unavailable; existing debugger workflows remain available.");
+        return;
+    }
+    int           pane  = control.value == SYMBOL_SELECT ? app->symbols.pane : control.pane;
+    SymbolPane_t *state = symbol_pane(app, pane);
+    if (!state) {
+        status(app, "Symbol pane allocation failed within frontend budget.");
+        return;
+    }
+    app->symbols.pane         = pane;
+    TbSymbolOutcome_e outcome = TB_SYMBOL_SUCCESS;
+    switch ((SymbolAction_e)control.value) {
+    case SYMBOL_BREAKPOINT:
+    case SYMBOL_RUN_TO:
+        if (native_source_action(app, pane, control.value == SYMBOL_RUN_TO, 0) &&
+            app->page != NATIVE_SOURCE_REVIEW)
+            page_result(app, WORKSPACE);
+        return;
+    case SYMBOL_NATIVE_BREAKS:
+        app->native_break_page = 0;
+        page(app, NATIVE_BREAK_MENU);
+        return;
+    case SYMBOL_OPTIONS:
+        page(app, app->page == SYMBOL_MENU ? WORKSPACE : SYMBOL_MENU);
+        return;
+    case SYMBOL_SOURCE_OPTIONS:
+        app->symbols.detail_byte = 0;
+        page(app, SYMBOL_MENU);
+        return;
+    case SYMBOL_ARTIFACT_LIST:
+        page(app, SYMBOL_ARTIFACTS);
+        return;
+    case SYMBOL_OPEN:
+        symbol_edit(app, 0, "");
+        return;
+    case SYMBOL_NAME:
+        symbol_edit(app, 1, state->name);
+        return;
+    case SYMBOL_PATH:
+        symbol_edit(app, 2, state->path);
+        return;
+    case SYMBOL_ATTACH:
+        symbol_edit(app, 3, "");
+        return;
+    case SYMBOL_ATTACH_ID:
+        symbol_edit(app, 6, "");
+        return;
+    case SYMBOL_DISCOVER:
+        symbol_edit(app, 4, "");
+        return;
+    case SYMBOL_MAPPING:
+        symbol_edit(app, 5, "");
+        return;
+    case SYMBOL_SELECT: {
+        TbSymbolBrowserArtifact_t artifact;
+        if (control.pane < 0 ||
+            !tb_symbol_browser_artifact(app->symbols.browser, (size_t)control.pane, &artifact))
+            return;
+        state->draft.selected = artifact.primary ? artifact.primary : artifact.context;
+        app->symbols.selected = state->draft.selected;
+        state->all            = false;
+        page(app, SYMBOL_MENU);
+        return;
+    }
+    case SYMBOL_CLOSE:
+        if (!tb_symbol_browser_close(app->symbols.browser, state->draft.selected))
+            outcome = TB_SYMBOL_STALE;
+        break;
+    case SYMBOL_RESTART:
+        if (!tb_symbol_browser_restart(app->symbols.browser))
+            outcome = TB_SYMBOL_OPERATIONAL_FAILURE;
+        break;
+    case SYMBOL_CLEANUP:
+        if (!tb_symbol_browser_retry_cleanup(app->symbols.browser, state->draft.selected))
+            outcome = TB_SYMBOL_STALE;
+        break;
+    case SYMBOL_DETACH:
+        outcome = tb_symbol_browser_detach(app->symbols.browser, state->draft.selected);
+        break;
+    case SYMBOL_SEARCH: {
+        if (!state->all && !state->draft.selected) {
+            status(app, "Select an open primary artifact first.");
+            return;
+        }
+        TbSymbolBrowserSearch_t query = state->draft;
+        query.selected                = state->all ? 0 : query.selected;
+        query.filters.name.text       = (TbSymbolMatchText_t) {
+            .data  = (const unsigned char *)state->name,
+            .bytes = strlen(state->name),
+        };
+        query.filters.path.text = (TbSymbolMatchText_t) {
+            .data  = (const unsigned char *)state->path,
+            .bytes = strlen(state->path),
+        };
+        query.filters.filter_path = state->path[0] != 0;
+        outcome                   = tb_symbol_browser_search(app->symbols.browser, (size_t)pane, query);
+        if (outcome == TB_SYMBOL_SUCCESS) {
+            app->demo.pane = pane;
+            tb_demo_view(&app->demo, TB_SYMBOLS);
+        }
+        break;
+    }
+    case SYMBOL_MODE:
+        state->draft.filters.name.mode = (TbSymbolMatchMode_e)((state->draft.filters.name.mode + 1) % 3);
+        return;
+    case SYMBOL_CASE:
+        state->draft.filters.name.ascii_insensitive = !state->draft.filters.name.ascii_insensitive;
+        state->draft.filters.path.ascii_insensitive = state->draft.filters.name.ascii_insensitive;
+        return;
+    case SYMBOL_PROVIDER:
+        state->draft.filters.provenance =
+            state->draft.filters.provenance == TB_SYMBOL_SEARCH_DWARF
+                ? (unsigned)TB_SYMBOL_SEARCH_SYMTAB | (unsigned)TB_SYMBOL_SEARCH_DYNSYM
+                : TB_SYMBOL_SEARCH_DWARF;
+        return;
+    case SYMBOL_KIND:
+        state->draft.filters.kinds = state->draft.filters.kinds == 3   ? 1
+                                     : state->draft.filters.kinds == 1 ? 2
+                                                                       : 3;
+        return;
+    case SYMBOL_ROLE:
+        state->draft.filters.roles = state->draft.filters.roles == 1 ? 3 : 1;
+        return;
+    case SYMBOL_ORIGIN:
+        state->draft.origin = (TbSymbolCompanionOrigin_e)((state->draft.origin + 1) % 3);
+        return;
+    case SYMBOL_SCOPE:
+        state->all = !state->all;
+        return;
+    case SYMBOL_PREVIOUS:
+    case SYMBOL_NEXT:
+    case SYMBOL_RECONSTRUCT: {
+        TbSymbolMergedView_t view;
+        bool                 historical;
+        if (!tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &view, &historical) || historical) {
+            outcome = TB_SYMBOL_STALE;
+            break;
+        }
+        uint64_t begin = view.begin;
+        if (control.value == SYMBOL_PREVIOUS) {
+            if (!begin) {
+                outcome = TB_SYMBOL_UNSUPPORTED;
+                break;
+            }
+            begin = begin > TB_SYMBOL_WINDOW_ROWS ? begin - TB_SYMBOL_WINDOW_ROWS : 0;
+        } else if (control.value == SYMBOL_NEXT) {
+            if (view.end == view.total) {
+                outcome = TB_SYMBOL_UNSUPPORTED;
+                break;
+            }
+            begin = view.end;
+        }
+        outcome = tb_symbol_browser_navigate(app->symbols.browser, (size_t)pane, begin,
+                                             control.value == SYMBOL_RECONSTRUCT);
+        break;
+    }
+    case SYMBOL_CANCEL:
+        native_source_cancel(app, pane);
+        tb_symbol_browser_cancel(app->symbols.browser, (size_t)pane);
+        break;
+    case SYMBOL_ARTIFACT_INFO:
+        app->symbols.detail_section = 9;
+        app->symbols.detail_byte    = 0;
+        page(app, SYMBOL_DETAILS);
+        return;
+    case SYMBOL_COVERAGE:
+        app->symbols.detail_section = 8;
+        app->symbols.detail_item    = 0;
+        page(app, SYMBOL_DETAILS);
+        return;
+    case SYMBOL_WATCH:
+    case SYMBOL_MEMORY:
+    case SYMBOL_CODE_BREAK:
+    case SYMBOL_CODE_VIEW:
+    case SYMBOL_BIND: {
+        select_pane(app, pane);
+        TbSymbolMergedView_t query;
+        TbSymbolWindowView_t scope;
+        TbSymbolWindowRow_t row;
+        size_t member;
+        bool historical;
+        int selected = app->demo.panes[pane].row[TB_SYMBOLS];
+        if (selected < 0 ||
+            !tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &query, &historical) ||
+            historical || !tb_symbol_browser_row(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+                .pane = (size_t)pane,
+                .item = (size_t)selected
+            }, &member, &scope, &row))
+            break;
+        TbSymbolPreparedFact_t *previous = tb_symbol_browser_prepared(app->symbols.browser, (size_t)pane);
+        TbSymbolPreparedView_t previous_view;
+        state->watch_previous = tb_symbol_prepared_view(previous, &previous_view)
+                                    ? previous_view.identity : 0;
+        tb_symbol_prepared_release(previous);
+        outcome = tb_symbol_browser_prepare(app->symbols.browser,
+            (TbSymbolBrowserPosition_t) {
+                .pane = (size_t)pane,
+                .item = (size_t)selected
+            }, control.value == SYMBOL_BIND
+                ? (row.kind == TB_SYMBOL_ENTITY_DATA ? TB_SYMBOL_PREPARE_MEMORY : TB_SYMBOL_PREPARE_DISASSEMBLY)
+                : control.value == SYMBOL_WATCH ? TB_SYMBOL_PREPARE_WATCH
+                : control.value == SYMBOL_MEMORY ? TB_SYMBOL_PREPARE_MEMORY
+                : control.value == SYMBOL_CODE_BREAK ? TB_SYMBOL_PREPARE_BREAKPOINT
+                : TB_SYMBOL_PREPARE_DISASSEMBLY);
+        if (outcome != TB_SYMBOL_SUCCESS) {
+            status(app, symbol_outcome(outcome));
+            return;
+        }
+        state->setup_identity = 0;
+        state->watch_target = control.value == SYMBOL_BIND ? TB_SYMBOLS
+            : control.value == SYMBOL_WATCH ? TB_WATCHES
+            : control.value == SYMBOL_MEMORY ? TB_MEMORY
+            : control.value == SYMBOL_CODE_BREAK ? TB_BREAKPOINTS : TB_DISASSEMBLY;
+        state->watch_record = row.identity;
+        state->watch_query = query.query.request;
+        state->watch_row = selected;
+        state->watch_pending = true;
+        symbol_text(state->watch_label, sizeof(state->watch_label), row.fields[TB_SYMBOL_INDEX_NAME].text, 0);
+        if (!state->watch_label[0])
+            (void)snprintf(state->watch_label, sizeof(state->watch_label), "Native record C%llu:%llu:0x%llx",
+                           (unsigned long long)row.identity.content_id,
+                           (unsigned long long)row.identity.section_index,
+                           (unsigned long long)row.identity.record_offset);
+        page(app, WORKSPACE);
+        status(app, "Preparing exact native selection metadata; no evaluation or target read.");
+        return;
+    }
+    case SYMBOL_DETAIL: {
+        int row = app->demo.panes[pane].row[TB_SYMBOLS];
+        outcome = row < 0 ? TB_SYMBOL_STALE
+                          : tb_symbol_browser_details(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+                                                                                .pane = (size_t)pane,
+                                                                                .item = (size_t)row,
+                                                                            });
+        if (outcome == TB_SYMBOL_SUCCESS) {
+            app->symbols.detail_section = 0;
+            app->symbols.detail_item    = 0;
+            app->symbols.detail_byte    = 0;
+            page(app, SYMBOL_DETAILS);
+            return;
+        }
+        break;
+    }
+    case SYMBOL_SECTION:
+        app->symbols.detail_section = (app->symbols.detail_section + 1) % 9;
+        app->symbols.detail_item    = 0;
+        app->symbols.detail_byte    = 0;
+        return;
+    case SYMBOL_ITEM_NEXT:
+    case SYMBOL_ITEM_PREVIOUS: {
+        if (app->symbols.detail_section == 8) {
+            TbSymbolDiscoveryReceipt_t next;
+            if (control.value == SYMBOL_ITEM_PREVIOUS && app->symbols.detail_item)
+                --app->symbols.detail_item;
+            if (control.value == SYMBOL_ITEM_NEXT && app->symbols.detail_item < SIZE_MAX &&
+                tb_symbol_browser_coverage(app->symbols.browser,
+                                           (TbSymbolBrowserPosition_t) {
+                                               .pane = (size_t)pane,
+                                               .item = app->symbols.detail_item + 1,
+                                           },
+                                           &next))
+                ++app->symbols.detail_item;
+            return;
+        }
+        TbSymbolDetailView_t detail;
+        bool                 historical;
+        if (!tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical))
+            return;
+        size_t count = app->symbols.detail_section == 5   ? detail.sources
+                       : app->symbols.detail_section == 6 ? detail.relationships
+                                                          : detail.inline_instances;
+        if (control.value == SYMBOL_ITEM_PREVIOUS && app->symbols.detail_item)
+            --app->symbols.detail_item;
+        if (control.value == SYMBOL_ITEM_NEXT && app->symbols.detail_item < count &&
+            count - app->symbols.detail_item > 1)
+            ++app->symbols.detail_item;
+        app->symbols.detail_byte = 0;
+        return;
+    }
+    case SYMBOL_TEXT_NEXT:
+        if (app->symbols.detail_byte <= TB_SYMBOL_WIRE_MAX_PAYLOAD - SYMBOL_TEXT_PAGE)
+            app->symbols.detail_byte += SYMBOL_TEXT_PAGE;
+        return;
+    case SYMBOL_TEXT_PREVIOUS:
+        app->symbols.detail_byte =
+            app->symbols.detail_byte > SYMBOL_TEXT_PAGE ? app->symbols.detail_byte - SYMBOL_TEXT_PAGE : 0;
+        return;
+    case SYMBOL_SOURCE:
+        symbol_source_request(app, NULL);
+        return;
+    case SYMBOL_RETURN:
+        native_source_cancel(app, pane);
+        state->preview                          = false;
+        app->demo.panes[pane].scroll[TB_SOURCE] = state->saved_scroll;
+        app->demo.panes[pane].row[TB_SOURCE]    = state->saved_row;
+        app->horizontal[pane][TB_SOURCE]        = state->saved_horizontal;
+        break;
+    case SYMBOL_SOURCE_CANCEL:
+        native_source_cancel(app, pane);
+        tb_symbol_browser_source_cancel(app->symbols.browser, (size_t)pane);
+        break;
+    case SYMBOL_ARTIFACT_PREVIOUS:
+        app->symbols.artifact_page = app->symbols.artifact_page > 8 ? app->symbols.artifact_page - 8 : 0;
+        return;
+    case SYMBOL_ARTIFACT_NEXT:
+        app->symbols.artifact_page += 8;
+        return;
+    case SYMBOL_OPEN_CANCEL:
+        tb_symbol_browser_cancel_open(app->symbols.browser);
+        break;
+    case SYMBOL_COMPANION_CANCEL:
+        tb_symbol_browser_cancel_companion(app->symbols.browser);
+        break;
+    case SYMBOL_SOURCE_CLEANUP: {
+        bool retried = false;
+        for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+            if (tb_symbol_browser_source_cleanup(app->symbols.browser, i))
+                retried = true;
+        }
+        if (!retried)
+            outcome = TB_SYMBOL_STALE;
+        break;
+    }
+    case SYMBOL_OFFLINE:
+        return;
+    }
+    page(app, WORKSPACE);
+    status(app, outcome == TB_SYMBOL_SUCCESS ? tb_symbol_browser_status(app->symbols.browser)
+                                             : symbol_outcome(outcome));
+}
+
+
+static bool symbol_service(App_t *app)
+{
+    SymbolFrontend_t *symbols = &app->symbols;
+    if (!symbols->browser)
+        return false;
+    bool changed = false;
+    /* Bound frontend reconstruction/ownership work independently of GDB. Helper
+     * acquisition and decoding never run on this execution path. */
+    uint64_t start = tb_gdb_now_ms();
+    tb_symbol_helper_pump_with_release(symbols->helper, tb_symbol_browser_receive, tb_symbol_browser_released,
+                                       symbols->browser);
+    for (unsigned i = 0; i < 64; ++i) {
+        (void)tb_symbol_browser_step(symbols->browser);
+        if (tb_gdb_now_ms() - start >= 5)
+            break;
+    }
+    if (app->native_source.preparing && app->page == WORKSPACE) {
+        int pane = app->native_source.pane;
+        TbSymbolOutcome_e outcome = tb_symbol_browser_compile_outcome(symbols->browser, (size_t)pane);
+        if (outcome != TB_SYMBOL_PENDING) {
+            app->native_source.preparing = false;
+            if (outcome == TB_SYMBOL_SUCCESS) {
+                app->native_source.ready = true;
+                (void)native_source_action(app, pane, app->native_source.run_to, 0);
+                app->native_source.ready = false;
+            } else {
+                status(app, symbol_outcome(outcome));
+            }
+            if (app->page != NATIVE_SOURCE_REVIEW) {
+                tb_symbol_prepared_release(app->native_source.source);
+                app->native_source.source = NULL;
+            }
+            changed = true;
+        }
+    }
+    if (strcmp(symbols->status, tb_symbol_browser_status(symbols->browser)) != 0) {
+        (void)snprintf(symbols->status, sizeof(symbols->status), "%s",
+                       tb_symbol_browser_status(symbols->browser));
+        changed = true;
+    }
+    if (!symbols->selected) {
+        for (size_t i = 0; i < tb_symbol_browser_count(symbols->browser); ++i) {
+            TbSymbolBrowserArtifact_t artifact;
+            if (tb_symbol_browser_artifact(symbols->browser, i, &artifact) && !artifact.primary &&
+                artifact.state == TB_SYMBOL_BROWSER_OPEN) {
+                symbols->selected = artifact.context;
+                changed           = true;
+                break;
+            }
+        }
+    }
+    for (int i = 0; i < TB_MAX_PANES; ++i) {
+        SymbolPane_t *state = symbols->panes[i];
+        if (!state)
+            continue;
+        if (!tb_layout_has_pane(&app->layout, i) || state->pane_identity != app->layout.identities[i]) {
+            tb_symbol_browser_retire_pane(symbols->browser, (size_t)i);
+            free(state);
+            symbols->panes[i] = NULL;
+            (void)tb_symbol_budget_release(&symbols->storage, sizeof(SymbolPane_t));
+            changed = true;
+            continue;
+        }
+        if (!state->draft.selected && !state->all)
+            state->draft.selected = symbols->selected;
+        bool                 pane_changed = false;
+        TbSymbolMergedView_t view;
+        bool                 historical = false;
+        bool available = tb_symbol_browser_view(symbols->browser, (size_t)i, &view, &historical);
+        if (available != state->query_visible || (available && historical != state->query_historical)) {
+            state->query_visible    = available;
+            state->query_historical = historical;
+            pane_changed            = true;
+        }
+        if (available && (state->publication != view.query.request || state->begin != view.begin)) {
+            state->publication                    = view.query.request;
+            state->begin                          = view.begin;
+            app->demo.panes[i].scroll[TB_SYMBOLS] = 0;
+            app->demo.panes[i].row[TB_SYMBOLS]    = 0;
+            pane_changed                          = true;
+        }
+        TbSourcePreviewView_t source;
+        bool source_available = tb_symbol_browser_source_view(symbols->browser, (size_t)i, &source);
+        if (source_available != state->source_visible ||
+            (source_available && source.historical != state->source_historical)) {
+            state->source_visible    = source_available;
+            state->source_historical = source_available && source.historical;
+            pane_changed             = true;
+        }
+        if (source_available && state->preview && state->source != source.raw.identity) {
+            state->source                     = source.raw.identity;
+            app->demo.panes[i].row[TB_SOURCE] = (int)source.selected_line - 1;
+            app->demo.panes[i].scroll[TB_SOURCE] =
+                source.selected_line > 4 ? (int)source.selected_line - 4 : 0;
+            pane_changed = true;
+        }
+        TbSymbolDetailView_t detail_view;
+        bool                 detail_historical;
+        if (tb_symbol_browser_detail_view(symbols->browser, (size_t)i, &detail_view, &detail_historical) &&
+            (state->detail_context != detail_view.capture.context ||
+             !tb_symbol_record_equal(&state->detail_record, &detail_view.record))) {
+            state->detail_context = detail_view.capture.context;
+            state->detail_record  = detail_view.record;
+            if (app->page == SYMBOL_DETAILS && app->symbols.pane == i && app->symbols.detail_section < 8) {
+                app->symbols.detail_section = 0;
+                app->symbols.detail_item    = 0;
+                app->symbols.detail_byte    = 0;
+            }
+            pane_changed = true;
+        }
+        if (pane_changed) {
+            if (state->revision < UINT64_MAX)
+                ++state->revision;
+            changed = true;
+        }
+        if (state->setup_source_pending) {
+            TbSymbolOutcome_e outcome = tb_symbol_browser_compile_outcome(symbols->browser, (size_t)i);
+            if (outcome != TB_SYMBOL_PENDING) {
+                const TbSetupNative_t *reviewed = app->setup_native_review;
+                bool current = reviewed && state->setup_identity == reviewed->id &&
+                    state->setup_revision == app->setup_native_revision;
+                bool matched = current && outcome == TB_SYMBOL_SUCCESS &&
+                    tb_setup_capture_native_match_set(app->setup, reviewed, symbols->artifacts,
+                        tb_session_breakpoints(app->debugger));
+                if (current)
+                    status(app, matched
+                        ? "Source and complete compiled set matched; Install remains explicit."
+                        : "Compiled set unavailable or differs; no partial set or installation published.");
+                state->setup_source_pending = false;
+                state->setup_identity = 0;
+                changed = true;
+            }
+        }
+        if (state->watch_pending) {
+            TbSymbolOutcome_e outcome = tb_symbol_browser_prepare_outcome(symbols->browser, (size_t)i);
+            if (!available || historical || state->watch_query != view.query.request ||
+                state->watch_row != app->demo.panes[i].row[TB_SYMBOLS]) {
+                state->watch_pending = false;
+            } else if (outcome != TB_SYMBOL_PENDING && outcome != TB_SYMBOL_SUCCESS) {
+                state->watch_pending = false;
+                if (app->demo.pane == i)
+                    status(app, symbol_outcome(outcome));
+                changed = true;
+            } else if (outcome == TB_SYMBOL_SUCCESS && app->page == WORKSPACE && !app->transfer.native &&
+                       app->demo.pane == i &&
+                       app->demo.panes[i].tabs[app->demo.panes[i].active] == TB_SYMBOLS) {
+                TbSymbolPreparedFact_t *fact = tb_symbol_browser_prepared(symbols->browser, (size_t)i);
+                TbSymbolPreparedView_t selected;
+                if (tb_symbol_prepared_view(fact, &selected) &&
+                    (selected.action == TB_SYMBOL_PREPARE_WATCH ||
+                     selected.action == TB_SYMBOL_PREPARE_MEMORY ||
+                     selected.action == TB_SYMBOL_PREPARE_BREAKPOINT ||
+                     selected.action == TB_SYMBOL_PREPARE_DISASSEMBLY) &&
+                    selected.identity != state->watch_previous &&
+                    tb_symbol_record_equal(&selected.location.record, &state->watch_record)) {
+                    if (state->setup_identity) {
+                        bool ok = app->setup_native_review &&
+                            state->setup_revision == app->setup_native_revision &&
+                            app->setup_native_review->id == state->setup_identity &&
+                            setup_native_entry(app, state->setup_identity) &&
+                            tb_setup_capture_native_associate(app->setup, app->setup_native_review,
+                                                               app->symbols.artifacts, fact);
+                        tb_symbol_prepared_release(fact);
+                        state->setup_identity = 0;
+                        state->watch_pending = false;
+                        app->setup_information = 6;
+                        app->setup_offset = 0;
+                        page(app, SETUP_INFO);
+                        status(app, ok
+                            ? "Exact intent matched; Apply/Install remains a separate explicit action."
+                            : "Selection differs or review is stale; intent remains unreassociated.");
+                        changed = true;
+                        continue;
+                    }
+                    if (state->watch_target == TB_SYMBOLS) {
+                        TbSymbolOutcome_e bound = tb_symbol_browser_bind_native(symbols->browser, (size_t)i, fact);
+                        tb_symbol_prepared_release(fact);
+                        state->watch_pending = false;
+                        state->bind_outcome = bound == TB_SYMBOL_SUCCESS ? TB_SYMBOL_PENDING : bound;
+                        status(app, bound == TB_SYMBOL_SUCCESS
+                            ? "Validating exact retained bytes and native main-image mappings; no target access."
+                            : symbol_outcome(bound));
+                        changed = true;
+                        continue;
+                    }
+                    if (selected.action == TB_SYMBOL_PREPARE_BREAKPOINT) {
+                        uint64_t set = 0;
+                        bool okay = app->live && tb_break_native_add(tb_session_breakpoints(app->debugger),
+                            (TbNativeBreakRequest_t) {
+                                .facts = &fact,
+                                .count = 1,
+                                .hardware = app->break_hardware
+                            }, &set);
+                        tb_symbol_prepared_release(fact);
+                        state->watch_pending = false;
+                        status(app, okay ? "Exact native breakpoint intent retained; inspect managed installation status."
+                            : "Native breakpoint intent unavailable; no fallback or backend mutation.");
+                        changed = true;
+                        continue;
+                    }
+                    if (selected.action == TB_SYMBOL_PREPARE_DISASSEMBLY) {
+                        int destination = app->layout.root_focus[1];
+                        bool okay = app->live && tb_code_native_selection(tb_session_code(app->debugger),
+                            destination, fact);
+                        tb_symbol_prepared_release(fact);
+                        state->watch_pending = false;
+                        if (okay) {
+                            select_pane(app, destination);
+                            tb_demo_view(&app->demo, TB_DISASSEMBLY);
+                            page(app, WORKSPACE);
+                        }
+                        status(app, okay ? "Reading the exact supported code window; execution unchanged."
+                            : "No current qualified native Disassembly profile; no expression or target read sent.");
+                        changed = true;
+                        continue;
+                    }
+                    app->transfer.native = fact;
+                    app->transfer.view = state->watch_target;
+                    app->transfer.native_definition = 0;
+                    app->transfer.source = i;
+                    app->transfer.source_view = TB_SYMBOLS;
+                    app->transfer.row = state->watch_row;
+                    app->transfer.identity = app->layout.identities[i];
+                    (void)snprintf(app->transfer.text, sizeof(app->transfer.text), "%s", state->watch_label);
+                    transfer_destinations(app);
+                    page(app, TRANSFER_REVIEW);
+                } else {
+                    tb_symbol_prepared_release(fact);
+                }
+                state->watch_pending = false;
+                changed = true;
+            }
+        }
+        TbSymbolOutcome_e binding = tb_symbol_browser_bind_outcome(symbols->browser, (size_t)i);
+        if (state->bind_outcome != binding) {
+            if (state->bind_outcome == TB_SYMBOL_PENDING && binding != TB_SYMBOL_PENDING && app->demo.pane == i)
+                status(app, binding == TB_SYMBOL_SUCCESS
+                    ? "Native main-image binding validated for this stop. Read, Go and code actions remain explicit."
+                    : symbol_outcome(binding));
+            state->bind_outcome = binding;
+            changed = true;
+        }
+        TbSymbolOutcome_e query   = tb_symbol_browser_query_outcome(symbols->browser, (size_t)i);
+        TbSymbolOutcome_e detail  = tb_symbol_browser_detail_outcome(symbols->browser, (size_t)i);
+        TbSymbolOutcome_e preview = tb_symbol_browser_source_outcome(symbols->browser, (size_t)i);
+        if (state->query_outcome != query || state->detail_outcome != detail ||
+            state->source_outcome != preview) {
+            state->query_outcome  = query;
+            state->detail_outcome = detail;
+            state->source_outcome = preview;
+            changed               = true;
+        }
+    }
+
+    return changed;
+}
+
+
+static bool transfer_expression(const App_t *app, int pane, char *text, size_t capacity)
+{
+    if (!app->live || pane < 0 || pane >= TB_MAX_PANES || !capacity)
+        return false;
+
+    const TbDemoPane_t *tile = &app->demo.panes[pane];
+    TbView_e           view = tile->tabs[tile->active];
+    int                row  = tile->row[view];
+    if (row < 0)
+        return false;
+
+    if (view == TB_LOCALS || view == TB_WATCHES) {
+        return tb_variables_expression(view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES,
+            tb_session_variables(app->debugger), (size_t)row, text, capacity);
+    }
+
+    uint64_t address = 0;
+    if (view == TB_REGISTERS) {
+        const TbRegister_t *sample = tb_registers_row(tb_session_registers(app->debugger), (size_t)row);
+        bool symbol = false;
+        unsigned bits = tb_session_capabilities(app->debugger)->address_bits;
+        if (!sample || !sample->fresh || !sample->available || sample->truncated ||
+            tb_registers_stale(tb_session_registers(app->debugger)) || !bits || bits > 64 ||
+            strncmp(sample->value, "0x", 2) != 0 || !tb_code_location(sample->value, &address, &symbol) ||
+            symbol || (bits < 64 && address >= (UINT64_C(1) << bits)))
+            return false;
+    } else if (view == TB_MEMORY) {
+        const TbMemoryView_t *sample = tb_memory_view(tb_session_memory(app->debugger), pane);
+        if (sample->mmio) {
+            if (!tb_memory_unit_address(tb_session_memory(app->debugger), pane, (size_t)row, &address))
+                return false;
+        } else {
+            if (!sample->ready || tb_memory_stale(tb_session_memory(app->debugger), pane) ||
+                (size_t)row >= (sample->data_size + TB_MEMORY_ROW - 1) / TB_MEMORY_ROW ||
+                (uint64_t)row > (UINT64_MAX - sample->address) / TB_MEMORY_ROW)
+                return false;
+            address = sample->address + (uint64_t)row * TB_MEMORY_ROW;
+        }
+    } else if (view == TB_DISASSEMBLY) {
+        const TbCodeView_t *code = tb_code_view(tb_session_code(app->debugger), pane);
+        TbCodeRow_t rows[TB_CODE_ROWS];
+        size_t count = tb_code_rows(code, rows);
+        if ((size_t)row >= count || rows[row].kind != TB_CODE_INSTRUCTION ||
+            rows[row].instruction >= code->instruction_count || code->stale)
+            return false;
+        address = code->instructions[rows[row].instruction].numeric;
+    } else if (view == TB_CALL_STACK) {
+        const TbContextSnapshot_t *context = tb_context_snapshot(tb_session_context(app->debugger));
+        bool symbol = false;
+        if (!context->ready || context->stale || (size_t)row >= context->frame_count ||
+            !tb_code_location(context->frames[row].address, &address, &symbol) || symbol)
+            return false;
+    } else {
+        return false;
+    }
+
+    int size = snprintf(text, capacity, "0x%llx", (unsigned long long)address);
+
+    return size > 0 && (size_t)size < capacity;
+}
+
+
+static void transfer_destinations(App_t *app)
+{
+    for (int i = 0; i < TB_MAX_PANES; ++i) {
+        TbMemoryDraft_t draft;
+        app->transfer.destinations[i] = tb_memory_draft(tb_session_memory(app->debugger), i, &draft)
+            ? draft.revision : 0;
+    }
+}
+
+
+static void transfer_choices(App_t *app)
+{
+    TbView_e view = app->transfer.view;
+    (void)snprintf(app->popup.title, sizeof(app->popup.title), "Copy to %s draft (no access)",
+                   tb_view_names[view]);
+    if (app->transfer.native) {
+        TbSymbolPreparedView_t selection;
+        if (tb_symbol_prepared_view(app->transfer.native, &selection)) {
+            char text[160];
+            (void)snprintf(text, sizeof(text), "Exact C%llu record %llu:0x%llx; transfer grants no read.",
+                           (unsigned long long)selection.capture.content,
+                           (unsigned long long)selection.location.record.section_index,
+                           (unsigned long long)selection.location.record.record_offset);
+            popup_item(app, text, MENU_NOTE, 0, app->transfer.source);
+            if (view == TB_WATCHES && !selection.scalar)
+                popup_item(app, "Scalar representation unavailable; retain unread intent only.", MENU_NOTE, 0,
+                           app->transfer.source);
+        }
+    }
+    bool found = false;
+    for (int i = 0; i < app->layout.count; ++i) {
+        int pane = app->layout.order[i];
+        if (!tb_demo_has_view(&app->demo.panes[pane], view))
+            continue;
+        char label[160];
+        TbMemoryDraft_t draft;
+        bool replace = view == TB_MEMORY && (*app->memory_input[pane] ||
+            (tb_memory_draft(tb_session_memory(app->debugger), pane, &draft) &&
+             draft.kind != TB_MEMORY_DRAFT_EMPTY));
+        (void)snprintf(label, sizeof(label), "%s pane %d %s", replace ? "Replace draft in" : "Use",
+                       pane + 1, exposed_pane(app, pane) ? "(visible)" : "(reveal destination)");
+        popup_item(app, label, TRANSFER_ACTION, 3, pane);
+        found = true;
+    }
+    if (!found) {
+        int root = view == TB_MEMORY ? 3 : view == TB_WATCHES ? 4 : 1;
+        popup_item(app, "Add destination tab and prepare draft", TRANSFER_ACTION, 3,
+                   app->layout.root_focus[root]);
+    }
+}
+
+
+static int action_shortcut(Control_t control)
+{
+    int key = 0;
+    if (control.kind == VARIABLE_ACTION) {
+        const unsigned char keys[] = {'r', 'x', 'f', 'p', 'n', 'w', 'd', 'h'};
+        if (control.value >= 0 && control.value < 8)
+            key = keys[control.value];
+        if (control.value == 10)
+            key = 'e';
+        if (control.value == 11)
+            key = 'v';
+    } else if (control.kind == MEMORY_ACTION) {
+        const unsigned char keys[] = {'g', 'r', 'f', 'c', 'p', 'n', 0, 'h', 'a', 'e', 'r', 'v'};
+        if (control.value >= 0 && control.value <= 11)
+            key = keys[control.value];
+    } else if (control.kind == REGISTER_REFRESH || control.kind == CONTEXT_ARGUMENTS ||
+               control.kind == CONTEXT_REFRESH) {
+        key = 'r';
+    } else if (control.kind == REGISTER_FORMAT) {
+        key = 'f';
+    } else if (control.kind == REGISTER_EDIT_ACTION && !control.value) {
+        key = 'e';
+    } else if ((control.kind == SYMBOL_ACTION && control.value == SYMBOL_DETAIL) ||
+               control.kind == FRAME_DETAILS ||
+               (control.kind == DETAILS_ACTION && control.value == 0)) {
+        key = 'i';
+    } else if (control.kind == TOOL && control.value == TB_BREAKPOINT) {
+        key = 'b';
+    } else if (control.kind == CODE_ACTION) {
+        if (control.value == CODE_RUN_TO)
+            key = 't';
+        if (control.value == CODE_STOPPED || control.value == CODE_ASSEMBLY_STOP)
+            key = 's';
+        if (control.value == CODE_FIND)
+            key = '/';
+        if (control.value == CODE_CHOOSE_FILE || control.value == CODE_ADDRESS)
+            key = 'g';
+        if (control.value == CODE_FULLSCREEN)
+            key = 'z';
+    } else if (control.kind == BREAK_ACTION) {
+        const unsigned char keys[] = {0, 'e', 'd', 'c', 'n', 0, 'r', 'w'};
+        if (control.value >= 0 && control.value < 8)
+            key = keys[control.value];
+    } else if (control.kind == BODY) {
+        key = 's';
+    } else if (control.kind == STACK_ACTION) {
+        if (control.value == ST_READ)
+            key = 'r';
+        if (control.value == ST_DETAILS)
+            key = 'i';
+        if (control.value == ST_GROUP)
+            key = 'f';
+        if (control.value == ST_PERMISSIONS)
+            key = 'a';
+    }
+
+    return key && key != ' ' ? 256 + key : 0;
+}
+
+
+static uint64_t row_revision(const App_t *app, TbView_e view)
+{
+    if (app->row_pane >= 0 && app->row_pane < TB_MAX_PANES &&
+        (view == TB_SYMBOLS || symbol_preview(app, app->row_pane))) {
+        const SymbolPane_t *pane = app->symbols.panes[app->row_pane];
+        return pane ? pane->revision : 0;
+    }
+    if (!native_model_view(app, view))
+        return 0;
+
+    if (view == TB_LOCALS || view == TB_WATCHES)
+        return tb_variables_revision(tb_session_variables(app->debugger));
+    if (view == TB_STACK)
+        return tb_stack_revision(tb_session_stack(app->debugger));
+    if (view == TB_MEMORY)
+        return tb_memory_revision(tb_session_memory(app->debugger));
+    if (view == TB_REGISTERS)
+        return tb_registers_revision(tb_session_registers(app->debugger));
+    if (view == TB_CALL_STACK || view == TB_THREADS)
+        return tb_context_revision(tb_session_context(app->debugger));
+    if (view == TB_BREAKPOINTS)
+        return tb_break_revision(tb_session_breakpoints(app->debugger));
+    if (view == TB_SOURCE || view == TB_DISASSEMBLY)
+        return tb_code_revision(tb_session_code(app->debugger));
+
+    return 0;
+}
+
+
+static const char *symbol_unavailable(const App_t *app, Control_t control)
+{
+    if (control.value == SYMBOL_OFFLINE)
+        return NULL;
+    if ((control.value == SYMBOL_CODE_BREAK || control.value == SYMBOL_CODE_VIEW) && !app->live)
+        return "A live debugger session is required; offline metadata does not authorize execution or reads.";
+    if (!app->symbols.browser)
+        return "Symbol Engine is unavailable; existing debugger workflows remain available.";
+    if (control.value == SYMBOL_BIND) {
+        TbSymbolNativeContext_t context;
+        if (!app->live || !tb_symbol_native_profiles_context(
+                tb_symbol_browser_native_profiles(app->symbols.browser), &context))
+            return "Binding requires a qualified stopped local Linux x86-64 process.";
+    }
+    if (control.value == SYMBOL_SELECT)
+        return NULL;
+    int pane = control.pane;
+    if (pane < 0 || pane >= TB_MAX_PANES)
+        return "This pane is unavailable.";
+    const SymbolPane_t *state = app->symbols.panes[pane];
+    if (state && state->revision == UINT64_MAX)
+        return "Pane revision exhausted; restart the frontend before further native metadata actions.";
+    bool helper_operation = control.value == SYMBOL_SEARCH || control.value == SYMBOL_DETAIL ||
+        control.value == SYMBOL_PREVIOUS || control.value == SYMBOL_NEXT ||
+        control.value == SYMBOL_RECONSTRUCT || control.value == SYMBOL_SOURCE ||
+        control.value == SYMBOL_MAPPING || control.value == SYMBOL_WATCH || control.value == SYMBOL_MEMORY ||
+        control.value == SYMBOL_CODE_BREAK || control.value == SYMBOL_CODE_VIEW || control.value == SYMBOL_BIND;
+    if (helper_operation && tb_symbol_helper_state(app->symbols.helper) != TB_SYMBOL_HELPER_READY)
+        return "The helper must be ready. Restart explicitly after worker failure; no operation is retried.";
+    if (control.value == SYMBOL_DETAIL || control.value == SYMBOL_PREVIOUS || control.value == SYMBOL_NEXT ||
+        control.value == SYMBOL_RECONSTRUCT || control.value == SYMBOL_WATCH ||
+        control.value == SYMBOL_MEMORY || control.value == SYMBOL_CODE_BREAK ||
+        control.value == SYMBOL_CODE_VIEW || control.value == SYMBOL_BIND) {
+        TbSymbolMergedView_t view;
+        bool historical;
+        if (!tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &view, &historical) || historical)
+            return "A current captured search is required; historical results cannot be advanced or inspected.";
+        if (control.value == SYMBOL_PREVIOUS && !view.begin)
+            return "Already at the first result window.";
+        if (control.value == SYMBOL_NEXT && view.end == view.total)
+            return "Already at the final result window.";
+        if (control.value == SYMBOL_DETAIL || control.value == SYMBOL_WATCH ||
+            control.value == SYMBOL_MEMORY || control.value == SYMBOL_CODE_BREAK ||
+            control.value == SYMBOL_CODE_VIEW || control.value == SYMBOL_BIND) {
+            int selected = app->demo.panes[pane].row[TB_SYMBOLS];
+            if (selected < 0 || (uint64_t)selected >= view.end - view.begin)
+                return "Select a physical symbol record first.";
+            if (tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING)
+                return "Wait for this pane's pending detail operation or cancel it explicitly.";
+            if (tb_symbol_browser_bind_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING)
+                return "Wait for this pane's pending binding operation or cancel it explicitly.";
+        } else if (tb_symbol_browser_query_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING) {
+            return "Wait for this pane's pending Search/window request or cancel it explicitly.";
+        }
+    }
+    if (control.value == SYMBOL_WATCH || control.value == SYMBOL_MEMORY || control.value == SYMBOL_BIND) {
+        size_t member;
+        TbSymbolWindowView_t scope;
+        TbSymbolWindowRow_t row;
+        if (!tb_symbol_browser_row(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+            .pane = (size_t)pane,
+            .item = (size_t)app->demo.panes[pane].row[TB_SYMBOLS]
+        }, &member, &scope, &row) ||
+            (row.kind != TB_SYMBOL_ENTITY_DATA &&
+             (control.value != SYMBOL_BIND || row.kind != TB_SYMBOL_ENTITY_FUNCTION)) ||
+            row.role != TB_SYMBOL_ROLE_DEFINITION)
+            return "Select an exact nonlocal data definition for native Watch intent.";
+        if ((state && state->watch_pending) || app->transfer.native ||
+            tb_symbol_browser_prepare_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING)
+            return "Wait for or cancel the pending preparation/transfer review.";
+    }
+    if (control.value == SYMBOL_SEARCH && (!state || (!state->all && !state->draft.selected)))
+        return "Select an admitted primary artifact, or explicitly choose All Open.";
+    if (control.value == SYMBOL_SOURCE || control.value == SYMBOL_MAPPING) {
+        TbSymbolDetailView_t detail;
+        TbSymbolDetailSource_t source;
+        bool historical;
+        size_t item = app->symbols.detail_section == 5 ? app->symbols.detail_item : 0;
+        if (tb_symbol_browser_detail_outcome(app->symbols.browser, (size_t)pane) == TB_SYMBOL_PENDING)
+            return "Wait for the requested details; the previous accepted record is still displayed.";
+        if (!tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical) ||
+            historical ||
+            !tb_symbol_browser_detail_source(app->symbols.browser,
+                (TbSymbolBrowserPosition_t) {
+                    .pane = (size_t)pane,
+                    .item = item,
+                }, &source) || !source.has_line || !source.line || source.line > INT_MAX ||
+            !source.path.bytes || source.path.bytes >= TB_CODE_PATH)
+            return "A current supported native file/line derivation within Source limits is required.";
+        if (tb_symbol_browser_source_busy(app->symbols.browser, (size_t)pane))
+            return "Wait for this pane's Source operation and confirmed backing cleanup.";
+    }
+
+    return NULL;
+}
+
+
+static const char *action_unavailable(const App_t *app, Control_t control)
+{
+    if (control.kind == CONSOLE_REVIEW_ACTION && control.value == 3) {
+        TbGdbConsoleView_t review = tb_session_console_view(app->debugger);
+        if (review.state != TB_GDB_CONSOLE_REVIEW || review.inventory.uncertain)
+            return "Refresh this review or reconcile uncertain installation ownership first.";
+        if (review.inventory.installed && tb_session_state(app->debugger) != TB_SESSION_STOPPED)
+            return "Stop explicitly, then refresh review before guarded retirement.";
+    }
+    if (control.kind == SYMBOL_ACTION &&
+        (control.value == SYMBOL_BREAKPOINT || control.value == SYMBOL_RUN_TO)) {
+        TbSymbolRuntimeContext_t current;
+        if (!app->live || !tb_break_native_source_supported(tb_session_breakpoints(app->debugger)) ||
+            !native_source_context(app, &current))
+            return "A qualified stopped native runtime profile is required for exact Source actions.";
+    }
+    if (control.kind == TOOL && app->symbols.offline)
+        return "Offline metadata does not authorize live debugger actions.";
+    int pane = control.pane;
+    if (app->page == ROW_MENU && control.kind != BACK && control.kind != INTERACTION &&
+        control.kind != MENU_NOTE && !(control.kind == TOOL && control.pane < 0)) {
+        TbView_e view = app->row_context.view;
+        TbGdbGeneration_t generation = app->live
+            ? tb_context_snapshot(tb_session_context(app->debugger))->generation : (TbGdbGeneration_t) {0};
+        if (!tb_layout_has_pane(&app->layout, pane) ||
+            app->layout.identities[pane] != app->row_context.identity ||
+            app->demo.panes[pane].tabs[app->demo.panes[pane].active] != view ||
+            app->demo.panes[pane].row[view] != app->row_context.row ||
+            row_revision(app, view) != app->row_context.revision ||
+            (app->live && tb_session_state(app->debugger) != app->row_context.state) ||
+            generation.session != app->row_context.generation.session ||
+            generation.stop != app->row_context.generation.stop ||
+            generation.context != app->row_context.generation.context)
+            return "The selected content changed; dismiss and reopen row actions.";
+    }
+    if (control.kind == SYMBOL_ACTION)
+        return symbol_unavailable(app, control);
+    if (control.kind == TRANSFER_ACTION && control.value < 3) {
+        char expression[FIELD_SIZE];
+        if (control.value == 0 && pane >= 0 && pane < TB_MAX_PANES &&
+            app->demo.panes[pane].tabs[app->demo.panes[pane].active] == TB_WATCHES) {
+            const TbVariable_t *row = tb_variables_row(tb_session_variables(app->debugger),
+                TB_VARIABLE_WATCHES, (size_t)app->demo.panes[pane].row[TB_WATCHES]);
+            if (row && row->native)
+                return NULL;
+        }
+        return transfer_expression(app, pane, expression, sizeof(expression)) ? NULL
+            : "Select a supported root expression or a fresh complete numeric address; "
+              "child names are not paths.";
+    }
+    bool variable = control.kind == VARIABLE_ACTION && app->page != VARIABLE_EDIT;
+    bool memory = control.kind == MEMORY_ACTION;
+    bool register_action = control.kind == REGISTER_REFRESH || control.kind == REGISTER_EDIT_ACTION;
+    bool stack_read = control.kind == STACK_ACTION &&
+        (control.value == ST_READ || control.value == ST_FRAME || control.value == ST_NAMES);
+    bool code_run = control.kind == CODE_ACTION && control.value == CODE_RUN_TO;
+    if (!variable && !memory && !register_action && !stack_read && !code_run &&
+        control.kind != CONTEXT_ARGUMENTS &&
+        control.kind != FRAME_DETAILS && control.kind != BREAK_ACTION)
+        return NULL;
+    if (!app->live && variable && pane >= 0 && pane < TB_MAX_PANES && app->symbols.offline &&
+        app->demo.panes[pane].tabs[app->demo.panes[pane].active] == TB_WATCHES &&
+        (control.value == 2 || control.value == 6))
+        return NULL;
+    if (!app->live)
+        return "A live debugger session is required.";
+    if (pane < 0 || pane >= TB_MAX_PANES)
+        return "The selected pane is no longer available.";
+
+    TbSessionState_e state = tb_session_state(app->debugger);
+    bool stopped = state == TB_SESSION_STOPPED;
+    if (variable) {
+        TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+        TbVariableView_e kind = view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES;
+        const TbVariable_t *row = tb_variables_row(tb_session_variables(app->debugger), kind,
+                                                  (size_t)app->demo.panes[pane].row[view]);
+        if (row && row->native && control.value == 7)
+            return "Native hardware watchpoints require a separate exact-location consumer; "
+                   "no name fallback.";
+        if (row && row->native && control.value == 2)
+            return row->available ? NULL : "Read object bytes before local formatting.";
+        if (row && row->native && control.value == 0)
+            return tb_variables_native_unavailable(tb_session_variables(app->debugger),
+                                                    (size_t)app->demo.panes[pane].row[view]);
+        if (control.value == 5 || (control.value == 6 && view == TB_WATCHES))
+            return NULL;
+        if (!stopped)
+            return "Halt the target before inspecting this value.";
+        if (!tb_variables_settled(tb_session_variables(app->debugger), kind) && control.value != 11)
+            return "Wait for the pending variable operation.";
+        if (control.value != 6 && control.value != 11 && !row)
+            return "Select an available variable row first.";
+        if ((control.value == 1 || control.value == 2 || control.value == 10) &&
+            (!row || !row->fresh || !row->available))
+            return "Read the selected value in the current context first.";
+        if ((control.value == 1 || control.value == 3 || control.value == 4) &&
+            (!row || !row->children))
+            return "The selected row has no expandable children.";
+    } else if (memory) {
+        const TbMemoryView_t *view = tb_memory_view(tb_session_memory(app->debugger), pane);
+        if (control.value == 2 || control.value == 3 || control.value == 6 || control.value == 8 ||
+            control.value == 11 || (control.value == 0 && (app->page == MEMORY_MENU || view->mmio)))
+            return NULL;
+        if (!stopped)
+            return "Halt the target before requesting a Memory read or edit.";
+        if (view->pending || view->register_pending)
+            return "Wait for the pending Memory operation.";
+        if (view->mmio && (control.value == 1 || control.value == 10)) {
+            TbMemory_t *model = tb_session_memory(app->debugger);
+            uint64_t address;
+            if (!tb_memory_unit_address(model, pane, (size_t)app->demo.panes[pane].row[TB_MEMORY], &address))
+                return "Select a declared MMIO unit first.";
+            if (!tb_memory_register_ready(model, pane, address, view->unit_width))
+                return "Review MMIO setup and this view's exact-width range consent; wait for pending reads.";
+        }
+        if (control.value == 1 && !view->configured && !view->mmio)
+            return "Enter a Memory address and use Go first.";
+        if ((control.value == 7 || control.value == 9) && !view->mmio &&
+            (!view->ready || tb_memory_stale(tb_session_memory(app->debugger), pane)))
+            return "Read a current Memory range before selecting a row.";
+        if (control.value == 9 && view->mmio)
+            return "MMIO byte editing is unsupported.";
+        if (view->native && (control.value == 4 || control.value == 5 || control.value == 9))
+            return "Native ranges retain exact selected storage; "
+                   "relative paging and byte edits are unsupported.";
+    } else if (register_action) {
+        if (!stopped && control.kind == REGISTER_EDIT_ACTION)
+            return "Halt the target before requesting CPU-register access.";
+        if (control.kind == REGISTER_EDIT_ACTION && control.value == 0) {
+            const TbRegister_t *row = tb_registers_row(tb_session_registers(app->debugger),
+                (size_t)app->demo.panes[pane].row[TB_REGISTERS]);
+            if (!row || !row->fresh || !row->available || row->truncated)
+                return "Refresh and select a complete CPU-register sample first.";
+
+            const TbRegisterEdit_t *edit = tb_registers_edit(tb_session_registers(app->debugger));
+            bool retained = edit->state == TB_REGISTER_EDIT_UNCERTAIN ||
+                edit->state == TB_REGISTER_EDIT_PENDING ||
+                (edit->state == TB_REGISTER_EDIT_ACKNOWLEDGED && (!edit->verified || !edit->matches));
+            if (!retained && !tb_registers_edit_available(tb_session_registers(app->debugger),
+                                                         (size_t)app->demo.panes[pane].row[TB_REGISTERS]))
+                return "Wait for probe cleanup and an idle stopped frame-0 context before editing.";
+        }
+    } else if (stack_read) {
+        const TbStackView_t *view = tb_stack_view(tb_session_stack(app->debugger), pane);
+        if (!stopped)
+            return "Halt the target before requesting Stack data.";
+        if (view->reading)
+            return "Wait for or cancel the pending Stack operation.";
+    } else if (code_run) {
+        if (!stopped)
+            return "Halt the target before Run to Selected.";
+        const TbDemoPane_t *tile = &app->demo.panes[pane];
+        TbView_e view = tile->tabs[tile->active];
+        const TbCodeView_t *code = tb_code_view(tb_session_code(app->debugger), pane);
+        if (view == TB_SOURCE && (!*code->path || tile->row[view] < 0 ||
+                                  (size_t)tile->row[view] >= code->line_count))
+            return "Select a source location first.";
+        if (view == TB_DISASSEMBLY) {
+            char expression[FIELD_SIZE];
+            if (!transfer_expression(app, pane, expression, sizeof(expression)))
+                return "Select a current instruction row first.";
+        }
+    } else if (control.kind == CONTEXT_ARGUMENTS) {
+        const TbContextSnapshot_t *context = tb_context_snapshot(tb_session_context(app->debugger));
+        if (!stopped || !context->ready || context->stale)
+            return "Halt and select a current frame before reading arguments.";
+        if (app->page == ROW_MENU) {
+            int row = app->demo.panes[pane].row[TB_CALL_STACK];
+            if (row < 0 || (size_t)row >= context->frame_count ||
+                context->frames[row].level != context->selected.level)
+                return "Select this frame with Enter before requesting its arguments.";
+        }
+    } else if (control.kind == FRAME_DETAILS) {
+        const TbContextSnapshot_t *context = tb_context_snapshot(tb_session_context(app->debugger));
+        int row = app->demo.panes[pane].row[TB_CALL_STACK];
+        if (row < 0 || (size_t)row >= context->frame_count)
+            return "Select a cached frame first.";
+    } else if (control.kind == BREAK_ACTION && control.value >= 1 && control.value <= 4) {
+        if (tb_break_busy(tb_session_breakpoints(app->debugger)))
+            return "Wait for breakpoint reconciliation.";
+        if (!tb_break_row(tb_session_breakpoints(app->debugger),
+                         (size_t)app->demo.panes[pane].row[TB_BREAKPOINTS]))
+            return "Select a breakpoint first.";
+    }
+
+    return NULL;
+}
+
+
+static void row_choices(App_t *app)
+{
+    int pane = app->row_pane;
+    TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+    (void)snprintf(app->popup.title, sizeof(app->popup.title), "%s row actions", tb_view_names[view]);
+    if (view == TB_SYMBOLS || symbol_preview(app, pane)) {
+        popup_item(app,
+                   view == TB_SYMBOLS ? "Details for selected physical record" : "Offline Source options",
+                   SYMBOL_ACTION, view == TB_SYMBOLS ? SYMBOL_DETAIL : SYMBOL_SOURCE_OPTIONS, pane);
+        if (view == TB_SYMBOLS)
+            popup_item(app, "Symbols query options", SYMBOL_ACTION, SYMBOL_OPTIONS, pane);
+        return;
+    }
+    if (view == TB_LOCALS || view == TB_WATCHES) {
+        popup_item(app, "Read selected root", VARIABLE_ACTION, 0, pane);
+        popup_item(app, "Expand / collapse", VARIABLE_ACTION, 1, pane);
+        popup_item(app, "Format selected value", VARIABLE_ACTION, 2, pane);
+        popup_item(app, variable_edit_label(app, pane), VARIABLE_ACTION, 10, pane);
+        popup_item(app, "Hardware data watchpoint...", VARIABLE_ACTION, 7, pane);
+        const TbVariable_t *row = tb_variables_row(tb_session_variables(app->debugger),
+            view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES,
+            (size_t)app->demo.panes[pane].row[view]);
+        popup_item(app, row && row->native ? "Copy native object storage to Memory draft (no read)"
+                                           : "Copy expression to Memory draft (no read)",
+                   TRANSFER_ACTION, 0, pane);
+        popup_item(app, "Copy expression to Watch draft (unread)", TRANSFER_ACTION, 1, pane);
+    } else if (view == TB_MEMORY) {
+        bool mmio = app->live && tb_memory_view(tb_session_memory(app->debugger), pane)->mmio;
+        popup_item(app, mmio ? "Read selected MMIO unit (explicit hardware read)"
+                       : "Refresh this range (explicit read)", MEMORY_ACTION, mmio ? 10 : 1, pane);
+        if (!mmio)
+            popup_item(app, "Cycle grouping", MEMORY_ACTION, 2, pane);
+        popup_item(app, "Review temporary access ranges (no read)", MEMORY_ACTION, 8, pane);
+        if (!app->live || !tb_memory_view(tb_session_memory(app->debugger), pane)->mmio)
+            popup_item(app, "Edit selected ordinary-RAM row", MEMORY_ACTION, 9, pane);
+        popup_item(app, "Hardware watchpoint at selected row", MEMORY_ACTION, 7, pane);
+        popup_item(app, "Selected address to Disassembly draft", TRANSFER_ACTION, 2, pane);
+    } else if (view == TB_REGISTERS) {
+        popup_item(app, "Refresh CPU registers", REGISTER_REFRESH, 0, pane);
+        popup_item(app, "Cycle register format", REGISTER_FORMAT, 0, pane);
+        popup_item(app, "Review selected register edit", REGISTER_EDIT_ACTION, 0, pane);
+        popup_item(app, "Sampled address value to Memory draft", TRANSFER_ACTION, 0, pane);
+        popup_item(app, "Sampled address value to Disassembly draft", TRANSFER_ACTION, 2, pane);
+    } else if (view == TB_SOURCE || view == TB_DISASSEMBLY) {
+        popup_item(app, "Toggle breakpoint at selected location", TOOL, TB_BREAKPOINT, pane);
+        popup_item(app, "Run to selected location", CODE_ACTION, CODE_RUN_TO, pane);
+        popup_item(app, "Return to stopped context", CODE_ACTION,
+                   view == TB_SOURCE ? CODE_STOPPED : CODE_ASSEMBLY_STOP, pane);
+        if (view == TB_SOURCE) {
+            popup_item(app, "Find in current file", CODE_ACTION, CODE_FIND, pane);
+            popup_item(app, "Fullscreen / restore Source", CODE_ACTION, CODE_FULLSCREEN, pane);
+        } else {
+            popup_item(app, "Selected address to Memory draft", TRANSFER_ACTION, 0, pane);
+        }
+    } else if (view == TB_CALL_STACK) {
+        popup_item(app, "Select this inspection frame (no value read)", BODY, 0, pane);
+        popup_item(app, "Cached frame details / provenance", FRAME_DETAILS, 0, pane);
+        popup_item(app, "Read selected frame arguments", CONTEXT_ARGUMENTS, 0, pane);
+        popup_item(app, "Frame address to Disassembly draft", TRANSFER_ACTION, 2, pane);
+    } else if (view == TB_THREADS) {
+        popup_item(app, "Refresh thread/context metadata", CONTEXT_REFRESH, 0, pane);
+        popup_item(app, "Select this thread", BODY, 0, pane);
+    } else if (view == TB_STACK) {
+        popup_item(app, "Complete row details / provenance", STACK_ACTION, ST_DETAILS, pane);
+        popup_item(app, "Read exact window", STACK_ACTION, ST_READ, pane);
+        popup_item(app, "Cycle grouping (no read)", STACK_ACTION, ST_GROUP, pane);
+        popup_item(app, "Review temporary access ranges", STACK_ACTION, ST_PERMISSIONS, pane);
+    } else if (view == TB_BREAKPOINTS) {
+        popup_item(app, "Enable / disable selected", BREAK_ACTION, 1, pane);
+        popup_item(app, "Remove selected", BREAK_ACTION, 2, pane);
+        popup_item(app, "Edit condition", BREAK_ACTION, 3, pane);
+        popup_item(app, "Set ignore count", BREAK_ACTION, 4, pane);
+    } else if (view == TB_CONSOLE) {
+        popup_item(app, "Save retained session log", SAVE_OPEN, 0, pane);
+    } else {
+        popup_item(app, "This view is not implemented", MENU_NOTE, 0, pane);
+    }
+    if (view == TB_LOCALS || view == TB_WATCHES || view == TB_MEMORY || view == TB_REGISTERS ||
+        view == TB_SOURCE || view == TB_DISASSEMBLY)
+        popup_item(app, "Complete cached details / safety", DETAILS_ACTION, 0, pane);
+    if (view == TB_WATCHES)
+        popup_item(app, "Remove selected watch", VARIABLE_ACTION, 6, pane);
+    popup_item(app, "Pane controls / resize / docking", INTERACTION, TB_BIND_COUNT, pane);
+}
+
+
+static void help_choices(App_t *app)
+{
+    (void)snprintf(app->popup.title, sizeof(app->popup.title), "Keyboard and interaction help");
+    for (int ordinal = 0; ordinal < TB_BIND_COUNT; ++ordinal) {
+        int i = ordinal < 4 ? TB_BIND_HELP + ordinal : ordinal - 4;
+        if (ordinal >= 4 && i >= TB_BIND_LEFT)
+            continue;
+        char key[24];
+        char label[160];
+        tb_keybind_name(app->preferences.keys[i], key, sizeof(key));
+        (void)snprintf(label, sizeof(label), "%s: %s", tb_keybind_action((size_t)i), key);
+        popup_item(app, label, MENU_NOTE, 0, 0);
+    }
+    popup_item(app, "Ctrl+arrows: visible neighboring pane, controls or content", MENU_NOTE, 0, 0);
+    popup_item(app, "Tab: controls | Enter: activate | Esc: return / cancel", MENU_NOTE, 0, 0);
+    popup_item(app, "Alt+1/2/3: peek lower column | Esc: restore", MENU_NOTE, 0, 0);
+    popup_item(app, "Row actions show shortcuts; letters stay literal in fields", MENU_NOTE, 0, 0);
+    popup_item(app, "Config > Keybinds: complete editable keymap", MENU_NOTE, 0, 0);
 }
 
 
 static void context_choices(App_t *app)
 {
     app->popup.count = 0;
-    if (app->menu >= 0) {
+    if (app->page == SYMBOL_MENU || app->page == SYMBOL_ARTIFACTS || app->page == SYMBOL_DETAILS) {
+        symbol_choices(app);
+    } else if (app->page == TRANSFER_REVIEW) {
+        transfer_choices(app);
+    } else if (app->page == ROW_MENU) {
+        row_choices(app);
+    } else if (app->page == HELP_MENU) {
+        help_choices(app);
+    } else if (app->menu >= 0) {
         int pane = app->menu;
         const char *const actions[] = {
             "Split right", "Split below", "Close selected tab", "Close split pane",
             "Resize dividers", "Fullscreen Source"
         };
         (void)snprintf(app->popup.title, sizeof(app->popup.title), "%s",
-                       app->menu_actions ? "PANE ACTIONS" : app->live ? "SHOW VIEW" : "SHOW VIEW (DEMO)");
+                       app->menu_actions ? "PANE ACTIONS"
+                       : app->live || app->symbols.offline ? "SHOW VIEW" : "SHOW VIEW (DEMO)");
         int count = app->menu_actions
             ? (app->demo.panes[pane].tabs[app->demo.panes[pane].active] == TB_SOURCE ? 6 : 5)
             : TB_VIEW_COUNT;
@@ -5265,10 +7884,12 @@ static void context_choices(App_t *app)
             char label[160];
             (void)snprintf(label, sizeof(label), "%s%s",
                            app->menu_actions ? actions[i] : tb_view_names[i],
-                           !app->menu_actions && (i == TB_SYMBOLS || i == TB_PERIPHERALS)
+                           !app->menu_actions && i == TB_PERIPHERALS
                                ? " [not implemented]" : "");
             popup_item(app, label, app->menu_actions ? PANE_ACTION : SHOW_VIEW, i, pane);
         }
+        if (app->menu_actions)
+            popup_item(app, "Expand / minimize lower partner", INTERACTION, TB_BIND_COUNT + 1, pane);
         popup_item(app, app->menu_actions ? "< Show views" : "Pane actions >", MENU_SECTION, 0, pane);
     } else if (app->page == CODE_MENU) {
         const TbDemoPane_t *tile = &app->demo.panes[app->code_pane];
@@ -5332,9 +7953,37 @@ static void context_choices(App_t *app)
         for (int i = 0; i < 8; ++i)
             popup_item(app, labels[i], VARIABLE_ACTION, i, pane);
         if (tb_variables_row(variables, kind, (size_t)tile->row[tile->tabs[tile->active]]))
-            popup_item(app, "Edit selected integer/bool", VARIABLE_ACTION, 10, pane);
+            popup_item(app, variable_edit_label(app, pane), VARIABLE_ACTION, 10, pane);
         if (tb_variables_edit_state(variables) == TB_VARIABLE_EDIT_UNCERTAIN)
             popup_item(app, "Reconcile uncertain write after explicit Read", VARIABLE_ACTION, 11, pane);
+    } else if (app->page == NATIVE_BREAK_MENU) {
+        TbBreakpoints_t *breaks = tb_session_breakpoints(app->debugger);
+        (void)snprintf(app->popup.title, sizeof(app->popup.title),
+            "Exact native breakpoint intent / installations");
+        size_t count = tb_break_native_count(breaks);
+        for (size_t i = app->native_break_page; i < count && i < app->native_break_page + 6; ++i) {
+            TbNativeBreakView_t view;
+            if (!tb_break_native_view(breaks, i, &view))
+                continue;
+            char label[240];
+            (void)snprintf(label, sizeof(label), "Set %llu / member %llu | C%llu | %s | ignore %u | %s",
+                (unsigned long long)view.set, (unsigned long long)view.identity,
+                (unsigned long long)view.context, *view.backend ? view.backend : "uninstalled", view.ignore,
+                view.reason);
+            popup_item(app, label, NATIVE_BREAK_ACTION, 1, (int)i);
+        }
+        if (!count)
+            popup_item(app, "No native breakpoint intent retained.", MENU_NOTE, 0, 0);
+        popup_item(app, "Selected native location: complete identity and outcome", NATIVE_BREAK_ACTION, 6, 0);
+        popup_item(app, "Retire selected managed set (preserve intent)", NATIVE_BREAK_ACTION, 2, 0);
+        popup_item(app, "Forget selected fully retired / unavailable set", NATIVE_BREAK_ACTION, 3, 0);
+        popup_item(app, "Explicitly reconcile known owned installations while stopped",
+            NATIVE_BREAK_ACTION, 4, 0);
+        if (app->native_break_page)
+            popup_item(app, "Previous locations", NATIVE_BREAK_ACTION, -1, 0);
+        if (app->native_break_page + 6 < count)
+            popup_item(app, "Next locations", NATIVE_BREAK_ACTION, 5, 0);
+        popup_item(app, "Back to workspace", BACK, 0, 0);
     } else if (app->page == BREAK_MENU) {
         int pane = app->break_pane;
         const TbBreakpoint_t *bp = tb_break_row(tb_session_breakpoints(app->debugger),
@@ -5348,6 +7997,7 @@ static void context_choices(App_t *app)
         (void)snprintf(app->popup.title, sizeof(app->popup.title), "Breakpoint / data-watchpoint management");
         for (int i = 0; i < 8; ++i)
             popup_item(app, labels[i], BREAK_ACTION, i, pane);
+        popup_item(app, "Exact native breakpoint intent / installations", NATIVE_BREAK_ACTION, 0, pane);
     } else {
         int                  pane = app->stack_pane;
         const TbStackView_t *view = tb_stack_view(tb_session_stack(app->debugger), pane);
@@ -5394,12 +8044,36 @@ static void context_choices(App_t *app)
 
 static void draw_context_list(App_t *app)
 {
+    bool retain = app->popup.list && app->popup.selected >= 0 &&
+                  app->popup.selected < app->popup.count;
+    PopupItem_t previous = retain ? app->popup.items[app->popup.selected] : (PopupItem_t) {0};
+
     context_choices(app);
     int count = app->popup.count;
+    if (retain) {
+        int selected = app->popup.selected;
+        /* Informational rows have no action identity. Preserve their ordinal
+         * instead of repeatedly selecting the first note on each redraw. */
+        bool same_note = previous.kind == MENU_NOTE && selected < count &&
+            app->popup.items[selected].kind == MENU_NOTE;
+        if (!same_note) {
+            app->popup.selected = count - 1;
+            for (int i = 0; i < count; ++i) {
+                const PopupItem_t *item = &app->popup.items[i];
+                if (item->kind == previous.kind && item->value == previous.value &&
+                    item->pane == previous.pane) {
+                    app->popup.selected = i;
+                    break;
+                }
+            }
+        }
+    }
     int width = (int)strlen(app->popup.title) + 4;
     for (int i = 0; i < count; ++i) {
         int needed = (int)strlen(app->popup.items[i].label) +
-                     (app->popup.items[i].kind == SHOW_VIEW ? 6 : 4);
+                     (app->popup.items[i].kind == SHOW_VIEW ? 6 : 4) +
+                     (app->popup.items[i].shortcut ? 6 : 0) +
+                     (app->popup.items[i].unavailable ? 15 : 0);
         if (needed > width)
             width = needed;
     }
@@ -5453,6 +8127,21 @@ static void draw_context_list(App_t *app)
         } else {
             (void)add_control(app, (TbRect_t) {0}, item->kind, item->value, item->pane);
         }
+        if (i != count - 1 && i >= bar.offset && i < bar.offset + visible) {
+            int y = card.y + 1 + i - bar.offset;
+            TbStyle_e style = i == app->focus ? TB_SELECTED : TB_SURFACE;
+            int end = card.x + card.w - 3;
+            if (item->unavailable) {
+                tb_text(y, card.x + 1, card.w - 3, style, A_DIM, item->label);
+                tb_text(y, end - 13, 13, style, A_DIM | A_BOLD, "[unavailable]");
+                end -= 15;
+            }
+            if (item->shortcut) {
+                char key[24];
+                tb_keybind_name(item->shortcut, key, sizeof(key));
+                tb_text(y, end - (int)strlen(key), (int)strlen(key), style, A_BOLD, key);
+            }
+        }
     }
     if (bar.maximum > 0) {
         TbRect_t track = tb_scrollbar_track(card, false);
@@ -5465,7 +8154,18 @@ static void draw_context_list(App_t *app)
 static void draw_context_summary(const App_t *app)
 {
     char summary[1000];
-    if (app->page == MEMORY_MENU) {
+    int selected = app->popup.selected;
+    if (selected >= 0 && selected < app->popup.count && app->popup.items[selected].unavailable) {
+        tb_text(LINES - 2, 1, COLS - 2, TB_ORANGE, A_BOLD, app->popup.items[selected].unavailable);
+        return;
+    }
+    if (app->page == TRANSFER_REVIEW) {
+        tb_text(LINES - 2, 1, COLS - 2, TB_CYAN, 0, app->transfer.text);
+        (void)snprintf(summary, sizeof(summary),
+                       "%s | Choose a destination; replacing a draft grants no access.",
+                       tb_session_state_name(app->debugger));
+        tb_text(LINES - 1, 1, COLS - 2, TB_MUTED, 0, summary);
+    } else if (app->page == MEMORY_MENU) {
         const TbMemoryView_t *view = tb_memory_view(tb_session_memory(app->debugger), app->memory_pane);
         (void)snprintf(summary, sizeof(summary), "Pane %d | requested range %u bytes | grouping %uB | %s",
                        app->memory_pane + 1, view->length, view->grouping,
@@ -5500,15 +8200,282 @@ static void draw_context_summary(const App_t *app)
                 .h = 2
             }, TB_WORKSPACE);
             tb_text(LINES - 2, 1, COLS - 2, TB_CYAN, 0, summary);
-            (void)snprintf(summary, sizeof(summary), "Value: %.800s", row->value);
+            (void)snprintf(summary, sizeof(summary), "%s | Value: %.800s",
+                           tb_session_state_name(app->debugger), row->value);
             tb_text(LINES - 1, 1, COLS - 2, row->fresh ? TB_GREEN : TB_MUTED, 0, summary);
         }
     }
 }
 
 
+static void row_details(App_t *app, int pane)
+{
+    if (pane < 0 || pane >= TB_MAX_PANES || !tb_layout_has_pane(&app->layout, pane))
+        return;
+
+    char raw[8192];
+    raw[0] = 0;
+    TbDemoPane_t *tile = &app->demo.panes[pane];
+    TbView_e view = tile->tabs[tile->active];
+    int row = tile->row[view];
+    TbNativeWatchView_t native;
+    TbSymbolPreparedView_t intent;
+    if (view == TB_WATCHES && row >= 0 && tb_variables_native_sample(tb_session_variables(app->debugger),
+        (size_t)row, &native, &intent)) {
+        char bytes[TB_SYMBOL_SCALAR_BYTES * 2 + 1] = {0};
+        for (size_t i = 0; i < native.raw_bytes && i < TB_SYMBOL_SCALAR_BYTES; ++i)
+            (void)snprintf(bytes + i * 2, sizeof(bytes) - i * 2, "%02x", native.raw[i]);
+        (void)snprintf(raw, sizeof(raw),
+            "Native exact selection: context %llu; content %llu; kind %u; "
+            "section %llu; unit 0x%llx; record 0x%llx\n"
+            "%s\nType: %s\nValue: %s\nRaw object bytes in address order: %s\n%s\n"
+            "Pointer values describe pointer-object storage; no pointee is read. "
+            "Unnamed enum values describe storage representability, not source-language validity. "
+            "Transfer, formatting and these details never authorize access.",
+            (unsigned long long)intent.capture.context, (unsigned long long)intent.capture.content,
+            (unsigned)intent.location.record.kind, (unsigned long long)intent.location.record.section_index,
+            (unsigned long long)intent.location.record.unit_offset,
+            (unsigned long long)intent.location.record.record_offset,
+            native.fresh ? "Sample belongs to the current stopped context" : "UNREAD / STALE / UNAVAILABLE",
+            native.type, native.value, native.raw_bytes ? bytes : "unavailable", native.error);
+    } else if (!app->live) {
+        (void)snprintf(raw, sizeof(raw), "DEMO only. No target values, provenance or access permissions.");
+    } else if (view == TB_LOCALS || view == TB_WATCHES) {
+        TbVariableView_e kind = view == TB_LOCALS ? TB_VARIABLE_LOCALS : TB_VARIABLE_WATCHES;
+        TbVariables_t *variables = tb_session_variables(app->debugger);
+        const TbVariable_t *value = row < 0 ? NULL : tb_variables_row(variables, kind, (size_t)row);
+        (void)snprintf(raw, sizeof(raw),
+            "Cached variable details. %s\n%s\nName: %s\nType: %s\nValue: %s\n"
+            "* marks a changed sample; ? requires Read; ! is unavailable.\n"
+            "Read authorizes only the selected operation at the current stopped context. "
+            "Expansion may inspect pointed-to storage. A pointer does not establish ordinary RAM.\n"
+            "Edit state: %d. %s",
+            value && value->fresh ? "Sample recorded in the current context."
+                : "Unread or stale; no current value proven.",
+            tb_variables_error(variables, kind), value ? value->name : "No selected row",
+            value ? value->type : "", value ? value->value : "",
+            (int)tb_variables_edit_state(variables), tb_variables_edit_error(variables));
+    } else if (view == TB_MEMORY) {
+        TbMemory_t *memory = tb_session_memory(app->debugger);
+        const TbMemoryView_t *sample = tb_memory_view(memory, pane);
+        TbMemoryDraft_t draft;
+        char native_details[1024] = "";
+        if (tb_memory_draft(memory, pane, &draft) && draft.kind == TB_MEMORY_DRAFT_NATIVE)
+            (void)snprintf(native_details, sizeof(native_details),
+                "Native draft: context %llu, content %llu, section %llu, unit 0x%llx, record 0x%llx. "
+                "Go resolves pointer-object storage, never its pointee. Transfer grants no access. "
+                "Displayed bytes belong to the last explicit read, not to an unapplied draft.\n",
+                (unsigned long long)draft.context, (unsigned long long)draft.record.content_id,
+                (unsigned long long)draft.record.section_index, (unsigned long long)draft.record.unit_offset,
+                (unsigned long long)draft.record.record_offset);
+        if (sample->native) {
+            size_t used = strlen(native_details);
+            (void)snprintf(native_details + used, sizeof(native_details) - used,
+                "Native configuration: context %llu, content %llu, section %llu, unit 0x%llx, "
+                "record 0x%llx. Bytes remain stale until a complete explicit read succeeds.\n",
+                (unsigned long long)sample->native_context,
+                (unsigned long long)sample->native_record.content_id,
+                (unsigned long long)sample->native_record.section_index,
+                (unsigned long long)sample->native_record.unit_offset,
+                (unsigned long long)sample->native_record.record_offset);
+        }
+        int written = snprintf(raw, sizeof(raw),
+            "%sMemory draft: %ls\nConfigured expression: %s\nAddress: 0x%llx. Requested: %u bytes. "
+            "Available: %zu bytes. %s\n%s\n%s\n"
+            "Unknown regions are not automatic-read permission. Mapping readability is not proof "
+            "of side-effect-free storage. MMIO requires its separate reviewed setup, exact width "
+            "and range consent. Writes require separate Review/Apply and explicit verification.\n%s\n",
+            native_details, app->memory_input[pane], sample->expression, (unsigned long long)sample->address,
+            sample->length, sample->readable,
+            tb_memory_stale(memory, pane) ? "STALE / UNREAD" : "Current sample",
+            sample->error, sample->register_error, tb_memory_edit_error(memory));
+        size_t used = written > 0 && (size_t)written < sizeof(raw) ? (size_t)written : 0;
+        for (unsigned i = 0; i < TB_MEMORY_RANGES; ++i) {
+            const TbMemoryRange_t *range = tb_memory_range(memory, pane, i);
+            if (!range || !range->used || used >= sizeof(raw))
+                continue;
+            written = snprintf(raw + used, sizeof(raw) - used,
+                "Range %u: [0x%llx, 0x%llx), %s, %s. Side effects: %s\n", i + 1,
+                (unsigned long long)range->begin, (unsigned long long)range->end,
+                range->policy == TB_MEMORY_MMIO ? "MMIO" : "ordinary declaration",
+                tb_memory_range_authorized(memory, pane, i) ? "authorized now" : "not authorized",
+                *range->risks ? range->risks : "UNKNOWN");
+            if (written < 0 || (size_t)written >= sizeof(raw) - used)
+                break;
+            used += (size_t)written;
+        }
+    } else if (view == TB_REGISTERS) {
+        TbRegisters_t *registers = tb_session_registers(app->debugger);
+        const TbRegister_t *sample = row < 0 ? NULL : tb_registers_row(registers, (size_t)row);
+        (void)snprintf(raw, sizeof(raw),
+            "CPU register: %s\nCached value: %s\n%s\n%s\n%s\n"
+            "Register editability is not proof that every bit is physically writable. "
+            "Review/Apply is separate from explicit Verify. No automatic retry or rollback.",
+            sample ? sample->name : "No selected row", sample ? sample->value : "",
+            sample && sample->fresh && sample->available && !sample->truncated
+                ? "Complete current sample" : "Unavailable, stale or truncated sample",
+            tb_registers_error(registers), tb_registers_edit(registers)->message);
+    } else if (view == TB_SOURCE || view == TB_DISASSEMBLY) {
+        const TbCodeView_t *code = tb_code_view(tb_session_code(app->debugger), pane);
+        (void)snprintf(raw, sizeof(raw), "Source path: %s\n%s\n%s\n%s\n"
+            "Browsing does not move the program counter. Native physical Source/symbol actions "
+            "remain separate Symbol Engine consumer gates.", code->path, code->source_error,
+            code->assembly_error, code->stale ? "Historical / stale metadata" : "Current code context");
+    } else {
+        (void)snprintf(raw, sizeof(raw), "Use this view's existing details and action controls.");
+    }
+
+    size_t used = 0;
+    for (const char *part = raw; *part && used < sizeof(app->details.text) - 1;) {
+        size_t count = strcspn(part, "\n");
+        tb_code_safe(app->details.text + used, sizeof(app->details.text) - used, part, count);
+        used += strlen(app->details.text + used);
+        part += count;
+        if (*part && used < sizeof(app->details.text) - 1) {
+            app->details.text[used++] = '\n';
+            ++part;
+        }
+    }
+    app->details.text[used] = 0;
+    app->details.offset = 0;
+    page(app, ROW_DETAILS);
+}
+
+
+static void draw_row_details(App_t *app)
+{
+    TbRect_t card = menu_card(app, 100, LINES - 4);
+    int width = card.w - 4;
+    int visible = card.h - 5;
+    int total = paragraph_rows(app->details.text, width);
+    int maximum = total > visible ? total - visible : 0;
+    if (app->details.offset > maximum)
+        app->details.offset = maximum;
+    if (app->details.offset < 0)
+        app->details.offset = 0;
+
+    int row = 0;
+    const char *part = app->details.text;
+    while (*part) {
+        int length = paragraph_chunk(part, width);
+        if (row >= app->details.offset && row < app->details.offset + visible) {
+            char text[512];
+            (void)snprintf(text, sizeof(text), "%.*s", length, part);
+            tb_text(card.y + 2 + row - app->details.offset, card.x + 2, width, TB_PANEL, 0, text);
+        }
+        part += length;
+        while (*part == ' ' || *part == '\n')
+            ++part;
+        ++row;
+    }
+    (void)snprintf(app->popup.title, sizeof(app->popup.title), "Cached details / safety and provenance");
+    button(app, card.y + card.h - 2, card.x + 2, 10, "[ Back ]", BACK, 0, 0);
+    button(app, card.y + card.h - 2, card.x + 14, 12, "Previous", DETAILS_ACTION, -1, 0);
+    button(app, card.y + card.h - 2, card.x + 28, 10, "Next", DETAILS_ACTION, 1, 0);
+}
+
+
+static size_t console_locations(const App_t *app, size_t ordinal, TbNativeBreakView_t *selected)
+{
+    TbBreakpoints_t *breaks = tb_session_breakpoints(app->debugger);
+    size_t count = 0;
+    for (size_t i = 0; i < tb_break_native_count(breaks); ++i) {
+        TbNativeBreakView_t view;
+        if (!tb_break_native_view(breaks, i, &view) ||
+            (!*view.backend && view.state != TB_NATIVE_BREAK_PENDING &&
+             view.state != TB_NATIVE_BREAK_DISABLED && view.state != TB_NATIVE_BREAK_RETIRING &&
+             view.state != TB_NATIVE_BREAK_UNCERTAIN))
+            continue;
+        if (count == ordinal && selected)
+            *selected = view;
+        ++count;
+    }
+
+    return count;
+}
+
+
+static void draw_console_review(App_t *app)
+{
+    TbGdbConsoleView_t review  = tb_session_console_view(app->debugger);
+    TbRect_t           card    = menu_card(app, 96, 13);
+    const char        *command = review.command ? review.command : "";
+    size_t             bytes   = strlen(command);
+    size_t             offset  = app->console_review_offset;
+    if (offset > bytes)
+        offset = 0;
+
+    menu_paragraph(
+        card, 0, 4,
+        "Sending an arbitrary Console command permanently disables the guarded native DSO breakpoint "
+        "profile for this GDB process. Restoring eligibility requires an explicitly started fresh "
+        "frontend-configured GDB session. Symbol-bound live reads and code actions also become unavailable.",
+        TB_ORANGE);
+    char summary[160];
+    (void)snprintf(summary, sizeof(summary), "Guarded installations: %zu | pending: %zu | command: %zu bytes",
+                   review.inventory.installed, review.inventory.pending, bytes);
+    tb_text(card.y + 4, card.x + 2, card.w - 4, TB_PANEL, A_BOLD, summary);
+    TbNativeBreakView_t installation = {0};
+    size_t locations = console_locations(app, app->console_review_location, &installation);
+    if (locations && app->console_review_location >= locations) {
+        app->console_review_location = 0;
+        (void)console_locations(app, 0, &installation);
+    }
+    if (app->console_review_locations) {
+        (void)snprintf(summary, sizeof(summary), "Backend installation: %s",
+            *installation.backend ? installation.backend : "not yet established");
+        tb_text(card.y + 6, card.x + 2, card.w - 4, TB_CYAN, 0, summary);
+        (void)snprintf(summary, sizeof(summary), "Set %llu / member %llu",
+            (unsigned long long)installation.set, (unsigned long long)installation.identity);
+        tb_text(card.y + 7, card.x + 2, card.w - 4, TB_CYAN, 0, summary);
+        (void)snprintf(summary, sizeof(summary), "Current owned/pending ledger %zu / %zu",
+            locations ? app->console_review_location + 1 : 0, locations);
+        tb_text(card.y + 8, card.x + 2, card.w - 4, TB_MUTED, 0, summary);
+    } else {
+        for (size_t row = 0; row < 2; ++row) {
+            size_t begin = offset + row * 16;
+            if (begin > bytes)
+                break;
+            size_t length = bytes - begin;
+            if (length > 16)
+                length = 16;
+            char safe[65];
+            tb_code_safe(safe, sizeof(safe), command + begin, length);
+            tb_text(card.y + 6 + (int)row, card.x + 2, card.w - 4, TB_CYAN, 0, safe);
+        }
+        (void)snprintf(summary, sizeof(summary), "Command bytes %zu-%zu of %zu (escaped display)",
+                       bytes ? offset + 1 : 0, offset + 32 < bytes ? offset + 32 : bytes, bytes);
+        tb_text(card.y + 8, card.x + 2, card.w - 4, TB_MUTED, 0, summary);
+    }
+    menu_paragraph(card, 9, 2, review.reason ? review.reason : "", TB_ORANGE);
+    button(app, card.y + 11, card.x + 2, 10, "[ Cancel ]", CONSOLE_REVIEW_ACTION, 0, 0);
+    if (app->console_review_locations ? app->console_review_location > 0 : offset > 0)
+        button(app, card.y + 11, card.x + 13, 8, "[ Prev ]", CONSOLE_REVIEW_ACTION, -1, 0);
+    if (app->console_review_locations ? app->console_review_location + 1 < locations : offset + 32 < bytes)
+        button(app, card.y + 11, card.x + 22, 8, "[ Next ]", CONSOLE_REVIEW_ACTION, 1, 0);
+    if (locations)
+        button(app, card.y + 11, card.x + 31, 14,
+            app->console_review_locations ? "[ Command ]" : "[ Locations ]", CONSOLE_REVIEW_ACTION, 4, 0);
+    if (review.state == TB_GDB_CONSOLE_STALE || review.state == TB_GDB_CONSOLE_FAILED)
+        button(app, card.y + 11, card.x + card.w - 28, 12, "[ Refresh ]", CONSOLE_REVIEW_ACTION, 2, 0);
+    if (review.state == TB_GDB_CONSOLE_REVIEW)
+        button(app, card.y + 11, card.x + card.w - 15, 13, "[ Authorize ]", CONSOLE_REVIEW_ACTION, 3, 0);
+}
+
+
 static void draw_page(App_t *app)
 {
+    if (app->page == CONSOLE_REVIEW && app->console_review_pending &&
+        tb_session_console_view(app->debugger).state == TB_GDB_CONSOLE_NONE) {
+        int pane = app->console_review_pane;
+        app->command_input[pane][0] = 0;
+        app->command_cursor[pane] = 0;
+        page(app, WORKSPACE);
+    }
+
+    if (app->popup.restore && app->page == WORKSPACE && app->popup.base == WORKSPACE)
+        app->content_pane = app->popup.content;
+
     if (app->live && app->page != WORKSPACE && !app->popup.active) {
         for (int id = 0; id < TB_MAX_PANES; ++id) {
             bool inspecting = (stack_page(app->page) && id == app->stack_pane) ||
@@ -5554,14 +8521,18 @@ static void draw_page(App_t *app)
             app->cursor = cursor;
             app->popup.active = true;
         } else {
+            int content = app->content_pane;
+            app->content_pane = app->popup.content;
             draw_workspace(app);
+            app->content_pane = content;
             frame_display_present(app);
         }
+        draw_vim_fields(app, true);
         app->page = overlay;
         for (int i = 0; i < app->count; ++i) {
             Control_t control = app->controls[i];
             if (control.kind == app->popup.trigger.kind && control.value == app->popup.trigger.value &&
-                control.pane == app->popup.trigger.pane) {
+                control.pane == app->popup.trigger.pane && control.kind != BODY) {
                 app->popup.trigger.rect = control.rect;
                 break;
             }
@@ -5592,6 +8563,22 @@ static void draw_page(App_t *app)
     } else if (app->page == SETUP_MENU || app->page == SETUP_SAVE || app->page == SETUP_INFO ||
                app->page == SETUP_RESTORE_REVIEW) {
         draw_setup(app);
+    } else if (app->page == NATIVE_SOURCE_REVIEW) {
+        TbRect_t card = menu_card(app, 90, 10);
+        char proposal[160];
+        (void)snprintf(proposal, sizeof(proposal), "Requested line %llu; compiled line %llu proposed.",
+            (unsigned long long)app->native_source.line, (unsigned long long)app->native_source.proposed);
+        menu_paragraph(card, 0, 2, proposal, TB_ORANGE);
+        menu_paragraph(card, 3, 3,
+            "No breakpoint has been installed. Confirm this compiled line explicitly; all supported compiled "
+            "locations form one managed set. Ignore counts apply independently to each location.", TB_PANEL);
+        button(app, card.y + 8, card.x + 2, 12, "[ Cancel ]", NATIVE_SOURCE_ACTION, 0, 0);
+        button(app, card.y + 8, card.x + card.w - 25, 23, "[ Use compiled line ]",
+            NATIVE_SOURCE_ACTION, 1, 0);
+    } else if (app->page == CONSOLE_REVIEW) {
+        draw_console_review(app);
+    } else if (app->page == ROW_DETAILS) {
+        draw_row_details(app);
     } else if (dropdown_page(app->page)) {
         draw_context_list(app);
     } else if (app->page == RAM_REVIEW) {
@@ -5674,6 +8661,7 @@ static void draw_page(App_t *app)
 
     if (COLS >= 80 && LINES >= 20) {
         if (app->page == WORKSPACE && app->menu >= 0) {
+            draw_vim_fields(app, true);
             for (int i = 0; i < app->count; ++i) {
                 Control_t control = app->controls[i];
                 if (control.kind == MENU && control.pane == app->menu) {
@@ -5694,9 +8682,14 @@ static void draw_page(App_t *app)
             tb_text(app->popup.card.y + 1, app->popup.card.x + 2, app->popup.card.w - 4,
                     TB_PINK, A_BOLD, app->popup.title);
         }
-        if (app->popup.active || app->popup.list)
-            draw_footer(footer_message(app), "Tab / arrows / Enter | Esc back | Ctrl+Q quit app",
-                        TB_STATUS_TEXT, TB_HINT_TEXT);
+        if (app->popup.active || app->popup.list) {
+            char hints[192];
+            (void)snprintf(hints, sizeof(hints), "%s%sTab / arrows / Enter | Esc back | Ctrl+Q quit app",
+                           app->live && app->popup.base == WORKSPACE
+                               ? tb_session_state_name(app->debugger) : "",
+                           app->live && app->popup.base == WORKSPACE ? " | " : "");
+            draw_footer(footer_message(app), hints, TB_STATUS_TEXT, TB_HINT_TEXT);
+        }
         if (app->popup.list)
             draw_context_summary(app);
         if (app->popup.restore && app->page == app->popup.base && app->menu < 0) {
@@ -5710,6 +8703,21 @@ static void draw_page(App_t *app)
                     app->focus = i;
                     break;
                 }
+            }
+        }
+    }
+
+    if (app->console_review_restore && app->page == WORKSPACE) {
+        for (int i = 0; i < app->count; ++i) {
+            Control_t control = app->controls[i];
+            if (control.kind == COMMAND_FIELD && control.pane == app->console_review_pane) {
+                app->focus = i;
+                app->field_tracking = true;
+                app->field_page = WORKSPACE;
+                app->field_identity = control;
+                app->field_insert = app->console_review_insert;
+                app->console_review_restore = false;
+                break;
             }
         }
     }
@@ -5785,21 +8793,23 @@ static wchar_t *editable_value(App_t *app, Control_t control, size_t **cursor)
 static void sync_field(App_t *app)
 {
     if (!app->count || !app->preferences.vim || !text_control(app, app->controls[app->focus])) {
-        app->field_tracking = app->field_insert = false;
+        app->field_tracking       = app->field_insert = false;
+        app->field_delete_pending = false;
         return;
     }
 
     Control_t control = app->controls[app->focus];
     if (!app->field_tracking || app->field_page != app->page || !same_control(control, app->field_identity)) {
-        app->field_insert   = false;
-        app->field_identity = control;
-        app->field_page     = app->page;
-        app->field_tracking = true;
+        app->field_insert         = false;
+        app->field_delete_pending = false;
+        app->field_identity       = control;
+        app->field_page           = app->page;
+        app->field_tracking       = true;
     }
 }
 
 
-static void draw_vim_fields(App_t *app)
+static void draw_vim_fields(App_t *app, bool underlay)
 {
     if (!app->preferences.vim)
         return;
@@ -5810,18 +8820,13 @@ static void draw_vim_fields(App_t *app)
             continue;
 
         TbRect_t rect = control.rect;
-        if (control.kind == COMMAND_FIELD) {
-            int label = app->panes[control.pane].w >= 25 ? 8 : 1;
-            rect.x += label - 1;
-            rect.w -= label - 1;
-        }
 
         bool     focused     = i == app->focus;
         size_t  *cursor;
         wchar_t *value       = editable_value(app, control, &cursor);
         size_t   idle_cursor = 0;
 
-        if (!focused)
+        if (!focused && control.kind != MEMORY_FIELD && control.kind != COMMAND_FIELD)
             cursor = &idle_cursor;
 
         size_t length = wcslen(value);
@@ -5852,7 +8857,12 @@ static void draw_vim_fields(App_t *app)
         tb_style(edge, focused ? A_BOLD : 0);
         (void)mvaddch(rect.y, rect.x, ACS_VLINE);
         (void)mvaddch(rect.y, rect.x + rect.w - 1, ACS_VLINE);
-        wide_text(rect.y, rect.x + 1, rect.w - 2, value, start, false);
+        if (!*value && (control.kind == MEMORY_FIELD || control.kind == COMMAND_FIELD)) {
+            tb_text(rect.y, rect.x + 1, rect.w - 2, TB_SURFACE, A_DIM,
+                    control.kind == MEMORY_FIELD ? "Enter memory address..." : "Enter GDB command...");
+        } else {
+            wide_text(rect.y, rect.x + 1, rect.w - 2, value, start, false);
+        }
         if (focused) {
             app->command_caret_x = rect.x + 1;
             app->command_caret_y = rect.y;
@@ -5863,7 +8873,7 @@ static void draw_vim_fields(App_t *app)
         }
     }
 
-    if (app->field_tracking) {
+    if (app->field_tracking && !underlay) {
         char message[256];
         if (app->page == WORKSPACE) {
             workspace_message(app, message);
@@ -5874,7 +8884,9 @@ static void draw_vim_fields(App_t *app)
         draw_footer_spaced(message,
                            app->field_insert
                                ? "VIM INSERT | Esc Normal | Enter submit | Tab next field"
-                               : "VIM NORMAL | i/a/I/A insert | h/l 0/$ w/b/e move | x delete | Esc back",
+                               : app->field_delete_pending
+                                   ? "VIM NORMAL | d pending: d clears line | other key cancels"
+                                   : "VIM NORMAL | i/a/I/A insert | h/l 0/$ w/b/e move | x/dd/D delete | Esc back",
                            app->page == WORKSPACE ? TB_HINT_TEXT : TB_STATUS_TEXT,
                            app->field_insert ? TB_INSERT_TEXT : TB_NORMAL_TEXT, app->page == WORKSPACE);
     }
@@ -5883,11 +8895,6 @@ static void draw_vim_fields(App_t *app)
 
 static void draw(App_t *app)
 {
-    if (app->synchronized_output) {
-        (void)fputs("\033[?2026h", stdout);
-        (void)fflush(stdout); /* ncurses may write directly to the descriptor. */
-    }
-
     bool      viewport = app->page == SCRIPT_LIST || (app->page == KEYBINDS && !app->key_confirm);
     bool      retain   = app->count > 0 && !app->menu_focus && !app->resizing && !viewport &&
                          !app->popup.list && !app->popup.restore;
@@ -5935,7 +8942,22 @@ static void draw(App_t *app)
     if (!app->popup.active && !app->popup.list)
         frame_display_present(app);
     sync_field(app);
-    draw_vim_fields(app);
+    draw_vim_fields(app, false);
+
+    app->redraw_pending = true;
+}
+
+
+static void present(App_t *app)
+{
+    if (!app->redraw_pending)
+        return;
+
+    app->redraw_pending = false;
+    if (app->synchronized_output) {
+        (void)fputs("\033[?2026h", stdout);
+        (void)fflush(stdout);
+    }
     if (app->command_caret_y >= 0) {
         (void)curs_set(app->field_tracking && !app->field_insert ? 2 : 1);
         (void)leaveok(stdscr, FALSE);
@@ -6094,6 +9116,393 @@ static int content_direction(const App_t *app, wint_t key, bool special)
 }
 
 
+static int interaction_pane(const App_t *app)
+{
+    if (app->content_pane >= 0)
+        return app->content_pane;
+
+    if (app->focus >= 0 && app->focus < app->count) {
+        Control_t control = app->controls[app->focus];
+        if (control.kind == TAB || control.kind == MENU || control.kind == BODY ||
+            control.kind == MEMORY_FIELD || control.kind == COMMAND_FIELD)
+            return control.pane;
+        if (control.kind == FOCUS_PANE)
+            return control.value;
+    }
+
+    return app->demo.pane;
+}
+
+
+static void enter_content(App_t *app, int pane)
+{
+    if (pane < 0 || pane >= TB_MAX_PANES || !tb_layout_has_pane(&app->layout, pane))
+        return;
+
+    select_pane(app, pane);
+    app->content_pane = pane;
+    for (int i = 0; i < app->count; ++i) {
+        if (app->controls[i].kind == BODY && app->controls[i].pane == pane) {
+            app->focus = i;
+            break;
+        }
+    }
+}
+
+
+static void directional_pane(App_t *app, int direction)
+{
+    bool content = app->content_pane >= 0;
+    int  origin  = interaction_pane(app);
+    app->content_pane = origin;
+    int next = spatial_target(app, direction, true);
+    app->content_pane = content ? origin : -1;
+
+    if (next < 0 || next >= app->count || app->controls[next].kind != BODY)
+        return;
+
+    int pane = app->controls[next].pane;
+    if (pane < 0 || pane >= TB_MAX_PANES)
+        return;
+
+    if (content) {
+        spatial_content(app, direction);
+        return;
+    }
+
+    select_pane(app, pane);
+    for (int i = 0; i < app->count; ++i) {
+        Control_t control = app->controls[i];
+        if (control.kind == TAB && control.pane == pane &&
+            control.value == app->demo.panes[pane].active) {
+            app->focus = i;
+            break;
+        }
+    }
+}
+
+
+static bool restore_peek(App_t *app)
+{
+    if (!app->peek.active)
+        return false;
+
+    app->peek.active = false;
+    if (app->layout.serial != app->peek.layout.serial ||
+        !tb_layout_has_pane(&app->layout, app->peek.pane)) {
+        status(app, "Pane structure changed; temporary view retained as an ordinary expansion.");
+        return true;
+    }
+
+    app->layout            = app->peek.layout;
+    app->demo.pane         = app->peek.pane;
+    app->content_pane      = app->peek.content;
+    app->fullscreen_source = app->peek.fullscreen;
+    app->execution_pane    = app->peek.execution_pane;
+    app->instruction_mode  = app->peek.instruction_mode;
+    app->last_control      = app->peek.control;
+    app->popup.base        = WORKSPACE;
+    app->popup.trigger     = app->peek.control;
+    app->popup.content     = app->peek.content;
+    app->popup.restore     = true;
+    status(app, "Peek dismissed; previous layout and focus restored.");
+
+    return true;
+}
+
+
+static void interaction(App_t *app, Control_t control)
+{
+    int action = control.value;
+    int pane   = control.pane;
+
+    if (app->page == ROW_MENU && action == TB_BIND_COUNT) {
+        int content = app->popup.content;
+        page_result(app, WORKSPACE);
+        app->popup.restore = false;
+        app->content_pane = content;
+    }
+    if (app->page != WORKSPACE)
+        return;
+
+    if (pane < 0)
+        pane = interaction_pane(app);
+    if (pane < 0 || pane >= TB_MAX_PANES || !tb_layout_has_pane(&app->layout, pane))
+        return;
+
+    if (action == TB_BIND_CONTENT) {
+        if (app->content_pane >= 0)
+            leave_content(app);
+        else
+            enter_content(app, pane);
+        return;
+    }
+
+    if (action == TB_BIND_PEEK) {
+        int lower = tb_layout_root(&app->layout, pane) % 3;
+        if (app->peek.active && lower == app->peek.lower) {
+            (void)restore_peek(app);
+            return;
+        }
+        if (app->peek.active)
+            (void)restore_peek(app);
+        if (app->layout.lower_open[lower]) {
+            enter_content(app, app->layout.root_focus[lower + 3]);
+            status(app, "Lower partner is already expanded; Escape returns to controls.");
+            return;
+        }
+
+        app->peek.active           = true;
+        app->peek.layout           = app->layout;
+        app->peek.pane             = app->demo.pane;
+        app->peek.content          = app->content_pane;
+        app->peek.fullscreen       = app->fullscreen_source;
+        app->peek.control          = app->content_pane >= 0 ? app->last_control : app->controls[app->focus];
+        app->peek.lower            = lower;
+        app->peek.execution_pane   = app->execution_pane;
+        app->peek.instruction_mode = app->instruction_mode;
+        app->fullscreen_source = -1;
+        app->layout.lower_open[lower] = true;
+        enter_content(app, app->layout.root_focus[lower + 3]);
+        status(app, "PEEK | Escape or the same peek key restores the previous layout and focus.");
+        return;
+    }
+
+    app->popup.trigger = (Control_t) {
+        .kind = BODY,
+        .pane = pane,
+        .rect = app->panes[pane]
+    };
+    app->popup.content = app->content_pane;
+    app->popup.trigger.rect.h = 1;
+    if (action == TB_BIND_HELP) {
+        page(app, HELP_MENU);
+        return;
+    }
+    if (action == TB_BIND_COUNT) {
+        select_pane(app, pane);
+        app->popup.base   = WORKSPACE;
+        app->menu         = pane;
+        app->menu_focus   = true;
+        app->menu_actions = true;
+        return;
+    }
+    if (action == TB_BIND_COUNT + 1) {
+        int root = tb_layout_root(&app->layout, pane);
+        toggle_lower(app, root % 3);
+        return;
+    }
+
+    TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+    TbScroll_t scroll = workspace_scroll(app, &app->demo.panes[pane], app->panes[pane].h - 3);
+    int row = app->demo.panes[pane].row[view] - scroll.offset;
+    int top = body_top(app, pane);
+    if (row < 0)
+        row = 0;
+    if (row >= scroll.visible)
+        row = scroll.visible > 0 ? scroll.visible - 1 : 0;
+    app->popup.trigger.rect.y += top + row;
+    app->row_pane = pane;
+    app->row_context.identity = app->layout.identities[pane];
+    app->row_context.revision = row_revision(app, view);
+    app->row_context.view = view;
+    app->row_context.row = app->demo.panes[pane].row[view];
+    app->row_context.state = app->live ? tb_session_state(app->debugger) : TB_SESSION_CLOSED;
+    app->row_context.generation = app->live
+        ? tb_context_snapshot(tb_session_context(app->debugger))->generation : (TbGdbGeneration_t) {0};
+    page(app, ROW_MENU);
+}
+
+
+static void transfer_action(App_t *app, Control_t control)
+{
+    int action = control.value;
+    int pane   = control.pane;
+
+    if (action == 0 && pane >= 0 && pane < TB_MAX_PANES &&
+        app->demo.panes[pane].tabs[app->demo.panes[pane].active] == TB_WATCHES) {
+        int row = app->demo.panes[pane].row[TB_WATCHES];
+        TbWatchDefinition_t definition;
+        TbSymbolPreparedFact_t *fact = row < 0 ? NULL : tb_variables_native_fact(
+            tb_session_variables(app->debugger), (size_t)row, &definition);
+        if (fact) {
+            app->transfer.native = fact;
+            app->transfer.native_definition = definition.identity;
+            app->transfer.source = pane;
+            app->transfer.source_view = TB_WATCHES;
+            app->transfer.row = row;
+            app->transfer.identity = app->layout.identities[pane];
+            app->transfer.view = TB_MEMORY;
+            (void)snprintf(app->transfer.text, sizeof(app->transfer.text), "%s", definition.label);
+            transfer_destinations(app);
+            page(app, TRANSFER_REVIEW);
+            return;
+        }
+    }
+    if (action < 3) {
+        char expression[FIELD_SIZE];
+        if (!transfer_expression(app, pane, expression, sizeof(expression))) {
+            status(app, "No transferable root expression or fresh numeric address. "
+                   "Child display names are not paths.");
+            return;
+        }
+
+        app->transfer.view = action == 0 ? TB_MEMORY : action == 1 ? TB_WATCHES : TB_DISASSEMBLY;
+        app->transfer.source = pane;
+        app->transfer.generation = tb_context_snapshot(tb_session_context(app->debugger))->generation;
+        app->transfer.source_view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+        app->transfer.row = app->demo.panes[pane].row[app->transfer.source_view];
+        app->transfer.identity = app->layout.identities[pane];
+        memcpy(app->transfer.text, expression, strlen(expression) + 1);
+        app->transfer.native_definition = 0;
+        transfer_destinations(app);
+        page(app, TRANSFER_REVIEW);
+        return;
+    }
+
+    if (app->transfer.native) {
+        int source = app->transfer.source;
+        TbSymbolPreparedView_t selection;
+        bool current = source >= 0 && source < TB_MAX_PANES && pane >= 0 && pane < TB_MAX_PANES &&
+            tb_layout_has_pane(&app->layout, source) && tb_layout_has_pane(&app->layout, pane) &&
+            app->layout.identities[source] == app->transfer.identity &&
+            tb_symbol_prepared_view(app->transfer.native, &selection);
+        if (current && app->transfer.source_view == TB_SYMBOLS) {
+            TbSymbolWindowView_t scope;
+            TbSymbolWindowRow_t selected;
+            size_t member;
+            current = tb_symbol_browser_row(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+                .pane = (size_t)source,
+                .item = (size_t)app->transfer.row
+            }, &member, &scope, &selected) &&
+                tb_symbol_record_equal(&selection.location.record, &selected.identity) &&
+                selection.capture.context == scope.cursor.capture.context;
+        } else if (current) {
+            TbWatchDefinition_t definition;
+            TbSymbolPreparedFact_t *fact = tb_variables_native_fact(tb_session_variables(app->debugger),
+                (size_t)app->transfer.row, &definition);
+            current = fact && definition.identity == app->transfer.native_definition &&
+                tb_symbol_record_equal(&definition.record, &selection.location.record);
+            tb_symbol_prepared_release(fact);
+        }
+        TbMemoryDraft_t draft;
+        if (current && app->transfer.view == TB_MEMORY)
+            current = tb_memory_draft(tb_session_memory(app->debugger), pane, &draft) &&
+                draft.revision == app->transfer.destinations[pane];
+        if (!current) {
+            status(app, "Exact source selection or destination draft changed; cancel and review again.");
+            return;
+        }
+        if (app->transfer.view == TB_MEMORY) {
+            if (!tb_memory_draft_native(tb_session_memory(app->debugger), pane, app->transfer.native,
+                                        app->transfer.text)) {
+                status(app, "Native Memory draft capacity/evidence unavailable; prior draft retained.");
+                return;
+            }
+            app->peek.active = false;
+            app->demo.pane = pane;
+            tb_demo_view(&app->demo, TB_MEMORY);
+            select_pane(app, pane);
+            app->memory_input[pane][0] = 0;
+            app->memory_cursor[pane] = 0;
+            app->popup.content = pane;
+            app->popup.trigger = (Control_t) {
+                .kind = MEMORY_FIELD,
+                .pane = pane
+            };
+            page_result(app, WORKSPACE);
+            app->popup.restore = true;
+            status(app, "Exact Memory draft retained; Go separately resolves and authorizes object storage.");
+            return;
+        }
+        if (!tb_variables_native_watch(tb_session_variables(app->debugger), app->transfer.native,
+                                        app->transfer.text)) {
+            status(app, "Native Watch capacity or ownership unavailable; no intent replaced.");
+            return;
+        }
+        app->peek.active = false;
+        app->demo.pane = pane;
+        tb_demo_view(&app->demo, TB_WATCHES);
+        select_pane(app, pane);
+        size_t count = tb_variables_count(tb_session_variables(app->debugger), TB_VARIABLE_WATCHES);
+        app->demo.panes[pane].row[TB_WATCHES] = count ? (int)(count - 1) : 0;
+        app->demo.panes[pane].scroll[TB_WATCHES] = app->demo.panes[pane].row[TB_WATCHES];
+        app->popup.content = pane;
+        app->popup.trigger = (Control_t) {
+            .kind = BODY,
+            .pane = pane
+        };
+        page_result(app, WORKSPACE);
+        app->popup.restore = true;
+        status(app, "Exact native Watch intent added unread. "
+                    "Binding, authorization and Read remain separate.");
+        return;
+    }
+    int source = app->transfer.source;
+    TbGdbGeneration_t now = tb_context_snapshot(tb_session_context(app->debugger))->generation;
+    TbGdbGeneration_t captured = app->transfer.generation;
+    char expression[FIELD_SIZE];
+    if (source < 0 || source >= TB_MAX_PANES || pane < 0 || pane >= TB_MAX_PANES ||
+        !tb_layout_has_pane(&app->layout, source) || !tb_layout_has_pane(&app->layout, pane) ||
+        app->layout.identities[source] != app->transfer.identity ||
+        app->demo.panes[source].tabs[app->demo.panes[source].active] != app->transfer.source_view ||
+        app->demo.panes[source].row[app->transfer.source_view] != app->transfer.row ||
+        now.session != captured.session || now.stop != captured.stop || now.context != captured.context ||
+        !transfer_expression(app, source, expression, sizeof(expression)) ||
+        strcmp(expression, app->transfer.text) != 0) {
+        status(app, "Transfer selection changed; cancel and prepare a fresh draft.");
+        return;
+    }
+
+    app->peek.active = false;
+    select_pane(app, pane);
+    if (!tb_demo_has_view(&app->demo.panes[pane], app->transfer.view)) {
+        if (!tb_demo_toggle_view(&app->demo, app->transfer.view)) {
+            status(app, "Destination tab capacity exhausted; no draft changed.");
+            return;
+        }
+    }
+    tb_demo_view(&app->demo, app->transfer.view);
+    app->popup.content = -1;
+    app->popup.restore = false;
+    if (app->transfer.view == TB_MEMORY) {
+        TbMemoryDraft_t draft;
+        if (!tb_memory_draft(tb_session_memory(app->debugger), pane, &draft) ||
+            draft.revision != app->transfer.destinations[pane] ||
+            !tb_memory_draft_expression(tb_session_memory(app->debugger), pane, expression)) {
+            status(app, "Destination draft changed; cancel and review again.");
+            return;
+        }
+        size_t length = strlen(expression);
+        for (size_t i = 0; i <= length; ++i)
+            app->memory_input[pane][i] = (unsigned char)expression[i];
+        app->memory_cursor[pane] = length;
+        app->popup.trigger = (Control_t) {
+            .kind = MEMORY_FIELD,
+            .pane = pane
+        };
+        page_result(app, WORKSPACE);
+        app->popup.restore = true;
+        status(app, "Memory draft prepared; Go is a separate explicit read. No value was evaluated or read.");
+    } else {
+        size_t length = strlen(expression);
+        for (size_t i = 0; i <= length; ++i)
+            app->input[i] = (unsigned char)expression[i];
+        if (app->transfer.view == TB_WATCHES) {
+            app->variable_pane = pane;
+            page(app, WATCH_INPUT);
+        } else {
+            app->code_pane = pane;
+            app->code_action = CODE_ADDRESS;
+            page(app, CODE_INPUT);
+        }
+        app->cursor = length;
+        status(app, "Draft prepared only; submit explicitly. "
+               "No evaluation, target read or execution occurred.");
+    }
+}
+
+
 static void cycle_pane(App_t *app, int direction)
 {
     if (app->fullscreen_source >= 0)
@@ -6131,6 +9540,7 @@ static void toggle_source_fullscreen(App_t *app, int pane)
 
 static void pane_action(App_t *app, int action, int pane)
 {
+    app->peek.active = false;
     if (action == 5) {
         toggle_source_fullscreen(app, pane);
         return;
@@ -6405,6 +9815,77 @@ static bool profile_capture(App_t *app)
 }
 
 
+static void setup_native_cancel(App_t *app)
+{
+    if (app->setup_native_revision < UINT64_MAX)
+        ++app->setup_native_revision;
+
+    free(app->setup_native_review);
+    app->setup_native_review = NULL;
+
+    for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+        SymbolPane_t *state = app->symbols.panes[i];
+        if (state && state->setup_identity) {
+            if (state->setup_source_pending)
+                tb_symbol_browser_compile_cancel(app->symbols.browser, i);
+            state->watch_pending = false;
+            state->setup_source_pending = false;
+            state->setup_identity = 0;
+        }
+    }
+}
+
+
+static bool setup_source_capture(void *context, int pane, TbSymbolPreparedFact_t **fact,
+                                  char local_path[TB_SETUP_PATH])
+{
+    App_t *app = context;
+    *fact = NULL;
+    if (!app->symbols.browser || !app->symbols.panes[pane] || !app->symbols.panes[pane]->preview)
+        return false;
+
+    TbSourcePreviewView_t view;
+    if (tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &view) && !view.historical &&
+        view.local_path && strlen(view.local_path) < TB_SETUP_PATH) {
+        memcpy(local_path, view.local_path, strlen(view.local_path) + 1);
+        (void)tb_symbol_browser_prepare_preview(app->symbols.browser, (size_t)pane, view.raw.identity, fact);
+    }
+    return true;
+}
+
+
+static const TbSetupNative_t *setup_native_entry(App_t *app, uint64_t identity)
+{
+    for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+        const TbSetupNative_t *entry = tb_setup_capture_native_entry(app->setup, i);
+        if (entry && entry->id == identity)
+            return entry;
+    }
+    return NULL;
+}
+
+
+static const char *setup_native_kind(TbSetupNativeKind_e kind)
+{
+    return kind == TB_SETUP_NATIVE_WATCH ? "Watch" : kind == TB_SETUP_NATIVE_MEMORY ? "Memory draft"
+        : kind == TB_SETUP_NATIVE_SOURCE ? "Source" : "Breakpoint";
+}
+
+
+static int setup_native_pane(const App_t *app, uint64_t identity)
+{
+    const TbSetup_t *setup = tb_setup_capture_current(app->setup);
+    if (!setup || !identity)
+        return -1;
+    for (int i = 0; i < TB_SETUP_PANES; ++i) {
+        if (setup->panes[i].used && setup->panes[i].id == identity &&
+            tb_layout_has_pane(&app->layout, i))
+            return i;
+    }
+    return -1;
+}
+
+
 static bool setup_capture(App_t *app)
 {
     char        memory[TB_MAX_PANES][256];
@@ -6424,8 +9905,20 @@ static bool setup_capture(App_t *app)
                                       tb_session_memory(app->debugger), tb_session_variables(app->debugger),
                                       tb_session_breakpoints(app->debugger), expressions);
 
-    if (!ok)
+    if (!ok) {
         status(app, "Cannot capture bounded setup definitions. Existing saved data is unchanged.");
+        return false;
+    }
+    ok = tb_setup_capture_symbols(app->setup, (TbSetupNativeCapture_t) {
+            .artifacts   = app->symbols.artifacts,
+            .memory      = tb_session_memory(app->debugger),
+            .variables   = tb_session_variables(app->debugger),
+            .breakpoints = tb_session_breakpoints(app->debugger),
+            .source      = setup_source_capture,
+            .context     = app
+        });
+    if (!ok)
+        status(app, tb_setup_capture_native_error(app->setup));
 
     return ok;
 }
@@ -6780,6 +10273,26 @@ static void draw_setup(App_t *app)
                0);
         button(app, card.y + card.h - 2, left, 19, "[ Start session ]", SETUP_ACTION, 7, 0);
     } else if (app->page == SETUP_SAVE) {
+        size_t watch_omissions = tb_setup_capture_native_omissions(app->setup);
+        size_t memory_omissions = tb_setup_capture_memory_omissions(app->setup);
+        size_t breakpoint_omissions = tb_setup_capture_breakpoint_omissions(app->setup);
+        size_t source_omissions = 0;
+        size_t native_omissions = watch_omissions + memory_omissions + breakpoint_omissions + source_omissions;
+        if (native_omissions) {
+            (void)snprintf(line, sizeof(line),
+                           "%zu native Watches, %zu native Memory drafts, %zu native breakpoint locations "
+                           "and %zu native Source previews will be omitted. "
+                           "Ordinary expressions and other supported setup fields are retained.",
+                           watch_omissions, memory_omissions, breakpoint_omissions, source_omissions);
+            setup_text(&text, line);
+        }
+        if (s && s->native_count) {
+            (void)snprintf(line, sizeof(line), "%zu native definitions will reload as UNREASSOCIATED intent.",
+                           s->native_count);
+            setup_text(&text, line);
+            setup_text(&text, "Reload never discovers artifacts, binds runtime images, reads values or "
+                             "restores permissions. Reassociate each exact selection explicitly.");
+        }
         if (app->setup_skipped) {
             setup_text(
                 &text,
@@ -6801,10 +10314,99 @@ static void draw_setup(App_t *app)
         }
 
         if (associated && s) {
-            button(app, card.y + card.h - 2, left, 18,
-                   app->setup_skipped ? "[ Replace setup ]" : "[ Save setup ]", SETUP_ACTION, 5, 0);
+            button(app, card.y + card.h - 2, left, native_omissions ? 34 : 18,
+                   native_omissions ? "[ Save without native intent ]"
+                       : app->setup_skipped ? "[ Replace setup ]" : "[ Save setup ]", SETUP_ACTION, 5, 0);
         } else {
             button(app, card.y + card.h - 2, left, 18, "[ Save profile ]", PROFILE_OPEN, 2, 0);
+        }
+    } else if (app->setup_information == 6 && app->setup_native_review) {
+        const TbSetupNative_t *entry = setup_native_entry(app, app->setup_native_review->id);
+        if (!entry) {
+            setup_text(&text, "Native intent no longer exists; return to unresolved entries.");
+        } else {
+            (void)snprintf(line, sizeof(line), "Native %s %llu | %.180s", setup_native_kind(entry->kind),
+                           (unsigned long long)entry->id, entry->label);
+            setup_text(&text, line);
+            setup_text(&text, "Artifact origin:");
+            setup_text(&text, entry->origin);
+            setup_text(&text, "Complete retained SHA-256 fingerprint (provenance, not current authority):");
+            setup_text(&text, entry->digest);
+            (void)snprintf(line, sizeof(line), "Record kind %llu, section %llu, unit 0x%llx, offset 0x%llx",
+                           (unsigned long long)entry->record.kind, (unsigned long long)entry->record.section,
+                           (unsigned long long)entry->record.unit, (unsigned long long)entry->record.offset);
+            setup_text(&text, line);
+            if (*entry->location.path)
+                setup_text(&text, entry->location.path);
+            if (*entry->local_path) {
+                setup_text(&text, "Reviewed local Source mapping (read only after explicit Open):");
+                setup_text(&text, entry->local_path);
+            }
+            if (entry->group) {
+                setup_text(&text, "Complete saved set; every member and Source support requires "
+                                 "a current match:");
+                for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+                    const TbSetupNative_t *member = tb_setup_capture_native_entry(app->setup, i);
+                    if (member->group != entry->group)
+                        continue;
+                    (void)snprintf(line, sizeof(line), "%s %llu: record section %llu / 0x%llx; ignore %u; %s",
+                        setup_native_kind(member->kind), (unsigned long long)member->id,
+                        (unsigned long long)member->record.section, (unsigned long long)member->record.offset,
+                        member->ignore, member->hardware ? "hardware" : "software");
+                    setup_text(&text, line);
+                }
+            }
+            if (entry->kind == TB_SETUP_NATIVE_MEMORY) {
+                int destination = setup_native_pane(app, entry->pane);
+                TbMemoryDraft_t draft;
+                setup_text(&text, "Current destination draft (replaced only by explicit Apply):");
+                setup_text(&text, destination >= 0 &&
+                    tb_memory_draft(tb_session_memory(app->debugger), destination, &draft)
+                        ? (*draft.text ? draft.text : "<empty>") : "Saved destination pane is unavailable.");
+            }
+            setup_text(&text, "Select the exact current Symbols row or native Source preview, then match. "
+                             "Nothing is discovered, evaluated, installed or read by matching.");
+            TbSymbolPreparedFact_t *fact = tb_setup_capture_native_fact(app->setup, entry->id);
+            bool matched = fact && tb_setup_native_matches(entry, app->symbols.artifacts, fact);
+            tb_symbol_prepared_release(fact);
+            bool applied = tb_setup_capture_native_applied(app->setup, entry->id);
+            setup_text(&text, applied ? "ACTIVE definition; its saved copy reloads as unreassociated intent."
+                : matched ? "MATCHED to a current explicit selection; no runtime authority."
+                : "UNREASSOCIATED: missing, changed or unselected artifact/metadata.");
+            int row = text.logical++ - app->setup_offset;
+            if (row >= 0 && row < text.visible)
+                button(app, card.y + 3 + row, left, width,
+                       entry->kind == TB_SETUP_NATIVE_BREAKPOINT
+                           ? "[ Match current selection / compiled set ]" : "[ Match current selection ]",
+                       SETUP_ACTION, 22, 0);
+            setup_text(&text, entry->kind == TB_SETUP_NATIVE_MEMORY
+                ? "Apply replaces this saved pane's Memory draft only; Go and authorization remain separate."
+                : entry->kind == TB_SETUP_NATIVE_WATCH
+                    ? "Apply adds an inert Watch definition; Read and edit authorization remain separate."
+                : entry->kind == TB_SETUP_NATIVE_SOURCE && !entry->group
+                    ? "Open explicitly browses the selected recorded Source; no debugger action."
+                    : "Install rechecks every member and the current live profile.");
+            bool ready = tb_setup_capture_native_ready(app->setup, entry->id, app->symbols.artifacts) &&
+                (!entry->group || tb_break_native_supported(tb_session_breakpoints(app->debugger))) &&
+                (!entry->pane || setup_native_pane(app, entry->pane) >= 0);
+            row = text.logical++ - app->setup_offset;
+            if (row >= 0 && row < text.visible && ready)
+                button(app, card.y + 3 + row, left, width,
+                    entry->group ? "[ Install reviewed native set ]"
+                    : entry->kind == TB_SETUP_NATIVE_WATCH ? "[ Apply inert Watch ]"
+                    : entry->kind == TB_SETUP_NATIVE_MEMORY ? "[ Replace Memory draft ]"
+                    : "[ Open recorded Source ]", SETUP_ACTION, 23, 0);
+            else if (row >= 0 && row < text.visible)
+                tb_text(card.y + 3 + row, left, width, TB_MUTED, A_DIM,
+                    applied ? "[unavailable] Already applied; inspect status in its owning pane."
+                    : entry->group ? "[unavailable] Match every member; "
+                                     "a qualified stopped profile is required."
+                    : "[unavailable] Match this intent and review its destination first.");
+            if (tb_setup_capture_native_applied(app->setup, entry->id))
+                setup_text(&text, "Active definitions are captured automatically. Remove this definition "
+                                 "in its owning pane to stop saving it.");
+            else
+                setup_entry_actions(&text, 0, 25, 0);
         }
     } else if (app->setup_information == 5) {
         setup_text(
@@ -6953,7 +10555,8 @@ static void draw_setup(App_t *app)
             TbVariables_t *variables = tb_session_variables(app->debugger);
             for (size_t i = 0; i < tb_variables_definitions(variables); ++i) {
                 TbWatchDefinition_t w;
-                if (!tb_variables_definition(variables, i, &w) || tb_memory_expression(w.expression))
+                if (!tb_variables_definition(variables, i, &w) || w.kind == TB_WATCH_NATIVE ||
+                    tb_memory_expression(w.expression))
                     continue;
 
                 (void)snprintf(line, sizeof(line), "Watch: %.200s | unsupported saved expression",
@@ -6994,6 +10597,20 @@ static void draw_setup(App_t *app)
                 ++entries;
             }
 
+            for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+                const TbSetupNative_t *entry = tb_setup_capture_native_entry(app->setup, i);
+                if (tb_setup_capture_native_applied(app->setup, entry->id))
+                    continue;
+                (void)snprintf(line, sizeof(line), "Native %s %llu | reassociation required | %.120s",
+                               setup_native_kind(entry->kind), (unsigned long long)entry->id, entry->label);
+                setup_text(&text, line);
+                int row = text.logical++ - app->setup_offset;
+                if (row >= 0 && row < text.visible) {
+                    button(app, card.y + 3 + row, left, width, "[ Review native intent ]", SETUP_ACTION, 21,
+                           (int)i);
+                }
+                ++entries;
+            }
             if (!entries)
                 setup_text(&text, "No retained unresolved Source, Watch or breakpoint entries.");
         } else {
@@ -7050,10 +10667,259 @@ static void draw_setup(App_t *app)
 }
 
 
+static void setup_native_action(App_t *app, Control_t control)
+{
+    int action  = control.value;
+    int ordinal = control.pane;
+
+    if (action == 21 || action == 24) {
+        const TbSetupNative_t *entry = ordinal >= 0
+            ? tb_setup_capture_native_entry(app->setup, (size_t)ordinal) : NULL;
+        if (!entry)
+            return;
+        if (action == 24) {
+            (void)tb_setup_capture_native_remove(app->setup, entry->id);
+            status(app, "Saved native intent removed; live definitions are unchanged.");
+            return;
+        }
+        setup_native_cancel(app);
+        if (app->setup_native_revision == UINT64_MAX) {
+            status(app, "Native setup review identity exhausted; restart the frontend.");
+            return;
+        }
+        app->setup_native_review = malloc(sizeof(*app->setup_native_review));
+        if (!app->setup_native_review) {
+            status(app, "Cannot allocate native intent review.");
+            return;
+        }
+        *app->setup_native_review = *entry;
+        int pane = setup_native_pane(app, entry->pane);
+        TbMemoryDraft_t draft;
+        app->setup_native_draft_revision = pane >= 0 &&
+            tb_memory_draft(tb_session_memory(app->debugger), pane, &draft) ? draft.revision : 0;
+        app->setup_information = 6;
+        app->setup_offset = 0;
+        return;
+    }
+    if (!app->setup_native_review)
+        return;
+    const TbSetupNative_t *entry = setup_native_entry(app, app->setup_native_review->id);
+    if (!entry) {
+        status(app, "Native intent changed or was removed; return and review again.");
+        return;
+    }
+    if (action == 25) {
+        if (tb_setup_capture_native_applied(app->setup, entry->id)) {
+            status(app, "Remove the active native definition in its owning pane "
+                        "before forgetting saved intent.");
+            return;
+        }
+        (void)tb_setup_capture_native_remove(app->setup, entry->id);
+        app->setup_information = 2;
+        app->setup_offset = 0;
+        status(app, "Saved native intent/set removed; live definitions are unchanged.");
+        return;
+    }
+    if (action == 22) {
+        if (entry->kind == TB_SETUP_NATIVE_BREAKPOINT) {
+            for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+                const TbSetupNative_t *origin = tb_setup_capture_native_entry(app->setup, i);
+                if (origin->kind != TB_SETUP_NATIVE_SOURCE || origin->group != entry->group)
+                    continue;
+                bool ok = tb_setup_capture_native_match_set(app->setup, app->setup_native_review,
+                    app->symbols.artifacts, tb_session_breakpoints(app->debugger));
+                status(app, ok ? "Complete exact compiled set matched; Install remains explicit."
+                    : "Match the group's Source first. Its complete exact compiled set requires "
+                      "a supported metadata producer; no partial or nearby match is accepted.");
+                return;
+            }
+        }
+        int pane = app->demo.pane;
+        SymbolPane_t *state = symbol_pane(app, pane);
+        if (!state || !app->symbols.browser) {
+            status(app, "Open an artifact and explicitly select its exact Symbols row "
+                        "or Source preview first.");
+            return;
+        }
+        if (entry->kind == TB_SETUP_NATIVE_SOURCE) {
+            TbSymbolPreparedFact_t *fact = NULL;
+            TbView_e active = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+            if (active == TB_SOURCE && state->preview) {
+                TbSourcePreviewView_t preview;
+                if (tb_symbol_browser_source_view(app->symbols.browser, (size_t)pane, &preview))
+                    (void)tb_symbol_browser_prepare_preview(app->symbols.browser, (size_t)pane,
+                                                            preview.raw.identity, &fact);
+            } else if (active == TB_SYMBOLS && app->demo.panes[pane].row[TB_SYMBOLS] >= 0) {
+                TbSymbolDetailView_t detail;
+                TbSymbolWindowView_t scope;
+                TbSymbolWindowRow_t row;
+                size_t member;
+                bool historical;
+                if (tb_symbol_browser_detail_view(app->symbols.browser, (size_t)pane, &detail, &historical) &&
+                    !historical && detail.sources == 1 &&
+                    tb_symbol_browser_row(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+                        .pane = (size_t)pane,
+                        .item = (size_t)app->demo.panes[pane].row[TB_SYMBOLS]
+                    }, &member, &scope, &row) && tb_symbol_record_equal(&detail.record, &row.identity) &&
+                    detail.capture.context == scope.cursor.capture.context)
+                    (void)tb_symbol_browser_prepare_source(app->symbols.browser,
+                        (TbSymbolBrowserPosition_t) {
+                            .pane = (size_t)pane,
+                            .item = 0
+                        }, &fact);
+            }
+            bool ok = fact && tb_setup_capture_native_associate(app->setup, app->setup_native_review,
+                                                                 app->symbols.artifacts, fact);
+            tb_symbol_prepared_release(fact);
+            if (ok && entry->group) {
+                uint64_t line = 0;
+                bool valid = true;
+                size_t members = 0;
+                for (size_t i = 0; i < tb_setup_capture_native_count(app->setup); ++i) {
+                    const TbSetupNative_t *member = tb_setup_capture_native_entry(app->setup, i);
+                    if (member->group != entry->group || member->kind != TB_SETUP_NATIVE_BREAKPOINT)
+                        continue;
+                    valid = valid && member->location.line &&
+                        (!line || line == member->location.line);
+                    line = member->location.line;
+                    ++members;
+                }
+                TbSymbolPreparedFact_t *matched = tb_setup_capture_native_fact(app->setup, entry->id);
+                TbSymbolOutcome_e outcome = valid && members && members <= TB_BREAK_ROWS &&
+                    !state->watch_pending && !state->setup_source_pending && matched
+                    ? tb_symbol_browser_compile_source(app->symbols.browser, (size_t)pane, matched, line)
+                    : TB_SYMBOL_UNSUPPORTED;
+                tb_symbol_prepared_release(matched);
+                if (outcome == TB_SYMBOL_SUCCESS) {
+                    state->setup_source_pending = true;
+                    state->setup_identity = entry->id;
+                    state->setup_revision = app->setup_native_revision;
+                }
+                status(app, outcome == TB_SYMBOL_SUCCESS
+                    ? "Preparing the saved exact compiled line for complete set matching; "
+                      "Install remains explicit."
+                    : "Source matched; compiled set preparation is unavailable. "
+                      "No installation was requested.");
+                return;
+            }
+            status(app, ok ? "Exact Source intent matched; Open/Install remains a separate explicit action."
+                : "No exact current Source match; missing, changed or ambiguous metadata "
+                  "remains unreassociated.");
+            return;
+        }
+        int row_index = app->demo.panes[pane].row[TB_SYMBOLS];
+        TbSymbolMergedView_t query;
+        TbSymbolWindowView_t scope;
+        TbSymbolWindowRow_t row;
+        size_t member;
+        bool historical;
+        if (state->watch_pending || row_index < 0 ||
+            app->demo.panes[pane].tabs[app->demo.panes[pane].active] != TB_SYMBOLS ||
+            !tb_symbol_browser_view(app->symbols.browser, (size_t)pane, &query, &historical) || historical ||
+            !tb_symbol_browser_row(app->symbols.browser, (TbSymbolBrowserPosition_t) {
+                .pane = (size_t)pane,
+                .item = (size_t)row_index
+            }, &member, &scope, &row)) {
+            status(app, "Select a current Symbols result first; no search or discovery was started.");
+            return;
+        }
+        TbSymbolPreparedFact_t *previous = tb_symbol_browser_prepared(app->symbols.browser, (size_t)pane);
+        TbSymbolPreparedView_t old;
+        state->watch_previous = tb_symbol_prepared_view(previous, &old) ? old.identity : 0;
+        tb_symbol_prepared_release(previous);
+        TbSymbolOutcome_e outcome = tb_symbol_browser_prepare(app->symbols.browser,
+            (TbSymbolBrowserPosition_t) {
+                .pane = (size_t)pane,
+                .item = (size_t)row_index
+            }, entry->kind == TB_SETUP_NATIVE_WATCH ? TB_SYMBOL_PREPARE_WATCH
+                : entry->kind == TB_SETUP_NATIVE_MEMORY ? TB_SYMBOL_PREPARE_MEMORY
+                : TB_SYMBOL_PREPARE_BREAKPOINT);
+        if (outcome != TB_SYMBOL_SUCCESS) {
+            status(app, symbol_outcome(outcome));
+            return;
+        }
+        state->setup_identity = entry->id;
+        state->setup_revision = app->setup_native_revision;
+        state->watch_record = row.identity;
+        state->watch_query = query.query.request;
+        state->watch_row = row_index;
+        state->watch_pending = true;
+        page(app, WORKSPACE);
+        status(app, "Preparing only the explicitly selected record for native intent matching.");
+        return;
+    }
+    if (action != 23)
+        return;
+
+    TbSymbolPreparedFact_t *fact = tb_setup_capture_native_fact(app->setup, entry->id);
+    bool current = fact && tb_setup_capture_native_ready(app->setup, entry->id, app->symbols.artifacts) &&
+        tb_setup_capture_native_associate(app->setup, app->setup_native_review,
+                                                              app->symbols.artifacts, fact);
+    bool applied = tb_setup_capture_native_applied(app->setup, entry->id);
+    bool ok = false;
+    int pane = setup_native_pane(app, entry->pane);
+    if (current && entry->group) {
+        ok = tb_setup_capture_native_install(app->setup, app->setup_native_review,
+                                              app->symbols.artifacts, tb_session_breakpoints(app->debugger));
+    } else if (current && !applied && entry->kind == TB_SETUP_NATIVE_WATCH) {
+        uint64_t identity = 0;
+        ok = tb_variables_native_restore(tb_session_variables(app->debugger), fact, entry->label,
+                                          (TbVariableFormat_e)entry->format, &identity);
+        if (ok)
+            (void)tb_setup_capture_native_adopt(app->setup, (TbSetupNativeAdoption_t) {
+                .saved = entry->id,
+                .model = identity
+            });
+    } else if (current && entry->kind == TB_SETUP_NATIVE_MEMORY && pane >= 0) {
+        TbMemoryDraft_t draft;
+        ok = tb_memory_draft(tb_session_memory(app->debugger), pane, &draft) &&
+             draft.revision == app->setup_native_draft_revision &&
+             tb_memory_draft_native(tb_session_memory(app->debugger), pane, fact, entry->label);
+        if (ok) {
+            (void)tb_setup_capture_native_adopt(app->setup, (TbSetupNativeAdoption_t) {
+                .saved = entry->id,
+                .model = entry->pane
+            });
+            app->memory_input[pane][0] = 0;
+            app->memory_cursor[pane] = 0;
+            select_pane(app, pane);
+            tb_demo_view(&app->demo, TB_MEMORY);
+            page(app, WORKSPACE);
+        }
+    } else if (current && entry->kind == TB_SETUP_NATIVE_SOURCE && pane >= 0) {
+        ok = tb_symbol_browser_source_prepared(app->symbols.browser, fact, entry->local_path,
+                                                (size_t)pane) == TB_SYMBOL_SUCCESS;
+        if (ok) {
+            SymbolPane_t *state = symbol_pane(app, pane);
+            if (state)
+                state->preview = true;
+            (void)tb_setup_capture_native_adopt(app->setup, (TbSetupNativeAdoption_t) {
+                .saved = entry->id,
+                .model = entry->pane
+            });
+            select_pane(app, pane);
+            tb_demo_view(&app->demo, TB_SOURCE);
+            page(app, WORKSPACE);
+        }
+    }
+    tb_symbol_prepared_release(fact);
+    status(app, ok ? "Native intent applied explicitly; no permissions or previous live binding restored."
+        : "Unavailable or changed selection/destination/profile; intent retained. Review and match again.");
+}
+
+
 // action code and entry index come from separate control fields.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 static void setup_activate(App_t *app, int action, int entry)
 {
+    if (action >= 21 && action <= 25) {
+        setup_native_action(app, (Control_t) {
+            .kind  = SETUP_ACTION,
+            .value = action,
+            .pane  = entry
+        });
+        return;
+    }
     if (action == 6 && app->page == SETUP_RESTORE_REVIEW) {
         app->restore_selected = !app->restore_selected;
         return;
@@ -8175,6 +12041,17 @@ static bool start_session(App_t *app)
         status(app, tb_session_message(app->debugger));
         return false;
     }
+    if (app->symbols.browser && tb_symbol_browser_native_profiles(app->symbols.browser)) {
+        tb_symbol_native_profiles_clear(tb_symbol_browser_native_profiles(app->symbols.browser));
+        tb_variables_native_adapter(tb_session_variables(app->debugger),
+            tb_symbol_native_watch_adapter(app->symbols.browser));
+        tb_memory_native_adapter(tb_session_memory(app->debugger),
+            tb_symbol_native_memory_adapter(app->symbols.browser));
+        (void)tb_code_native_adapter(tb_session_code(app->debugger),
+            tb_symbol_native_code_adapter(app->symbols.browser));
+        tb_break_native_adapter(tb_session_breakpoints(app->debugger),
+            tb_symbol_native_break_adapter(app->symbols.browser));
+    }
 
     *app->session_profile = effective;
     if (!*app->session_profile->gdb)
@@ -8184,6 +12061,7 @@ static bool start_session(App_t *app)
                    tb_profiles_find(app->profiles, app->profile->name) ? app->profile->name : "");
 
     TbSetup_t *saved = tb_profiles_setup(app->profiles, app->setup_profile);
+    setup_native_cancel(app);
     tb_setup_capture_destroy(app->setup);
     app->setup         = tb_setup_capture_create(saved);
     app->setup_skipped = saved != NULL;
@@ -8212,6 +12090,7 @@ static bool start_session(App_t *app)
     memset(app->source_revision, 0, sizeof(app->source_revision));
     tb_setup_restore_destroy(app->restoration);
     app->restoration = tb_setup_restore_create();
+    app->symbols.offline = false;
     app->live        = true;
     app->previewed   = true;
     if (app->restore_confirmed && app->restore_selected && (!app->restore_definition || !app->restoration)) {
@@ -8420,6 +12299,7 @@ static void stack_activate(App_t *app, Control_t control)
         okay = tb_stack_remove_point(stack, id, (size_t)control.pane);
         break;
     case ST_PERMISSIONS:
+        app->memory_return_workspace = app->page == WORKSPACE || app->page == ROW_MENU;
         app->memory_pane = tb_memory_stack_client(id);
         app->memory_range_page = 0;
         page(app, MEMORY_RANGES);
@@ -8489,6 +12369,7 @@ static void activate(App_t *app, Control_t control)
     case FRAME_DETAILS:
     case CONTEXT_PAGE:
     case BREAK_OPEN:
+    case BREAK_ACTION:
     case CODE_ACTIONS:
     case CODE_ACTION:
     case CODE_PAGE:
@@ -8512,7 +12393,30 @@ static void activate(App_t *app, Control_t control)
     if (app->frame_display.active && control.kind == TOOL && control.value == 5)
         return;
 
+    const char *unavailable = action_unavailable(app, control);
+    if (unavailable) {
+        status(app, unavailable);
+        return;
+    }
+
     switch (control.kind) {
+    case INTERACTION:
+        interaction(app, control);
+        break;
+    case TRANSFER_ACTION:
+        transfer_action(app, control);
+        break;
+    case MENU_NOTE:
+        break;
+    case DETAILS_ACTION:
+        if (!control.value) {
+            row_details(app, control.pane);
+        } else {
+            app->details.offset += control.value * (menu_card(app, 100, LINES - 4).h - 5);
+            if (app->details.offset < 0)
+                app->details.offset = 0;
+        }
+        break;
     case RAM_ACTION:
         if (control.value == 0) {
             if (!tb_session_ram_review(app->debugger, &app->ram_review)) {
@@ -8539,6 +12443,8 @@ static void activate(App_t *app, Control_t control)
         }
         break;
     case SETUP_ACTION:
+        if (!control.value)
+            (void)restore_peek(app);
         setup_activate(app, control.value, control.pane);
         break;
     case CONFIG_OPEN:
@@ -8700,6 +12606,9 @@ static void activate(App_t *app, Control_t control)
     case PROFILE_ITEM:
         profile_activate(app, control);
         break;
+    case SYMBOL_ACTION:
+        symbol_action(app, control);
+        break;
     case CHOOSE_SESSION:
         if (control.value < 0 || control.value >= 3)
             break;
@@ -8722,6 +12631,7 @@ static void activate(App_t *app, Control_t control)
         page(app, REVIEW);
         break;
     case PREVIEW:
+        app->symbols.offline = false;
         if (!app->demo_mode) {
             app->restore_confirmed = false;
             if (tb_profiles_has_setup(app->profiles, app->profile->name)) {
@@ -8740,6 +12650,22 @@ static void activate(App_t *app, Control_t control)
         page_result(app, WORKSPACE);
         break;
     case BACK:
+        if (app->page == CONSOLE_REVIEW || app->page == NATIVE_SOURCE_REVIEW ||
+            app->page == NATIVE_BREAK_MENU) {
+            page(app, WORKSPACE);
+            break;
+        }
+        if (app->page == SYMBOL_MENU || app->page == SYMBOL_ARTIFACTS || app->page == SYMBOL_DETAILS ||
+            app->page == SYMBOL_INPUT) {
+            page(app, WORKSPACE);
+            break;
+        }
+        if (app->page == ROW_MENU || app->page == HELP_MENU || app->page == TRANSFER_REVIEW ||
+            app->page == ROW_DETAILS) {
+            page(app, WORKSPACE);
+            break;
+        }
+
         if (app->page == RESET_CONFIRM || app->page == CLOSE_CONFIRM) {
             page(app, WORKSPACE);
             break;
@@ -8786,7 +12712,8 @@ static void activate(App_t *app, Control_t control)
         }
 
         if (app->page == MEMORY_RANGES) {
-            page(app, app->memory_pane >= TB_MEMORY_VIEWS ? STACK_MENU : MEMORY_MENU);
+            page(app, app->memory_return_workspace ? WORKSPACE
+                : app->memory_pane >= TB_MEMORY_VIEWS ? STACK_MENU : MEMORY_MENU);
             break;
         }
 
@@ -8910,6 +12837,10 @@ static void activate(App_t *app, Control_t control)
         break;
     }
     case TOOL:
+        if (app->symbols.offline) {
+            status(app, "Offline metadata has no live execution or breakpoint actions.");
+            break;
+        }
         if (app->live) {
             if (control.value != TB_PAUSE && tb_setup_restore_active(app->restoration)) {
                 status(app, "Wait for active setup restoration; Pause and close remain available.");
@@ -8922,6 +12853,8 @@ static void activate(App_t *app, Control_t control)
             }
 
             if (control.value == TB_BREAKPOINT) {
+                if (app->page == ROW_MENU && control.pane >= 0)
+                    select_pane(app, control.pane);
                 (void)toggle_breakpoint(app);
                 break;
             }
@@ -8969,6 +12902,7 @@ static void activate(App_t *app, Control_t control)
 
         break;
     case MENU:
+        app->popup.base = WORKSPACE;
         app->popup.list = false;
         select_pane(app, control.pane);
         app->menu         = app->menu == control.pane ? -1 : control.pane;
@@ -9046,7 +12980,8 @@ static void activate(App_t *app, Control_t control)
         }
         break;
     case VARIABLE_ACTION: {
-        app->variable_pane = control.pane;
+        if (app->page != VARIABLE_EDIT)
+            app->variable_pane = control.pane;
         if (app->page == VARIABLE_EDIT) {
             TbVariables_t *v = tb_session_variables(app->debugger);
             if (control.value == 9) {
@@ -9097,7 +13032,8 @@ static void activate(App_t *app, Control_t control)
             if (!selected || !tb_variables_edit_begin(v, kind, row)) {
                 status(app, tb_variables_edit_error(v));
             } else {
-                size_t length = mbstowcs(app->input, tb_variables_edit_old_value(v), FIELD_SIZE - 1);
+                size_t length = mbstowcs(app->input,
+                    selected->native ? "" : tb_variables_edit_old_value(v), FIELD_SIZE - 1);
                 if (length == (size_t)-1)
                     length = 0;
 
@@ -9193,6 +13129,7 @@ static void activate(App_t *app, Control_t control)
         }
 
         if (control.value == 8) {
+            app->memory_return_workspace = app->page == WORKSPACE || app->page == ROW_MENU;
             app->memory_range_page = 0;
             page(app, MEMORY_RANGES);
             break;
@@ -9234,8 +13171,12 @@ static void activate(App_t *app, Control_t control)
             }
 
             char expression[FIELD_SIZE * 4];
-            okay = field_utf8(app->memory_input[id], expression, sizeof(expression)) &&
-                   tb_memory_address(m, id, expression);
+            TbMemoryDraft_t draft;
+            bool native = !app->memory_input[id][0] && tb_memory_draft(m, id, &draft) &&
+                          draft.kind == TB_MEMORY_DRAFT_NATIVE;
+            okay = native ? tb_memory_go(m, id)
+                : field_utf8(app->memory_input[id], expression, sizeof(expression)) &&
+                  tb_memory_address(m, id, expression);
             if (okay)
                 app->demo.panes[id].scroll[TB_MEMORY] = app->demo.panes[id].row[TB_MEMORY] = 0;
 
@@ -9625,12 +13566,142 @@ static void activate(App_t *app, Control_t control)
     case CANCEL_RESET:
         page(app, WORKSPACE);
         break;
+    case NATIVE_SOURCE_ACTION:
+        if (!control.value) {
+            page(app, WORKSPACE);
+        } else if (native_source_action(app, app->native_source.pane, app->native_source.run_to,
+                app->native_source.proposed)) {
+            page_result(app, WORKSPACE);
+        }
+        break;
+    case NATIVE_BREAK_ACTION: {
+        TbBreakpoints_t *breaks = tb_session_breakpoints(app->debugger);
+        TbNativeBreakView_t view;
+        if (!control.value) {
+            app->native_break_page = 0;
+            page(app, NATIVE_BREAK_MENU);
+        } else if (control.value == 1) {
+            if (control.pane >= 0 && tb_break_native_view(breaks, (size_t)control.pane, &view)) {
+                app->native_break_selected = view.identity;
+                status(app, view.reason);
+            }
+        } else if (control.value == -1) {
+            if (app->native_break_page >= 6)
+                app->native_break_page -= 6;
+        } else if (control.value == 5) {
+            if (app->native_break_page + 6 < tb_break_native_count(breaks))
+                app->native_break_page += 6;
+        } else {
+            bool okay = false;
+            if (control.value == 4)
+                okay = tb_break_native_reconcile(breaks);
+            else {
+                bool selected = false;
+                for (size_t i = 0; i < tb_break_native_count(breaks); ++i) {
+                    if (tb_break_native_view(breaks, i, &view) &&
+                        view.identity == app->native_break_selected) {
+                        selected = true;
+                        break;
+                    }
+                }
+                if (selected && control.value == 6) {
+                    (void)snprintf(app->details.text, sizeof(app->details.text),
+                        "Native set %llu; member %llu\nContext %llu; content %llu\n"
+                        "Physical record kind %d; section %llu; unit offset %llu; record offset %llu\n"
+                        "Runtime point 0x%llx; backend installation %s\n"
+                        "Ignore count %u per location; %s; %s\nState %d: %s\n"
+                        "Retirement preserves exact intent. Reopening a pathname never retargets it.",
+                        (unsigned long long)view.set, (unsigned long long)view.identity,
+                        (unsigned long long)view.context, (unsigned long long)view.record.content_id,
+                        view.record.kind, (unsigned long long)view.record.section_index,
+                        (unsigned long long)view.record.unit_offset,
+                        (unsigned long long)view.record.record_offset,
+                        (unsigned long long)view.address, *view.backend ? view.backend : "none",
+                        view.ignore, view.hardware ? "hardware required" : "software",
+                        view.run_to ? "run-to" : "persistent",
+                        view.state, view.reason);
+                    app->details.offset = 0;
+                    page(app, ROW_DETAILS);
+                    break;
+                }
+                if (selected)
+                    okay = control.value == 2 ? tb_break_native_retire(breaks, view.set)
+                        : tb_break_native_forget(breaks, view.set);
+            }
+            status(app, okay ? "Native intent updated; inspect per-member status."
+                : "Native operation unavailable: stop explicitly or resolve ownership; no automatic retry.");
+        }
+        break;
+    }
+    case CONSOLE_REVIEW_ACTION: {
+        TbGdbConsoleView_t review = tb_session_console_view(app->debugger);
+        if (!control.value) {
+            page(app, WORKSPACE);
+        } else if (control.value == -1) {
+            if (app->console_review_locations) {
+                if (app->console_review_location)
+                    --app->console_review_location;
+            } else if (app->console_review_offset >= 32) {
+                app->console_review_offset -= 32;
+            }
+        } else if (control.value == 1) {
+            if (app->console_review_locations) {
+                if (app->console_review_location + 1 < console_locations(app, 0, NULL))
+                    ++app->console_review_location;
+            } else if (review.command && app->console_review_offset + 32 < strlen(review.command)) {
+                app->console_review_offset += 32;
+            }
+        } else if (control.value == 2) {
+            if (tb_session_console_review(app->debugger, review.command))
+                app->console_review_offset = 0;
+        } else if (control.value == 4) {
+            app->console_review_locations = !app->console_review_locations;
+            app->console_review_location = 0;
+        } else if (control.value == 3) {
+            bool okay = tb_session_console_approve(app->debugger, review.identity);
+            TbGdbConsoleView_t current = tb_session_console_view(app->debugger);
+            if (okay && current.state == TB_GDB_CONSOLE_NONE) {
+                int id = app->console_review_pane;
+                app->command_input[id][0] = 0;
+                app->command_cursor[id] = 0;
+                page(app, WORKSPACE);
+                status(app, "GDB command queued; guarded native DSO profile disabled for this process.");
+            } else {
+                app->console_review_pending = okay;
+                status(app, okay ? "Retirement pending; command has not been transmitted."
+                    : *current.reason ? current.reason : tb_session_message(app->debugger));
+            }
+        }
+        break;
+    }
     case COMMAND_SEND: {
         char command[FIELD_SIZE * 4];
         int  id = control.pane;
 
         if (!field_utf8(app->command_input[id], command, sizeof(command))) {
             status(app, "Invalid text encoding.");
+            break;
+        }
+
+        TbGdbConsoleView_t review = tb_session_console_view(app->debugger);
+        if (review.qualification != TB_GDB_GUARD_DISQUALIFIED) {
+            if (tb_session_console_review(app->debugger, command)) {
+                app->console_review_pane = id;
+                app->console_review_insert = app->field_insert;
+                for (int i = 0; i < app->count; ++i) {
+                    if (app->controls[i].kind == COMMAND_FIELD && app->controls[i].pane == id) {
+                        app->popup.trigger = app->controls[i];
+                        break;
+                    }
+                }
+                app->console_review_offset = 0;
+                app->console_review_location = 0;
+                app->console_review_locations = false;
+                app->console_review_pending = false;
+                page(app, CONSOLE_REVIEW);
+            } else {
+                status(app, tb_session_message(app->debugger));
+            }
             break;
         }
 
@@ -9659,6 +13730,11 @@ static void activate(App_t *app, Control_t control)
         page(app, BREAK_MENU);
         break;
     case BREAK_ACTION: {
+        if (app->page == ROW_MENU || app->page == WORKSPACE)
+            app->break_pane = control.pane;
+        if (app->break_pane < 0 || app->break_pane >= TB_MAX_PANES)
+            return;
+
         TbBreakpoints_t      *b    = tb_session_breakpoints(app->debugger);
         TbDemoPane_t         *pane = &app->demo.panes[app->break_pane];
         const TbBreakpoint_t *bp   = tb_break_row(b, (size_t)pane->row[TB_BREAKPOINTS]);
@@ -9862,6 +13938,14 @@ static void activate(App_t *app, Control_t control)
         break;
     }
     case INPUT_SUBMIT: {
+        if (app->page == SYMBOL_INPUT) {
+            char symbol_input[TB_CODE_PATH * 4];
+            if (field_utf8(app->input, symbol_input, sizeof(symbol_input)))
+                symbol_input_submit(app, symbol_input);
+            else
+                status(app, "Invalid text encoding.");
+            break;
+        }
         char input[FIELD_SIZE * 4];
         if (!field_utf8(app->input, input, sizeof(input))) {
             status(app, "Invalid text encoding.");
@@ -10214,6 +14298,7 @@ static void activate(App_t *app, Control_t control)
         break;
     }
     case CLOSE_ACCEPT:
+        setup_native_cancel(app);
         tb_session_disconnect(app->debugger, app->close_resume);
         app->leave_session = true;
         page(app, WORKSPACE);
@@ -10233,6 +14318,52 @@ static void activate(App_t *app, Control_t control)
         page_result(app, WORKSPACE);
         break;
     }
+}
+
+
+static bool content_accelerator(App_t *app, wint_t key, bool special)
+{
+    if (special || key < 33 || key > 126)
+        return false;
+
+    for (int i = 0; i < TB_BIND_COUNT; ++i) {
+        if (tb_keybind_matches(app->preferences.keys[i], key, false))
+            return false;
+    }
+
+    int pane = app->content_pane;
+    TbView_e view = app->demo.panes[pane].tabs[app->demo.panes[pane].active];
+    app->row_pane = pane;
+    app->popup.count = 0;
+    row_choices(app);
+    for (int i = 0; i < app->popup.count; ++i) {
+        PopupItem_t item = app->popup.items[i];
+        if (!tb_keybind_matches(item.shortcut, key, false))
+            continue;
+
+        Control_t control = {
+            .kind  = item.kind,
+            .value = item.value,
+            .pane  = item.pane,
+            .rect  = app->panes[pane]
+        };
+        app->popup.trigger = (Control_t) {
+            .kind = BODY,
+            .pane = pane,
+            .rect = app->panes[pane]
+        };
+        app->popup.trigger.rect.h = 1;
+        app->popup.content = pane;
+        activate(app, control);
+        if (app->page == WORKSPACE && app->demo.pane == pane &&
+            tb_layout_has_pane(&app->layout, pane) &&
+            app->demo.panes[pane].tabs[app->demo.panes[pane].active] == view) {
+            enter_content(app, pane);
+        }
+        return true;
+    }
+
+    return false;
 }
 
 
@@ -10256,6 +14387,17 @@ static void popup_choose(App_t *app)
         return;
 
     PopupItem_t item = app->popup.items[index];
+    const char *unavailable = action_unavailable(app, (Control_t) {
+        .kind  = item.kind,
+        .value = item.value,
+        .pane  = item.pane
+    });
+    if (unavailable) {
+        status(app, unavailable);
+        return;
+    }
+    if (item.kind == MENU_NOTE)
+        return;
     if (item.kind == BACK) {
         popup_dismiss(app);
         return;
@@ -10268,7 +14410,7 @@ static void popup_choose(App_t *app)
         .value = item.value,
         .pane  = item.pane
     });
-    if (app->page == previous && app->menu == menu && item.kind != MENU_SECTION)
+    if (app->page == previous && app->menu == menu && item.kind != MENU_SECTION && item.kind != SYMBOL_ACTION)
         page_result(app, WORKSPACE);
     app->popup.stack_feedback = item.kind == STACK_ACTION;
 }
@@ -10286,6 +14428,15 @@ static void popup_move(App_t *app, int selected)
         app->popup.offset = selected;
     if (selected >= app->popup.offset + visible)
         app->popup.offset = selected - visible + 1;
+}
+
+
+static void memory_draft_edited(App_t *app, int pane)
+{
+    char text[FIELD_SIZE * 4];
+    if (!field_utf8(app->memory_input[pane], text, sizeof(text)) || strlen(text) >= 256)
+        text[0] = 0;
+    (void)tb_memory_draft_expression(tb_session_memory(app->debugger), pane, text);
 }
 
 
@@ -10321,44 +14472,60 @@ static bool edit_field(App_t *app, Control_t control, wint_t key, bool special)
     if (command_field)
         app->cursor = app->command_cursor[control.pane];
 
+    wchar_t previous[FIELD_SIZE];
+    if (memory_field)
+        wmemcpy(previous, value, FIELD_SIZE);
     size_t length = wcslen(value);
     if (app->cursor > length)
         app->cursor = length;
 
+    TbEditAction_e action;
+    bool           editing = true;
+
     if (special && key == KEY_LEFT) {
-        if (app->cursor > 0)
-            --app->cursor;
+        action = TB_EDIT_LEFT;
     } else if (special && key == KEY_RIGHT) {
-        if (app->cursor < length)
-            ++app->cursor;
+        action = TB_EDIT_RIGHT;
     } else if ((special && key == KEY_HOME) || (!special && key == 1)) {
-        app->cursor = 0;
+        action = TB_EDIT_BEGIN;
     } else if ((special && key == KEY_END) || (!special && key == 5)) {
-        app->cursor = length;
+        action = TB_EDIT_END;
+    } else if (special && key == WORD_BACK) {
+        action = TB_EDIT_WORD_BACK;
+    } else if (special && key == WORD_FORWARD) {
+        action = TB_EDIT_WORD_FORWARD;
     } else if ((special && key == KEY_BACKSPACE) || (!special && (key == 127 || key == 8))) {
-        if (app->cursor > 0) {
-            --app->cursor;
-            wmemmove(value + app->cursor, value + app->cursor + 1, length - app->cursor);
-        }
+        action = TB_EDIT_BACKSPACE;
     } else if (special && key == KEY_DC) {
-        if (app->cursor < length)
-            wmemmove(value + app->cursor, value + app->cursor + 1, length - app->cursor);
+        action = TB_EDIT_DELETE;
     } else if (!special && key == 21) {
-        value[0]    = L'\0';
-        app->cursor = 0;
+        action = TB_EDIT_CLEAR;
+    } else if (!special && key == 11) {
+        action = TB_EDIT_DELETE_END;
+    } else {
+        editing = false;
+    }
+
+    if (editing) {
+        tb_editor_edit(value, &app->cursor, action);
     } else if (!special && iswprint(key) && wcwidth((wchar_t)key) > 0) {
-        if (length < FIELD_SIZE - 1U) {
+        size_t capacity = app->page == SYMBOL_INPUT ? TB_CODE_PATH : FIELD_SIZE;
+        if (length < capacity - 1U) {
             wmemmove(value + app->cursor + 1, value + app->cursor, length - app->cursor + 1);
             value[app->cursor++] = (wchar_t)key;
         } else {
-            status(app, "Field is full (255 characters).");
+            status(app, "Input field is full.");
         }
     } else {
         return false;
     }
 
-    if (memory_field)
+    if (memory_field) {
         app->memory_cursor[control.pane] = app->cursor;
+        if (wcscmp(previous, value) != 0) {
+            memory_draft_edited(app, control.pane);
+        }
+    }
 
     if (command_field)
         app->command_cursor[control.pane] = app->cursor;
@@ -10446,6 +14613,11 @@ static void scroll_body(App_t *app, Control_t control, int amount)
 
 static void mouse_event(App_t *app, MEVENT event)
 {
+    if (app->page == ROW_DETAILS && (event.bstate & (BUTTON4_PRESSED | BUTTON5_PRESSED))) {
+        app->details.offset += event.bstate & BUTTON4_PRESSED ? -3 : 3;
+        return;
+    }
+
     if (COLS < 80 || LINES < 20 || event.x < 0 || event.x >= COLS || event.y < 0 || event.y >= LINES)
         return;
 
@@ -10622,7 +14794,7 @@ static void mouse_event(App_t *app, MEVENT event)
                 continue;
 
             TbScroll_t scroll = tb_scrollbar_layout(
-                axis_scroll((COLS >= 112 ? 15 : TB_BIND_COUNT) * 3,
+                axis_scroll((COLS >= 112 ? KEYBIND_HALF : TB_BIND_COUNT) * 3,
                             keybind_rows() * 3, app->key_scroll * 3), bar.rect.h);
             int position = event.y - bar.rect.y;
 
@@ -10831,6 +15003,21 @@ static void mouse_event(App_t *app, MEVENT event)
             return;
         }
 
+        if (control.kind == BODY && (event.bstate & BUTTON3_PRESSED)) {
+            TbDemoPane_t *pane = &app->demo.panes[control.pane];
+            TbView_e view = pane->tabs[pane->active];
+            TbScroll_t scroll = workspace_scroll(app, pane, app->panes[control.pane].h - 3);
+            int row = scroll.offset + event.y - app->panes[control.pane].y - body_top(app, control.pane);
+            if (row >= 0 && row < scroll.total)
+                pane->row[view] = row;
+            enter_content(app, control.pane);
+            interaction(app, (Control_t) {
+                .value = TB_BIND_ROW_MENU,
+                .pane  = control.pane
+            });
+            return;
+        }
+
         if (!(event.bstate & (BUTTON1_PRESSED | BUTTON1_CLICKED)))
             return;
 
@@ -10907,7 +15094,9 @@ static void mouse_event(App_t *app, MEVENT event)
                 if (app->live && target < scroll.total)
                     select_context_row(app, control.pane);
 
-                if (app->live && target < scroll.total && view == TB_SOURCE && event.x < control.rect.x + 2)
+                if (app->live && target < scroll.total && view == TB_SOURCE &&
+                    !symbol_preview(app, control.pane) &&
+                    event.x < control.rect.x + 2)
                     (void)toggle_breakpoint(app);
 
                 const TbVariable_t *value =
@@ -11062,7 +15251,8 @@ static void paste_character(App_t *app, wint_t key)
 
     size_t  *cursor;
     wchar_t *value = editable_value(app, app->paste_control, &cursor);
-    if (wcslen(value) >= FIELD_SIZE - 1U) {
+    size_t capacity = app->page == SYMBOL_INPUT ? TB_CODE_PATH : FIELD_SIZE;
+    if (wcslen(value) >= capacity - 1U) {
         app->paste_truncated = true;
         return;
     }
@@ -11084,7 +15274,7 @@ static bool paste_event(App_t *app, wint_t key, bool special)
         app->paste_control   = app->controls[app->focus];
         app->paste_target    = app->count > 0 && text_control(app, app->paste_control);
         /* Read payload literally: escape sequences must not become UI events. */
-        (void)keypad(stdscr, FALSE);
+        (void)keypad(app->input_window, FALSE);
         return true;
     }
 
@@ -11094,11 +15284,12 @@ static bool paste_event(App_t *app, wint_t key, bool special)
     if (key == (wint_t)end[app->paste_end]) {
         if (++app->paste_end == sizeof(end) / sizeof(*end) - 1) {
             app->paste_active = false;
-            (void)keypad(stdscr, TRUE);
+            (void)keypad(app->input_window, TRUE);
             if (app->paste_truncated) {
                 char message[80];
                 (void)snprintf(message, sizeof(message),
-                               "Paste truncated: field limit is %u characters.", FIELD_SIZE - 1U);
+                               "Paste truncated: field limit is %u characters.",
+                               (unsigned)(app->page == SYMBOL_INPUT ? TB_CODE_PATH : FIELD_SIZE) - 1U);
                 status(app, message);
             }
             if (app->page == CODE_FILES)
@@ -11121,6 +15312,11 @@ static bool paste_event(App_t *app, wint_t key, bool special)
 
 static void key_event(App_t *app, wint_t key, bool special)
 {
+    bool delete_pending       = app->field_delete_pending;
+    app->field_delete_pending = false;
+    if (special || key != 'd')
+        delete_pending = false;
+
     if (paste_event(app, key, special))
         return;
 
@@ -11166,6 +15362,40 @@ static void key_event(App_t *app, wint_t key, bool special)
     if (COLS < 80 || LINES < 20)
         return;
 
+    /* Saved Ctrl assignments win over fallback navigation and field editing.
+     * Pane-transfer aliases apply outside text fields. */
+    int bound_action = -1;
+    if (!special && key > 0 && key <= 26) {
+        for (int i = 0; i < TB_BIND_COUNT; ++i) {
+            if (tb_keybind_matches(app->preferences.keys[i], key, false)) {
+                bound_action = i;
+                break;
+            }
+        }
+    }
+
+    bool content_binding   = bound_action >= TB_BIND_CONTENT_LEFT && bound_action <= TB_BIND_CONTENT_RIGHT;
+    bool content_transfer  = content_binding && app->page == WORKSPACE && app->count > 0 &&
+                             !text_control(app, app->controls[app->focus]) &&
+                             app->menu < 0 && !app->resizing;
+    bool direction_binding = bound_action >= TB_BIND_LEFT && bound_action <= TB_BIND_RIGHT;
+    bool bound_control     = bound_action >= 0 && !content_binding && !direction_binding;
+    if (direction_binding) {
+        const int arrows[] = {KEY_LEFT, KEY_DOWN, KEY_UP, KEY_RIGHT};
+        key     = (wint_t)arrows[bound_action - TB_BIND_LEFT];
+        special = true;
+    } else if (!special && !bound_control && !content_transfer) {
+        int arrow = key == 2 ? KEY_LEFT
+            : key == 6 ? KEY_RIGHT
+            : key == 16 ? KEY_UP
+            : key == 14 ? KEY_DOWN
+            : 0;
+        if (arrow) {
+            key     = (wint_t)arrow;
+            special = true;
+        }
+    }
+
     if (app->theme_menu && !(special && key == KEY_MOUSE)) {
         size_t choices[64];
         int    count   = theme_choices(app, choices);
@@ -11205,9 +15435,19 @@ static void key_event(App_t *app, wint_t key, bool special)
             if (tb_keybind_matches(app->preferences.keys[action], key, special)) {
                 activate(app, (Control_t) {
                     .kind  = TOOL,
-                    .value = action
+                    .value = action,
+                    .pane  = -1
                 });
                 return;
+            }
+        }
+        if (!special && key >= 33 && key <= 126) {
+            for (int i = 0; i < app->popup.count; ++i) {
+                if (tb_keybind_matches(app->popup.items[i].shortcut, key, false)) {
+                    app->popup.selected = i;
+                    popup_choose(app);
+                    return;
+                }
             }
         }
         int visible = app->popup.rect.h - 3;
@@ -11239,6 +15479,14 @@ static void key_event(App_t *app, wint_t key, bool special)
         return;
     }
 
+    if (app->page == ROW_DETAILS && special &&
+        (key == KEY_UP || key == KEY_DOWN || key == KEY_PPAGE || key == KEY_NPAGE)) {
+        int amount = key == KEY_UP ? -1 : key == KEY_DOWN ? 1
+            : key == KEY_PPAGE ? -(LINES - 14) : LINES - 14;
+        app->details.offset += amount;
+        return;
+    }
+
     if (app->count == 0)
         return;
 
@@ -11257,15 +15505,15 @@ static void key_event(App_t *app, wint_t key, bool special)
     Control_t control        = app->controls[app->focus];
     int       pane_direction = content_direction(app, key, special);
 
-    if (pane_direction && app->page == WORKSPACE && app->content_pane >= 0 && app->menu < 0 &&
+    if (pane_direction && app->page == WORKSPACE && !text_control(app, control) && app->menu < 0 &&
         !app->resizing) {
-        spatial_content(app, pane_direction);
+        directional_pane(app, pane_direction);
         return;
     }
 
     sync_field(app);
 
-    bool text_entry = text_control(app, control);
+    bool text_entry = text_control(app, control) && !bound_control;
     if (app->page == REVIEW &&
         ((special && (key == KEY_UP || key == KEY_DOWN)) ||
          (!special && app->preferences.vim && !app->field_insert && (key == 'j' || key == 'k')))) {
@@ -11281,12 +15529,13 @@ static void key_event(App_t *app, wint_t key, bool special)
     }
 
     /* Function keys are commands in ordinary fields and Vim Normal mode.
-     * Dispatch before the modal editor, which consumes unrecognized keys. */
+     * Explicit Ctrl assignments also precede editing, including Vim Insert. */
     if (app->page == WORKSPACE && app->menu < 0 && !app->resizing &&
         !(text_entry && app->preferences.vim && app->field_insert)) {
         for (int i = 0; i < TB_BIND_LEFT; ++i) {
             int binding = app->preferences.keys[i];
-            if (binding > 0 && binding <= 24 && tb_keybind_matches(binding, key, special)) {
+            if ((bound_control || (binding > 0 && binding <= 24)) &&
+                tb_keybind_matches(binding, key, special)) {
                 activate(app, (Control_t) {
                     .kind  = TOOL,
                     .value = i
@@ -11312,6 +15561,19 @@ static void key_event(App_t *app, wint_t key, bool special)
                       (special && (key == KEY_ENTER || key == KEY_BTAB));
 
         if (!app->field_insert && !submit) {
+            if (!special && key == 'd') {
+                if (delete_pending) {
+                    tb_editor_edit(value, cursor, TB_EDIT_CLEAR);
+                    if (control.kind == MEMORY_FIELD)
+                        memory_draft_edited(app, control.pane);
+                    if (app->page == CODE_FILES)
+                        app->file_page = 0;
+                } else {
+                    app->field_delete_pending = true;
+                }
+                return;
+            }
+
             if ((special && (key == KEY_UP || key == KEY_DOWN)) || (!special && (key == 'j' || key == 'k'))) {
                 app->focus = spatial_target(app, key == KEY_UP || key == 'k' ? KEY_UP : KEY_DOWN, false);
             } else {
@@ -11325,7 +15587,12 @@ static void key_event(App_t *app, wint_t key, bool special)
                         : 0;
                 }
 
+                wchar_t previous[FIELD_SIZE];
+                if (control.kind == MEMORY_FIELD)
+                    wmemcpy(previous, value, FIELD_SIZE);
                 app->field_insert = tb_editor_normal(value, cursor, command);
+                if (control.kind == MEMORY_FIELD && wcscmp(previous, value) != 0)
+                    memory_draft_edited(app, control.pane);
                 if (app->page == CODE_FILES)
                     app->file_page = 0;
             }
@@ -11442,17 +15709,17 @@ static void key_event(App_t *app, wint_t key, bool special)
             } else if (previous && action > 0) {
                 target = action - 1;
             } else if (special) {
-                int local = COLS >= 112 ? action % 15 : action;
-                int total = COLS >= 112 ? 15 : TB_BIND_COUNT;
+                int local = COLS >= 112 ? action % KEYBIND_HALF : action;
+                int total = COLS >= 112 ? KEYBIND_HALF : TB_BIND_COUNT;
 
                 if (key == KEY_UP && local > 0) {
                     target = action - 1;
                 } else if (key == KEY_DOWN && local + 1 < total) {
                     target = action + 1;
-                } else if (key == KEY_LEFT && COLS >= 112 && action >= 15) {
-                    target = action - 15;
-                } else if (key == KEY_RIGHT && COLS >= 112 && action < 15) {
-                    target = action + 15;
+                } else if (key == KEY_LEFT && COLS >= 112 && action >= KEYBIND_HALF) {
+                    target = action - KEYBIND_HALF;
+                } else if (key == KEY_RIGHT && COLS >= 112 && action < KEYBIND_HALF) {
+                    target = action + KEYBIND_HALF;
                 } else if (key == KEY_HOME) {
                     target = 0;
                 } else if (key == KEY_END) {
@@ -11513,6 +15780,9 @@ static void key_event(App_t *app, wint_t key, bool special)
             activate(app, (Control_t) {.kind = BACK});
             return;
         }
+
+        if (app->page == WORKSPACE && restore_peek(app))
+            return;
 
         if (app->content_pane >= 0) {
             leave_content(app);
@@ -11608,7 +15878,7 @@ static void key_event(App_t *app, wint_t key, bool special)
         return;
     }
 
-    if (edit_field(app, control, key, special)) {
+    if (!bound_control && edit_field(app, control, key, special)) {
         if (app->page == CODE_FILES)
             app->file_page = 0;
 
@@ -11640,6 +15910,29 @@ static void key_event(App_t *app, wint_t key, bool special)
         return;
     }
 
+    if (!text_entry && app->page == WORKSPACE && app->menu < 0 && !app->resizing) {
+        for (int i = TB_BIND_HELP; i < TB_BIND_COUNT; ++i) {
+            if (tb_keybind_matches(app->preferences.keys[i], key, special)) {
+                interaction(app, (Control_t) {
+                    .value = i,
+                    .pane  = -1
+                });
+                return;
+            }
+        }
+        if (special && key >= PEEK_FIRST && key <= PEEK_THIRD) {
+            interaction(app, (Control_t) {
+                .value = TB_BIND_PEEK,
+                .pane  = app->layout.root_focus[key - PEEK_FIRST]
+            });
+            return;
+        }
+    }
+
+    if (!text_entry && app->page == WORKSPACE && app->content_pane >= 0 && app->menu < 0 &&
+        content_accelerator(app, key, special))
+        return;
+
     if (!text_entry && app->page == WORKSPACE && app->fullscreen_source < 0) {
         for (int i = 0; i < 9; ++i) {
             if (!tb_keybind_matches(app->preferences.keys[TB_BIND_PANE_1 + i], key, special))
@@ -11649,6 +15942,14 @@ static void key_event(App_t *app, wint_t key, bool special)
                 leave_content(app);
 
             select_pane(app, i);
+            app->popup.base = WORKSPACE;
+            app->popup.content = -1;
+            app->popup.trigger = (Control_t) {
+                .kind = TAB,
+                .value = app->demo.panes[app->demo.pane].active,
+                .pane = app->demo.pane
+            };
+            app->popup.restore = true;
             app->menu = -1;
             return;
         }
@@ -11660,11 +15961,28 @@ static void key_event(App_t *app, wint_t key, bool special)
 
             cycle_pane(
                 app, tb_keybind_matches(app->preferences.keys[TB_BIND_PREVIOUS_PANE], key, special) ? -1 : 1);
+            app->popup.base = WORKSPACE;
+            app->popup.content = -1;
+            app->popup.trigger = (Control_t) {
+                .kind = TAB,
+                .value = app->demo.panes[app->demo.pane].active,
+                .pane = app->demo.pane
+            };
+            app->popup.restore = true;
             return;
         }
     }
 
     if ((!special && (key == '\n' || key == '\r' || key == ' ')) || (special && key == KEY_ENTER)) {
+        if (app->page == WORKSPACE && app->content_pane >= 0 && control.kind == BODY &&
+            app->demo.panes[control.pane].tabs[app->demo.panes[control.pane].active] == TB_SYMBOLS) {
+            symbol_action(app, (Control_t) {
+                .kind  = SYMBOL_ACTION,
+                .value = SYMBOL_DETAIL,
+                .pane  = control.pane
+            });
+            return;
+        }
         if (app->live && app->page == WORKSPACE && control.kind == BODY) {
             TbDemoPane_t *pane = &app->demo.panes[control.pane];
             TbView_e      view = pane->tabs[pane->active];
@@ -11714,7 +16032,9 @@ static void key_event(App_t *app, wint_t key, bool special)
     }
 
     if (special && app->page == WORKSPACE && app->menu < 0) {
-        if (app->live && (control.kind == BODY || control.kind == HSCROLLBAR || control.kind == SCROLLBAR) &&
+        if ((app->live || symbol_preview(app, control.pane) ||
+             app->demo.panes[control.pane].tabs[app->demo.panes[control.pane].active] == TB_SYMBOLS) &&
+            (control.kind == BODY || control.kind == HSCROLLBAR || control.kind == SCROLLBAR) &&
             (key == KEY_LEFT || key == KEY_RIGHT)) {
             TbDemoPane_t *pane = &app->demo.panes[control.pane];
             TbView_e      view = pane->tabs[pane->active];
@@ -11745,12 +16065,18 @@ static void key_event(App_t *app, wint_t key, bool special)
             }
 
             if (app->live && (view == TB_CALL_STACK || view == TB_THREADS || view == TB_LOCALS ||
-                              view == TB_WATCHES || view == TB_STACK || view == TB_REGISTERS)) {
+                              view == TB_WATCHES || view == TB_STACK || view == TB_REGISTERS ||
+                              view == TB_MEMORY)) {
                 TbScroll_t scroll = workspace_scroll(app, pane, app->panes[control.pane].h - 3);
                 int row = pane->row[view] + (key == KEY_UP ? -1
                     : key == KEY_DOWN ? 1
                     : key == KEY_PPAGE ? -scroll.visible
                     : scroll.visible);
+
+                if (view == TB_MEMORY && (row < 0 || row >= scroll.total)) {
+                    scroll_body(app, control, row < 0 ? -1 : 1);
+                    return;
+                }
 
                 if (view == TB_STACK) {
                     tb_stack_manual(tb_session_stack(app->debugger), control.pane);
@@ -11800,6 +16126,91 @@ static void key_event(App_t *app, wint_t key, bool special)
 }
 
 
+static size_t symbol_ui_bytes(const App_t *app)
+{
+    /* Native consumers share these model allocations. Charge retained capacity
+     * once, including existing rows, rather than excluding their bookkeeping. */
+    return sizeof(app->symbols) + sizeof(app->input) + sizeof(TbSymbolPreparedFact_t *) +
+           sizeof(app->transfer.destinations) + sizeof(app->transfer.native_definition) +
+           sizeof(app->native_source) + sizeof(app->native_break_selected) + sizeof(app->native_break_page) +
+           tb_variables_storage_bytes() + tb_memory_storage_bytes() +
+           tb_code_storage_bytes() + tb_break_storage_bytes() +
+           tb_setup_capture_native_storage_bytes() + sizeof(TbSetupNative_t *) +
+           sizeof(app->setup_native_draft_revision) + sizeof(app->setup_native_revision);
+}
+
+
+static bool symbol_native_context(void *context, TbSymbolNativeContext_t *capture)
+{
+    const App_t *app = context;
+    return app->debugger && tb_session_symbol_native_context(app->debugger, capture);
+}
+
+
+static void initialize_symbols(App_t *app)
+{
+    TbSymbolHelperConfig_t   config;
+    TbSymbolArtifactConfig_t artifact_config;
+    tb_symbol_helper_defaults(&config);
+    tb_symbol_artifact_defaults(&artifact_config);
+    if (!tb_symbol_helper_environment(&config) || !tb_symbol_artifact_environment(&artifact_config)) {
+        status(app, "Symbol Engine unavailable: invalid startup resource configuration.");
+        return;
+    }
+    app->symbols.cleanup_grace_ms = config.ready_ns / UINT64_C(1000000);
+    if (tb_symbol_budget_init(&app->symbols.storage, config.frontend_bytes) &&
+        tb_symbol_budget_reserve(&app->symbols.storage, symbol_ui_bytes(app))) {
+        app->symbols.artifacts = tb_symbol_artifacts_create(artifact_config.file_bytes,
+                                                           artifact_config.aggregate_bytes,
+                                                           &app->symbols.identities, &app->symbols.storage);
+        if (app->symbols.artifacts)
+            app->symbols.helper = tb_symbol_helper_create(&config, &app->symbols.storage);
+        if (app->symbols.helper)
+            app->symbols.browser = tb_symbol_browser_create(app->symbols.helper, app->symbols.artifacts,
+                &app->symbols.storage, artifact_config.file_bytes);
+    }
+    if (!app->symbols.browser)
+        status(app, "Symbol Engine unavailable: frontend allocation budget exhausted.");
+    else {
+        if (!tb_symbol_browser_native_context(app->symbols.browser, symbol_native_context, app))
+            status(app, "Native binding unavailable: proof ownership could not be allocated.");
+        tb_break_native_adapter(tb_session_breakpoints(app->debugger),
+            tb_symbol_native_break_adapter(app->symbols.browser));
+    }
+}
+
+
+/* Closing keeps the supervisor and exact release consumers alive until all
+ * backing cleanup has completed. Failure remains visible and charged through
+ * process exit; it is never converted into a successful deletion claim. */
+static bool shutdown_symbols(App_t *app)
+{
+    tb_symbol_prepared_release(app->transfer.native);
+    app->transfer.native = NULL;
+    tb_symbol_prepared_release(app->native_source.source);
+    app->native_source.source = NULL;
+    tb_setup_capture_native_clear(app->setup);
+    if (!app->symbols.browser)
+        return true;
+
+    tb_symbol_browser_shutdown(app->symbols.browser);
+    uint64_t started = tb_gdb_now_ms();
+    while (!tb_symbol_browser_destroy(app->symbols.browser)) {
+        (void)symbol_service(app);
+        if (tb_gdb_now_ms() - started >= app->symbols.cleanup_grace_ms ||
+            tb_symbol_helper_state(app->symbols.helper) == TB_SYMBOL_HELPER_UNAVAILABLE) {
+            return false;
+        }
+        struct pollfd fds[2];
+        size_t count = tb_symbol_helper_pollfds(app->symbols.helper, fds);
+        (void)poll(fds, (nfds_t)count, tb_symbol_helper_timeout(app->symbols.helper, 1));
+    }
+    app->symbols.browser = NULL;
+
+    return true;
+}
+
+
 static void initialize(App_t *app, bool demo)
 {
     memset(app, 0, sizeof(*app));
@@ -11833,6 +16244,7 @@ static void initialize(App_t *app, bool demo)
         if (!loaded || tb_profiles_read_only(app->profiles))
             status(app, tb_profiles_error(app->profiles));
     }
+    initialize_symbols(app);
 }
 
 
@@ -11869,10 +16281,10 @@ int tb_tui_run(bool demo)
 
     /* Keep matching key/mouse capabilities; use RGB only when confirmed. */
     const char *description = tb_terminal_description();
-    SCREEN     *screen      = newterm(description, stdout, stdin);
+    SCREEN     *screen      = tb_terminal_screen(description, stdout, stdin);
 
     if (screen == NULL && description)
-        screen = newterm(NULL, stdout, stdin);
+        screen = tb_terminal_screen(NULL, stdout, stdin);
 
     int result = EXIT_FAILURE;
     if (screen == NULL) {
@@ -11889,11 +16301,25 @@ int tb_tui_run(bool demo)
         /* Keep Enter (CR) distinct from Ctrl+J (LF) in get_wch as well as termios. */
         (void)nonl();
         (void)noecho();
-        (void)keypad(stdscr, TRUE);
+        WINDOW *input_window = newwin(1, 1, 0, 0);
+        bool input_failed = !input_window;
+        if (input_failed) {
+            app.quit = true;
+            input_window = stdscr;
+        }
+        app.input_window = input_window;
+        (void)keypad(input_window, TRUE);
+        (void)leaveok(input_window, TRUE);
+        (void)wnoutrefresh(input_window);
         (void)define_key("\033[1;5D", CONTENT_LEFT);
         (void)define_key("\033[1;5B", CONTENT_DOWN);
         (void)define_key("\033[1;5A", CONTENT_UP);
         (void)define_key("\033[1;5C", CONTENT_RIGHT);
+        (void)define_key("\033b", WORD_BACK);
+        (void)define_key("\033f", WORD_FORWARD);
+        (void)define_key("\0331", PEEK_FIRST);
+        (void)define_key("\0332", PEEK_SECOND);
+        (void)define_key("\0333", PEEK_THIRD);
         bool bracketed_paste = define_key("\033[200~", PASTE_BEGIN) != ERR;
         if (bracketed_paste) {
             (void)fputs("\033[?2004h", stdout);
@@ -11902,8 +16328,8 @@ int tb_tui_run(bool demo)
         (void)set_escdelay(25);
         (void)mouseinterval(0);
 
-        mmask_t supported = mousemask(BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON4_PRESSED | BUTTON5_PRESSED |
-                                          REPORT_MOUSE_POSITION,
+        mmask_t supported = mousemask(BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON3_PRESSED |
+                                          BUTTON4_PRESSED | BUTTON5_PRESSED | REPORT_MOUSE_POSITION,
                                       NULL);
         /* ncurses' XM commonly enables click mode 1000 only, even when its
          * event mask accepts REPORT_MOUSE_POSITION. Ask xterm-compatible
@@ -11929,11 +16355,25 @@ int tb_tui_run(bool demo)
         if (supported == 0)
             status(&app, "Mouse unavailable: use Tab, arrows and Enter.");
 
-        (void)wtimeout(stdscr, 0);
+        (void)wtimeout(input_window, 0);
         draw(&app);
+        present(&app);
 
         uint64_t revision = app.debugger ? tb_session_revision(app.debugger) : 0;
+        TbSessionState_e previous_state = app.debugger ? tb_session_state(app.debugger) : TB_SESSION_CLOSED;
+        char previous_message[sizeof(app.status)] = "";
+        if (app.debugger)
+            (void)snprintf(previous_message, sizeof(previous_message), "%s",
+                           tb_session_message(app.debugger));
+
         while (!app.quit) {
+            TbSymbolHelperState_e symbol_state = tb_symbol_helper_state(app.symbols.helper);
+            if (symbol_service(&app))
+                draw(&app);
+            if (symbol_state != tb_symbol_helper_state(app.symbols.helper) &&
+                tb_symbol_helper_state(app.symbols.helper) == TB_SYMBOL_HELPER_UNAVAILABLE) {
+                status(&app, tb_symbol_helper_error(app.symbols.helper));
+            }
             if (interrupted != 0) {
                 if (app.debugger)
                     tb_session_close(app.debugger);
@@ -11970,9 +16410,14 @@ int tb_tui_run(bool demo)
                 uint64_t next = tb_session_revision(app.debugger);
                 if (next != revision) {
                     revision = next;
+                    TbSessionState_e state = tb_session_state(app.debugger);
+                    const char *message = tb_session_message(app.debugger);
+                    bool session_changed = state != previous_state || strcmp(message, previous_message) != 0;
+                    previous_state = state;
+                    (void)snprintf(previous_message, sizeof(previous_message), "%s", message);
                     if (app.live) {
-                        if (app.page == WORKSPACE)
-                            status(&app, tb_session_message(app.debugger));
+                        if (app.page == WORKSPACE && session_changed)
+                            status(&app, message);
 
                         draw(&app);
                     }
@@ -11993,18 +16438,28 @@ int tb_tui_run(bool demo)
                 }
             }
 
-            wint_t key;
-            int    type = get_wch(&key);
+            unsigned events = 0;
+            uint64_t slice = tb_gdb_now_ms();
+            while (!app.quit && interrupted == 0 && events < 32) {
+                wint_t key;
+                (void)untouchwin(input_window);
+                int type = wget_wch(input_window, &key);
+                if (type == ERR)
+                    break;
 
-            if (type != ERR && interrupted == 0) {
                 key_event(&app, key, type == KEY_CODE_YES);
                 if (!app.quit && interrupted == 0 && !app.paste_active)
                     draw(&app);
-
-                continue;
+                ++events;
+                if (tb_gdb_now_ms() - slice >= 5)
+                    break;
             }
+            if (!app.quit && !app.paste_active)
+                present(&app);
+            if (events)
+                continue;
 
-            struct pollfd fds[6] = {
+            struct pollfd fds[8] = {
                 {
                     STDIN_FILENO,
                     POLLIN,
@@ -12019,18 +16474,75 @@ int tb_tui_run(bool demo)
                 count   += (nfds_t)tb_session_pollfds(app.debugger, fds + 1);
                 timeout  = tb_session_timeout(app.debugger, 100);
             }
+            count += (nfds_t)tb_symbol_helper_pollfds(app.symbols.helper, fds + count);
+            timeout = tb_symbol_helper_timeout(app.symbols.helper, timeout);
+            if (tb_symbol_browser_pending(app.symbols.browser) && timeout > 5)
+                timeout = 5;
 
             if (poll(fds, count, timeout) < 0 && errno != EINTR)
                 interrupted = SIGTERM;
         }
 
         frame_display_clear(&app);
+        for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+            if (app.symbols.panes[i])
+                app.symbols.panes[i]->watch_pending = false;
+        }
+        bool debugger_cleaned = app.debugger != NULL;
         if (app.debugger) {
             tb_session_close(app.debugger);
-            while (tb_session_active(app.debugger))
+            while (tb_session_active(app.debugger)) {
                 tb_session_pump(app.debugger, 20);
+                (void)symbol_service(&app);
+            }
+            debugger_cleaned = tb_session_destroy(app.debugger);
+            if (debugger_cleaned)
+                app.debugger = NULL;
+            app.live = false;
+        }
+        bool symbol_cleaned = shutdown_symbols(&app);
+        char pending_storage[128] = "";
+        if (!symbol_cleaned) {
+            (void)snprintf(pending_storage, sizeof(pending_storage), "%s",
+                tb_symbol_browser_storage(app.symbols.browser));
+        }
+        tb_symbol_helper_close(app.symbols.helper);
+        uint64_t symbol_close_started = tb_gdb_now_ms();
+        while (!tb_symbol_helper_destroy(app.symbols.helper)) {
+            if (app.symbols.browser) {
+                tb_symbol_helper_pump_with_release(app.symbols.helper, tb_symbol_browser_receive,
+                    tb_symbol_browser_released, app.symbols.browser);
+                (void)tb_symbol_browser_step(app.symbols.browser);
+            } else {
+                tb_symbol_helper_pump(app.symbols.helper, NULL, NULL);
+            }
+            if (tb_gdb_now_ms() - symbol_close_started >= app.symbols.cleanup_grace_ms) {
+                symbol_cleaned = false;
+                break;
+            }
+            struct pollfd fds[2];
+            size_t count = tb_symbol_helper_pollfds(app.symbols.helper, fds);
+            (void)poll(fds, (nfds_t)count, tb_symbol_helper_timeout(app.symbols.helper, 20));
+        }
+        tb_setup_capture_destroy(app.setup);
+        app.setup = NULL;
+        free(app.setup_native_review);
+        app.setup_native_review = NULL;
+        free(app.setup_review);
+        app.setup_review = NULL;
+        free(app.restore_definition);
+        app.restore_definition = NULL;
 
-            (void)tb_session_destroy(app.debugger);
+        if (symbol_cleaned) {
+            (void)tb_symbol_artifacts_destroy(app.symbols.artifacts);
+            for (size_t i = 0; i < TB_MAX_PANES; ++i) {
+                if (app.symbols.panes[i]) {
+                    free(app.symbols.panes[i]);
+                    (void)tb_symbol_budget_release(&app.symbols.storage, sizeof(SymbolPane_t));
+                }
+            }
+            if (app.symbols.storage.limit)
+                (void)tb_symbol_budget_release(&app.symbols.storage, symbol_ui_bytes(&app));
         }
 
         if (bracketed_paste)
@@ -12038,23 +16550,28 @@ int tb_tui_run(bool demo)
         if (drag_reporting)
             (void)fputs("\033[?1002l\033[?1006l", stdout);
 
+        if (input_window != stdscr)
+            (void)delwin(input_window);
         (void)mousemask(0, NULL);
         (void)curs_set(1);
         (void)endwin();
         delscreen(screen);
-        result = !app.profile || !app.profiles || !app.debugger || !app.session_profile ? EXIT_FAILURE
+        result = input_failed || !symbol_cleaned || !app.profile || !app.profiles ||
+            !debugger_cleaned || !app.session_profile
+            ? EXIT_FAILURE
             : interrupted == 0 ? EXIT_SUCCESS
             : 128 + interrupted;
+        if (!symbol_cleaned) {
+            (void)fprintf(stderr, "the-bugger: Symbol Engine cleanup unconfirmed; retained namespace: %s\n",
+                *pending_storage ? pending_storage : "unavailable");
+        }
         free(app.server_plan);
         free(app.catalog);
         tb_profiles_destroy(app.profiles);
         free(app.profile);
         free(app.session_profile);
         free(app.review_paths);
-        tb_setup_capture_destroy(app.setup);
-        free(app.setup_review);
         free(app.setup_review_connection);
-        free(app.restore_definition);
         free(app.restore_connection);
         tb_setup_restore_destroy(app.restoration);
     }
