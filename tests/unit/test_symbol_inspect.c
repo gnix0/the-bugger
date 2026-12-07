@@ -4,6 +4,7 @@
 #include "symbol/admission.h"
 #include "symbol/symbols.h"
 #include "symbol/catalog_plan.h"
+#include "symbol/operation.h"
 #include "../support/check.h"
 
 #include <elf.h>
@@ -289,6 +290,45 @@ static void check_summary(const Fixture_t *fixture, uint64_t selected)
 }
 
 
+static void interrupted_validation(const Arguments_t *arguments, int retained)
+{
+    TbSymbolBudget_t control;
+    TbSymbolBudget_t decoder;
+    CHECK(tb_symbol_budget_init(&control, 4 * 1024 * 1024));
+    CHECK(tb_symbol_budget_init(&decoder, 512 * 1024));
+
+    bool advanced = false;
+    bool complete = false;
+    for (unsigned stop = 0; stop < 6000 && !complete; ++stop) {
+        TbSymbolOperation_t *state = tb_symbol_operation_create(TB_SYMBOL_OPERATION_ELF_VALIDATE,
+            arguments->bytes, arguments->length, (TbSymbolOperationBudgets_t) {
+                .control = &control,
+                .decoder = &decoder
+            });
+        CHECK(state);
+
+        TbSymbolWorkResult_t work = {0};
+        for (unsigned step = 0; step < stop && work.outcome == TB_SYMBOL_PENDING; ++step)
+            work = tb_symbol_operation_step(state, 64);
+
+        CHECK(work.outcome == TB_SYMBOL_PENDING || work.outcome == TB_SYMBOL_SUCCESS);
+        TbSymbolOperationResult_t result = tb_symbol_operation_result(state);
+        if (work.outcome == TB_SYMBOL_PENDING) {
+            CHECK(!result.payload && !result.length && result.descriptor < 0);
+            advanced = advanced || work.progress >= 40;
+        } else {
+            CHECK(result.payload && result.length == 56 && result.descriptor < 0);
+            complete = true;
+        }
+
+        CHECK(tb_symbol_operation_retire(state));
+        CHECK(!control.used && !decoder.used && fcntl(retained, F_GETFD) >= 0);
+    }
+
+    CHECK(advanced && complete);
+}
+
+
 static void admitted_fixture(Fixture_t *fixture, const char *origin, const char *path,
                              TbSymbolStorageKey_t root, uint64_t slot, unsigned scenario,
                              const char *executable)
@@ -416,15 +456,10 @@ static void admitted_fixture(Fixture_t *fixture, const char *origin, const char 
     CHECK(fixture->result.detail == TB_SYMBOL_DETAIL_ELF_SELECTION && fixture->result.record_index == 999);
 
     arguments = inspection(path, root, slot, offer.key, 4);
+    interrupted_validation(&arguments, retained);
     submit(fixture, TB_SYMBOL_OPERATION_ELF_VALIDATE, &arguments);
-    TbSymbolHelperTiming_t timing;
-    bool serviced = false;
-    for (unsigned turn = 0; turn < 4000 && !serviced; ++turn) {
-        pump(fixture);
-        serviced = tb_symbol_helper_timing(fixture->helper, fixture->identity.request, &timing) &&
-                   timing.serviced && timing.progress >= 40;
-    }
-    CHECK(serviced && !fixture->complete && tb_symbol_helper_cancel(fixture->helper, fixture->identity));
+    /* Cancellation must not depend on observing coalesced progress before a small job finishes. */
+    CHECK(!fixture->complete && tb_symbol_helper_cancel(fixture->helper, fixture->identity));
     finish(fixture, TB_SYMBOL_CANCELLED);
     CHECK(fcntl(retained, F_GETFD) >= 0);
 

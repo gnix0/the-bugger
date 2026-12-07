@@ -12081,3 +12081,34 @@ ownership and progress reporting, not target access, execution or editing policy
 It grants no embedded native runtime-binding capability or new MMIO authority.
 Final fortified full-host tests, complete analysis and test-source compilation
 remain pending for the combined corrected tree, followed by maintainer acceptance.
+
+### ELF inspection cancellation regression — 2026-12-07
+
+The fortified host run at `6528f5a`, retained under
+`build/embedded-discovery-owner-20261206/`, completed 228 test commands: 227
+passed and `test-symbol-inspect` failed. Complete static analysis and fortified
+test-source compilation passed; recorded input hashes did not change during the
+run. This was an overall failure despite the three make-stage exit codes being
+zero: the individual inspection command exited with status 1.
+
+The failed assertion waited for an intermediate progress count of at least 40
+before cancelling validation of a tiny ELF file. Coalesced progress reporting can
+legitimately finish that validation before publishing the requested intermediate
+count. That scheduling assumption did not establish a decoding or cancellation
+failure.
+
+The inspection regression now interrupts the production validation operation at
+every successive 64-byte processing boundary through completion. Each unfinished
+operation must expose no payload or descriptor; retirement must release both
+control and decoder accounting while preserving the independently retained backing
+descriptor. The test separately cancels an admitted helper request before pumping
+it, requiring a cancelled result, complete retirement and no published prefix.
+Both paths run for ELF32/64 and both byte orders. Existing malformed/unsupported
+scope, restart, resource failure and retained-byte checks remain in place.
+
+Focused fortified compilation and the corrected inspection test passed; repeated
+runs and build logs are retained under
+`build/inspect-cancellation-fix-20261207/`. Only the test and this evidence record
+changed after the original run; production code and its passing analysis evidence
+remain unchanged. A fresh complete host run remains pending for the corrected
+tree. No connected board is required for these offline checks.
